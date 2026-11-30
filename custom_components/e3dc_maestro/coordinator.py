@@ -30,6 +30,7 @@ from .const import (
     CONF_HOUSE_POWER_SENSOR,
     CONF_PRICE_SENSOR,
     CONF_PV_POWER_SENSOR,
+    CONF_OUTAGE_NOTIFY_TARGETS,
     CONF_WALLBOX_INCLUDED_IN_HOUSE,
     CONF_WALLBOX_MODE,
     CONF_WALLBOX_MODE_RESET,
@@ -130,6 +131,7 @@ from .coordinator_sizing import CoordinatorSizingMixin
 from .forecast import ForecastResult
 from .grid_charge_need import horizon_price_fn as _horizon_price_fn
 from .grid_charge_strategy import strategy_updates
+from .grid_outage import async_send_outage_push, clean_notify_targets, emergency_power_active
 
 # Re-exports for tests and external imports (public API stability).
 __all__ = [
@@ -275,6 +277,9 @@ class E3DCMaestroCoordinator(
         # Separate RSCP service-failure counter (sensor reads stay independent)
         self._consecutive_rscp_failures: int = 0
         self._rscp_watchdog_notified: bool = False
+        # Netzausfall (E3DC meldet Notstrom): bestätigter Zustand + Zähler gegen Flackern
+        self.grid_outage_active: bool = False
+        self._grid_outage_flips: int = 0
         # False after a failed act → force resend next tick even if decision identical
         self._last_rscp_act_ok: bool = True
 
@@ -688,6 +693,25 @@ class E3DCMaestroCoordinator(
             )
 
 
+    def _check_grid_outage(self, soc: float | None) -> None:
+        """Notstrom-Status übernehmen; Wechsel erst nach zwei gleichen Lesungen, dann Push."""
+        reading = emergency_power_active(self.hass)
+        if reading is None or reading == self.grid_outage_active:
+            self._grid_outage_flips = 0
+            return
+        self._grid_outage_flips += 1
+        if self._grid_outage_flips < 2:
+            return
+        self._grid_outage_flips = 0
+        self.grid_outage_active = reading
+        self._log("Netzausfall erkannt (Notstrom aktiv)" if reading else "Netz wieder da (Notstrom beendet)")
+        targets = clean_notify_targets(self.entry.options.get(CONF_OUTAGE_NOTIFY_TARGETS))
+        if targets:
+            self._create_background_task(
+                async_send_outage_push(self.hass, targets, reading, soc),
+                "e3dc_maestro_grid_outage_push",
+            )
+
     def invalidate_auto_params(self) -> None:
         """Drop the current optimizer override and force a re-run next cycle."""
         if self._auto_params is not None or self._auto_last_run is not None:
@@ -734,6 +758,7 @@ class E3DCMaestroCoordinator(
 
         self._consecutive_failures = 0
 
+        self._check_grid_outage(state_data.soc)
         self._update_wallbox_phases(opts)
 
         # C1: Append house power to rolling window for autonomy calculation

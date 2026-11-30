@@ -3,6 +3,7 @@ import { E, type Hass } from "./entities";
 
 export const ALERT_KEYS = [
   "unreachable",
+  "grid_outage",
   "charge_lock",
   "discharge_lock",
   "unjustified",
@@ -15,8 +16,9 @@ export type AlertKey = (typeof ALERT_KEYS)[number];
 const DISMISS_KEY = "e3dc-maestro.alerts-dismissed.v1";
 const HIDDEN_KEY = "e3dc-maestro.alerts-banner-hidden.v1";
 
-const KEY_LABEL: Record<AlertKey, "alertUnreachable" | "alertChargeLock" | "alertDischargeLock" | "alertUnjustified" | "alertReserveCharge" | "alertEmergencyCharge"> = {
+const KEY_LABEL: Record<AlertKey, "alertUnreachable" | "alertGridOutage" | "alertChargeLock" | "alertDischargeLock" | "alertUnjustified" | "alertReserveCharge" | "alertEmergencyCharge"> = {
   unreachable: "alertUnreachable",
+  grid_outage: "alertGridOutage",
   charge_lock: "alertChargeLock",
   discharge_lock: "alertDischargeLock",
   unjustified: "alertUnjustified",
@@ -32,6 +34,7 @@ export function activeAlertKeys(hass: Hass): AlertKey[] {
   const phase = state(E.phase);
   const out: AlertKey[] = [];
   if (state(E.reachable) === "off") out.push("unreachable");
+  if (state(E.gridOutage) === "on") out.push("grid_outage");
   if (state(E.chargeLock) === "on") out.push("charge_lock");
   if (state(E.dischargeLock) === "on") out.push("discharge_lock");
   if (state(E.unjustified) === "on") out.push("unjustified");

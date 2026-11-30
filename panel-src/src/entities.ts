@@ -69,6 +69,7 @@ export const DEFAULT_IDS = {
   dischargedToday: sensor("entladen_heute"),
   pvTomorrow: sensor("morgen_pv_prognose"),
   reachable: binary("e3dc_erreichbar"),
+  gridOutage: binary("netzausfall_erkannt"),
   chargeLock: binary("ladesperre_aktiv"),
   dischargeLock: binary("entladesperre_aktiv"),
   htProtect: binary("entladeschutz_aktiv"),
@@ -214,6 +215,8 @@ export interface Hass {
   /** HA sidebar mode; menu button must show when always_hidden (ha-menu-button). */
   dockedSidebar?: "docked" | "auto" | "always_hidden";
   user?: { is_admin?: boolean };
+  /** Registered services per domain; the notify entries are the companion apps. */
+  services?: Record<string, Record<string, unknown>>;
   callWS<T>(msg: Record<string, unknown>): Promise<T>;
   callService(domain: string, service: string, data?: Record<string, unknown>): Promise<unknown>;
 }

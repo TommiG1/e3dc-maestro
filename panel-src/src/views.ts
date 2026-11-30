@@ -480,6 +480,7 @@ export function liveView(c: Ctx): TemplateResult {
   const chips = (
     [
       [t("chipUnreachable"), !reachable, "warn"],
+      [t("chipGridOutage"), on(E.gridOutage), "warn"],
       [t("chipChargeLock"), on(E.chargeLock), "warn"],
       [t("chipDischargeLock"), on(E.dischargeLock), "warn"],
       [t("chipHt"), on(E.htProtect), "warn"],

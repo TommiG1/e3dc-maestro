@@ -884,7 +884,7 @@ class MaestroPanel extends LitElement {
   private _alerts(hass: Hass, t: ReturnType<typeof makeI18n>["t"]): TemplateResult | typeof nothing {
     const active = activeAlertKeys(hass);
     if (!bannerVisible(active, this._alertDismissed, this._bannerHidden)) return nothing;
-    const down = active.includes("unreachable");
+    const down = active.includes("unreachable") || active.includes("grid_outage");
     return html`<div class="banner ${down ? "bad" : ""}" role="status">
       <div class="banner-notes">${active.map((key) => html`<span>${t(alertLabelKey(key))}</span>`)}</div>
       <button type="button" class="banner-ack" @click=${() => this._dismissAlerts(active)}>${t("alertDismiss")}</button>

@@ -47,6 +47,13 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[MaestroBinarySensorDescription, ...] = (
         value_fn=lambda coord: coord.last_update_success,
     ),
     MaestroBinarySensorDescription(
+        key="grid_outage",
+        name="Netzausfall erkannt",
+        icon="mdi:transmission-tower-off",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        value_fn=lambda coord: coord.grid_outage_active,
+    ),
+    MaestroBinarySensorDescription(
         key="feed_in_limit_active",
         name="Einspeisedrosselung aktiv",
         device_class=BinarySensorDeviceClass.RUNNING,

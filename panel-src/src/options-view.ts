@@ -14,6 +14,9 @@ import {
   entityChoices,
   entityInputAction,
   fieldLabel,
+  notifyDevices,
+  notifyTargetsFrom,
+  toggleNotifyTarget,
   modul3HasOwnPrices,
   modul3HasOwnWindows,
   modul3PriceFor,
@@ -190,6 +193,31 @@ function actionField(c: OptionCtx, field: OptionField): TemplateResult {
       @change=${(e: Event) => commit(parts.service, (e.target as HTMLInputElement).value)}
     />
     <button type="button" class="btn" ?disabled=${!c.isAdmin} @click=${() => c.onChange(field.key, null)}>${c.i18n.t("optClear")}</button>
+  </div>`;
+}
+
+/** Companion-App-Geräte zum Antippen. Gespeicherte Geräte, die HA nicht mehr kennt, bleiben sichtbar und lassen sich abwählen. */
+function notifyField(c: OptionCtx, field: OptionField): TemplateResult {
+  const { t } = c.i18n;
+  const devices = notifyDevices(c.hass.services);
+  const selected = notifyTargetsFrom(c.options[field.key]);
+  const names = [...devices, ...selected.filter((name) => !devices.includes(name))];
+  const busy = !c.isAdmin || c.pending.has(field.key);
+  if (!names.length) return html`<p class="hint">${t("optNotifyNone")}</p>`;
+  return html`<div class="opt-entity">
+    <div class="opt-chips">
+      ${names.map((name) => {
+        const on = selected.includes(name);
+        return html`<button
+          type="button"
+          class="chip ${on ? "on" : ""}"
+          aria-pressed=${on}
+          ?disabled=${busy}
+          @click=${() => c.onChange(field.key, toggleNotifyTarget(selected, name, devices))}
+        ><i></i>${name.replace(/^mobile_app_/, "")}</button>`;
+      })}
+    </div>
+    <p class="hint">${t("optNotifyHint")}</p>
   </div>`;
 }
 
@@ -524,6 +552,7 @@ function fieldRow(c: OptionCtx, field: OptionField, plain = false): TemplateResu
     );
   }
   if (field.kind === "action") return row(label, actionField(c, field), locked, true, plain);
+  if (field.kind === "notify") return row(label, notifyField(c, field), locked, true, plain);
   return row(label, entityField(c, field, label, field.kind === "entities"), locked, true, plain);
 }
 

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { actionTo, entityChoices, entityInputAction, selectValue, slotsFrom } from "./options";
+import {
+  actionTo,
+  entityChoices,
+  entityInputAction,
+  notifyDevices,
+  notifyTargetsFrom,
+  selectValue,
+  slotsFrom,
+  toggleNotifyTarget,
+} from "./options";
 
 describe("entityInputAction", () => {
   const exists = (id: string) => id === "sensor.helios_forecast_power_now";
@@ -45,5 +54,31 @@ describe("action and select helpers", () => {
     expect(actionTo("  ", "")).toBeNull();
     expect(selectValue(3, ["1", "3"])).toBe("3");
     expect(selectValue("1", ["1", "3"])).toBe("1");
+  });
+});
+
+describe("notify devices", () => {
+  const services = { notify: { mobile_app_pixel: {}, mobile_app_ipad: {}, notify: {}, persistent_notification: {} } };
+
+  it("lists only companion apps, sorted", () => {
+    expect(notifyDevices(services)).toEqual(["mobile_app_ipad", "mobile_app_pixel"]);
+    expect(notifyDevices(undefined)).toEqual([]);
+  });
+
+  it("reads stored targets and drops junk", () => {
+    expect(notifyTargetsFrom(["mobile_app_pixel", 3, ""])).toEqual(["mobile_app_pixel"]);
+    expect(notifyTargetsFrom(undefined)).toEqual([]);
+  });
+
+  it("toggles a device on and off and keeps the list order", () => {
+    const devices = ["mobile_app_ipad", "mobile_app_pixel"];
+    expect(toggleNotifyTarget(["mobile_app_pixel"], "mobile_app_ipad", devices)).toEqual(devices);
+    expect(toggleNotifyTarget(devices, "mobile_app_ipad", devices)).toEqual(["mobile_app_pixel"]);
+  });
+
+  it("keeps a stored device that Home Assistant no longer knows until it is removed", () => {
+    const devices = ["mobile_app_pixel"];
+    expect(toggleNotifyTarget(["mobile_app_old"], "mobile_app_pixel", devices)).toEqual(["mobile_app_pixel", "mobile_app_old"]);
+    expect(toggleNotifyTarget(["mobile_app_old"], "mobile_app_old", devices)).toEqual([]);
   });
 });

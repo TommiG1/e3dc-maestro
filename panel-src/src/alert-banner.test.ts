@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import type { Hass } from "./entities";
+import { E } from "./entities";
 import {
+  activeAlertKeys,
   bannerVisible,
   parseBannerHidden,
   parseDismissed,
@@ -48,5 +51,23 @@ describe("parseBannerHidden", () => {
     expect(parseBannerHidden("1")).toBe(true);
     expect(parseBannerHidden("0")).toBe(false);
     expect(parseBannerHidden(null)).toBe(false);
+  });
+});
+
+describe("activeAlertKeys", () => {
+  const hassWith = (states: Record<string, string>): Hass =>
+    ({ states: Object.fromEntries(Object.entries(states).map(([id, state]) => [id, { entity_id: id, state, attributes: {} }])) }) as unknown as Hass;
+
+  it("reports a grid outage right after unreachable", () => {
+    const hass = hassWith({ [E.reachable]: "off", [E.gridOutage]: "on" });
+    expect(activeAlertKeys(hass)).toEqual(["unreachable", "grid_outage"]);
+  });
+
+  it("stays quiet while the grid is fine", () => {
+    expect(activeAlertKeys(hassWith({ [E.reachable]: "on", [E.gridOutage]: "off" }))).toEqual([]);
+  });
+
+  it("accepts a dismissed grid outage from storage", () => {
+    expect([...parseDismissed(["grid_outage"])]).toEqual(["grid_outage"]);
   });
 });

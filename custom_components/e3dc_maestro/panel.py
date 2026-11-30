@@ -132,6 +132,7 @@ PANEL_ENTITIES: dict[str, tuple[str, str]] = {
     "dischargedToday": ("sensor", "discharged_today"),
     "pvTomorrow": ("sensor", "tomorrow_pv_kwh"),
     "reachable": ("binary_sensor", "e3dc_reachable"),
+    "gridOutage": ("binary_sensor", "grid_outage"),
     "chargeLock": ("binary_sensor", "charge_block_active"),
     "dischargeLock": ("binary_sensor", "discharge_block_active"),
     "htProtect": ("binary_sensor", "ht_protection_active"),

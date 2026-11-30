@@ -1,6 +1,6 @@
 /** Option keys that have no Home Assistant entity. Written through e3dc_maestro/panel_options. */
 
-export type OptionKind = "number" | "bool" | "entity" | "entities" | "select" | "time" | "text" | "action";
+export type OptionKind = "number" | "bool" | "entity" | "entities" | "select" | "time" | "text" | "action" | "notify";
 
 export interface OptionField {
   key: string;
@@ -51,8 +51,8 @@ export type Modul3Zones = Record<Modul3ZoneKey, Modul3Zone>;
 
 export interface OptionBlock {
   area: OptionArea;
-  title: "secSources" | "secAdaptive" | "secPriceSensor" | "secEnergyforecast" | "secModul3" | "secForecastSensors" | "secWallboxWire" | "secEvccWire" | "secHpWire" | "secSizingInputs";
-  hint: "secSourcesHint" | "secAdaptiveHint" | "secPriceSensorHint" | "secEnergyforecastHint" | "secModul3Hint" | "secForecastSensorsHint" | "secWallboxWireHint" | "secEvccWireHint" | "secHpWireHint" | "secSizingInputsHint";
+  title: "secSources" | "secAdaptive" | "secOutage" | "secPriceSensor" | "secEnergyforecast" | "secModul3" | "secForecastSensors" | "secWallboxWire" | "secEvccWire" | "secHpWire" | "secSizingInputs";
+  hint: "secSourcesHint" | "secAdaptiveHint" | "secOutageHint" | "secPriceSensorHint" | "secEnergyforecastHint" | "secModul3Hint" | "secForecastSensorsHint" | "secWallboxWireHint" | "secEvccWireHint" | "secHpWireHint" | "secSizingInputsHint";
   fields: readonly OptionField[];
   /** One card for every field, instead of a card per field. */
   bundle?: boolean;
@@ -112,6 +112,13 @@ export const OPTION_BLOCKS: readonly OptionBlock[] = [
       num("adaptive_reserve_safety_factor", 1, 3, 0.1),
       num("adaptive_reserve_max_soc", 5, 90, 1, "%"),
     ],
+  },
+  {
+    area: "safety",
+    title: "secOutage",
+    hint: "secOutageHint",
+    fields: [{ key: "outage_notify_targets", kind: "notify" }],
+    bundle: true,
   },
   {
     area: "tariff",
@@ -257,6 +264,7 @@ const labels: Record<string, { de: string; en: string }> = {
   adaptive_reserve_min_days: { de: "Mindestens Tage mit Daten", en: "Minimum days of data" },
   adaptive_reserve_safety_factor: { de: "Sicherheitsfaktor", en: "Safety factor" },
   adaptive_reserve_max_soc: { de: "Obergrenze der Reserve", en: "Reserve ceiling" },
+  outage_notify_targets: { de: "Push an diese Geräte", en: "Push to these devices" },
   price_sensor: { de: "Preis-Sensor", en: "Price sensor" },
   energyforecast_token: { de: "Energyforecast API-Token", en: "Energyforecast API token" },
   energyforecast_market_zone: { de: "Energyforecast Marktzone", en: "Energyforecast market zone" },
@@ -585,4 +593,23 @@ export function selectValue(value: unknown, choices: readonly string[]): string 
 
 export function timeValue(value: unknown): string {
   return typeof value === "string" && /^\d{2}:\d{2}/.test(value) ? value.slice(0, 5) : "";
+}
+
+/** Companion-App-Geräte: notify-Dienste `mobile_app_*`, ohne Domain, sortiert. */
+export function notifyDevices(services: Record<string, Record<string, unknown>> | undefined): string[] {
+  return Object.keys(services?.notify ?? {})
+    .filter((name) => name.startsWith("mobile_app_"))
+    .sort();
+}
+
+/** Gespeicherte Dienstnamen aus den Optionen. Unbekannte Werte fallen weg. */
+export function notifyTargetsFrom(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && item !== "") : [];
+}
+
+/** Auswahl umschalten; die Reihenfolge der Geräteliste bleibt erhalten. */
+export function toggleNotifyTarget(selected: readonly string[], name: string, devices: readonly string[]): string[] {
+  const next = selected.includes(name) ? selected.filter((item) => item !== name) : [...selected, name];
+  const known = new Set(devices);
+  return [...devices.filter((item) => next.includes(item)), ...next.filter((item) => !known.has(item))];
 }

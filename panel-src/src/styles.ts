@@ -5370,6 +5370,9 @@ export const styles = css`
     flex-wrap: wrap;
     gap: 6px;
   }
+  .opt-chips button.chip:not(:disabled) {
+    cursor: pointer;
+  }
   .slot-card {
     display: flex;
     flex-direction: column;

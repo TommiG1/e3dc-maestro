@@ -34,6 +34,7 @@ from .const import (
     sync_wallbox_energy_options,
 )
 from .control_engine import WALLBOX_MODES
+from .grid_outage import MAX_NOTIFY_TARGETS, NOTIFY_DOMAIN, NOTIFY_TARGET
 from .coordinator_helpers import refresh_tariff_runtime
 
 WS_PANEL_OPTIONS = f"{DOMAIN}/panel_options"
@@ -183,6 +184,8 @@ _SPECS: dict[str, _Spec] = {
     "hp_min_run_minutes": _n(0, 120),
     "hp_min_pause_minutes": _n(0, 120),
     "watchdog_timeout": _n(0, 60),
+    # Push bei Netzausfall: notify-Dienste (Companion-Apps), leer = aus.
+    "outage_notify_targets": ("notify_targets",),
     # Forecast and charge shape
     "pv_forecast_enabled": ("bool",),
     "pv_forecast_sensor": _entity(),
@@ -262,6 +265,7 @@ _SOFT_OPTIONS = frozenset({
     "tomorrow_pv_sensor",
     "pv_forecast_sensor_day2",
     "pv_forecast_sensor_day3",
+    "outage_notify_targets",
 })
 _CONSUMER_ICONS = frozenset({"wallbox", "heater", "climate", "heatpump", "meter"})
 _CONSUMER_ENTITY = re.compile(r"wallbox|evcc|easee|go-?e", re.IGNORECASE)
@@ -354,6 +358,21 @@ def _flow_consumers(value: Any, known) -> tuple[list[dict[str, str]] | None, str
     return cleaned, None
 
 
+def _notify_targets(hass: HomeAssistant, value: Any) -> tuple[list[str] | None, str | None]:
+    """Clean the push target list. Every name must be an existing notify service."""
+    if not isinstance(value, list) or len(value) > MAX_NOTIFY_TARGETS:
+        return None, "notify_targets"
+    cleaned: list[str] = []
+    for item in value:
+        if not isinstance(item, str) or not NOTIFY_TARGET.match(item):
+            return None, "notify_targets"
+        if not hass.services.has_service(NOTIFY_DOMAIN, item):
+            return None, "unknown_service"
+        if item not in cleaned:
+            cleaned.append(item)
+    return cleaned, None
+
+
 def _check(spec: _Spec, value: Any, known) -> str | None:
     kind = spec[0]
     if kind == "number":
@@ -414,7 +433,7 @@ def validate_panel_options(hass: HomeAssistant, values: dict[str, Any]) -> tuple
                 continue
             clearable = spec[0] in {
                 "entity", "entities", "action", "text", "slots",
-                "modul3_zones", "modul3_quarters",
+                "modul3_zones", "modul3_quarters", "notify_targets",
             }
             if not clearable or (spec[0] == "entity" and spec[1]):
                 errors[key] = "required"
@@ -435,6 +454,14 @@ def validate_panel_options(hass: HomeAssistant, values: dict[str, Any]) -> tuple
                 errors[key] = reason
             else:
                 cleaned[key] = parsed
+            continue
+        if spec[0] == "notify_targets":
+            parsed, reason = _notify_targets(hass, value)
+            if reason:
+                errors[key] = reason
+            else:
+                # An empty list means "no push": drop the option.
+                cleaned[key] = parsed or None
             continue
         if spec[0] == "modul3_zones":
             from .modul3 import clean_modul3_zones

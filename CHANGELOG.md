@@ -9,7 +9,9 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
-_(nichts offen)_
+### Neu
+- **Netzausfall auf Live.** Meldet das E3DC Notstrom, zeigt Live ein rotes Band „Netzausfall“ und einen Chip unter dem Energiefluss. Maestro bestätigt den Wechsel nach zwei Takten, damit kurzes Flackern nichts auslöst. Neuer Sensor `binary_sensor.e3dc_maestro_netzausfall_erkannt` für eigene Automationen, zum Beispiel um die Heizung abzuschalten.
+- **Push bei Netzausfall.** Unter Einstellungen → Sicherheit → Netzausfall melden wählst du ein oder mehrere Companion-Apps. Sie bekommen beim Ausfall eine zeitkritische Nachricht mit Akkustand und beim Rückschalten ins Netz eine zweite. Ohne Auswahl gibt es keinen Push (Discussion zum Westnetz-Ausfall).
 
 ---
 

@@ -389,6 +389,8 @@ CONF_EVCC_GRID_CHARGE_ENABLED = "evcc_grid_charge_enabled"  # bool: Akku bei Sof
 
 # Config entry keys – failsafes (Step 8)
 CONF_WATCHDOG_TIMEOUT = "watchdog_timeout"            # minutes, 0 = disabled
+# Push bei Netzausfall: Namen von notify-Diensten (z. B. "mobile_app_pixel"), leer = kein Push
+CONF_OUTAGE_NOTIFY_TARGETS = "outage_notify_targets"
 
 # Wallbox type choices
 WALLBOX_TYPE_E3DC = "e3dc"
