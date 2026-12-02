@@ -1129,6 +1129,7 @@ class MaestroSensor(CoordinatorEntity[E3DCMaestroCoordinator], SensorEntity):
                     round(snap.terminal_need_kwh, 2) if snap.terminal_need_kwh is not None else None
                 ),
                 "terminal_price": snap.terminal_price,
+                "pv_source": (snap.diagnostics or {}).get("pv_source"),
                 "plan_slots": snap.rows,
             }
         if key == "autonomy_time":

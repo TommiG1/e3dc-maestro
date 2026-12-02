@@ -1216,6 +1216,14 @@ function planDiagRows(c: Ctx, a: Record<string, unknown>): TemplateResult | type
   </div>`;
 }
 
+/** True, wenn ein PV-Prognose-Sensor gesetzt ist, der Plan heute aber mit der Historie rechnet. */
+function pvHistoryWarn(c: Ctx, a: Record<string, unknown>): boolean {
+  const src = a.pv_source as { today?: string } | undefined;
+  if (src?.today !== "history" || !c.options.ready) return false;
+  const o = c.options.options;
+  return !!(o.pv_forecast_sensor || o.pv_forecast_today_sensor || o.tomorrow_pv_sensor);
+}
+
 export function planView(c: Ctx): TemplateResult {
   const { t } = c.i18n;
   const a = attrs(c, E.plan);
@@ -1303,6 +1311,9 @@ export function planView(c: Ctx): TemplateResult {
           <h3>${t("planTitle")}</h3>
           <div class="plan-state">${shown(st(c, E.plan))}</div>
           <div class="sub msg">${typeof a.message === "string" ? a.message : ""}</div>
+          ${pvHistoryWarn(c, a)
+            ? html`<div class="sub msg" role="note" style="color:var(--warn, #f59e0b)">${t("planPvHistoryWarn")}</div>`
+            : nothing}
         </div>
         <div>
           ${planRow(t("planStrategy"), strategy ? c.i18n.option(strategy) : "–")}

@@ -15,7 +15,7 @@ FORECAST_LIST_KEYS = (
     "hourly_data",
     "forecasts",
 )
-FORECAST_ATTR_KEYS = FORECAST_LIST_KEYS + ("watt_hours", "hourly_wh", "watt_hours_period", "watt")
+FORECAST_ATTR_KEYS = FORECAST_LIST_KEYS + ("watt_hours", "hourly_wh", "watt_hours_period", "watt", "watts")
 
 
 def parse_iso(s: str) -> _dt.datetime | None:
@@ -60,12 +60,13 @@ def unique_calendar_dates_in_attrs(attrs: dict[str, Any]) -> set[_dt.date]:
             ts = parse_iso(str(ts_str))
             if ts is not None:
                 dates.add(period_calendar_date(ts))
-    raw_wh = attrs.get("watt_hours")
-    if isinstance(raw_wh, dict):
-        for k in raw_wh:
-            ts = parse_iso(str(k))
-            if ts is not None:
-                dates.add(period_calendar_date(ts))
+    for key in ("watt_hours", "watts"):
+        raw_dict = attrs.get(key)
+        if isinstance(raw_dict, dict):
+            for k in raw_dict:
+                ts = parse_iso(str(k))
+                if ts is not None:
+                    dates.add(period_calendar_date(ts))
     return dates
 
 
@@ -174,6 +175,31 @@ def extract_pv_profile(
             except (TypeError, ValueError):
                 pass
         profile = [sum(b) / len(b) if b else 0.0 for b in buckets]
+        if any(v > 0 for v in profile):
+            return profile
+
+    # Shape 4: dict with ISO datetime keys → W (Open-Meteo Solar Forecast: ``watts``, 15 min)
+    raw = attrs.get("watts")
+    if isinstance(raw, dict):
+        halfhour = [[] for _ in range(48)]
+        for k, v in raw.items():
+            ts = parse_iso(str(k))
+            if ts is None:
+                continue
+            if not ignore_date and period_calendar_date(ts) != target_date:
+                continue
+            try:
+                val_w = float(v or 0.0)
+            except (TypeError, ValueError):
+                continue
+            utc_hour, utc_minute = to_utc_slot(ts)
+            halfhour[utc_hour * 2 + (1 if utc_minute >= 30 else 0)].append(val_w)
+        profile = []
+        for i in range(0, 48, 2):
+            a, b = halfhour[i], halfhour[i + 1]
+            # Fehlt eine Hälfte (stündliche Stützstellen), die andere übernehmen.
+            for vals in (a or b, b or a):
+                profile.append(sum(vals) / len(vals) if vals else 0.0)
         if any(v > 0 for v in profile):
             return profile
     return None

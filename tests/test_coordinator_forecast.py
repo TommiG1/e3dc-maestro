@@ -58,6 +58,27 @@ class TestExtractDetailedForecast:
         assert any(v > 0 for v in profile)
 
 
+class TestWattsDict:
+    def test_open_meteo_watts_15min(self):
+        """Open-Meteo Solar Forecast: ``watts`` = ISO-Zeit -> W im 15-Minuten-Raster."""
+        day = date(2026, 12, 2)
+        cet = timezone(timedelta(hours=1))
+        watts = {}
+        for h in range(24):
+            for m in (0, 15, 30, 45):
+                watts[datetime(2026, 12, 2, h, m, tzinfo=cet).isoformat()] = (
+                    4000 if 10 <= h < 14 else 0
+                )
+        attrs = {"watts": watts, "wh_period": {}}
+        profile = extract_pv_profile(attrs, target_date=day)
+        assert profile is not None
+        assert len(profile) == 48
+        assert max(profile) == 4000.0
+        # CET 10:00 = UTC 09:00 -> Halbstunden-Slot 18
+        assert profile[18] == 4000.0 and profile[17] == 0.0
+        assert extract_pv_profile(attrs, target_date=date(2026, 12, 3)) is None
+
+
 class TestIgnoreDateGuard:
     def test_single_day_sensor_allows_ignore_date(self):
         day = date(2026, 7, 20)

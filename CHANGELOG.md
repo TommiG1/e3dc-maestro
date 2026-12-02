@@ -9,7 +9,19 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
+_(nichts offen)_
+
+---
+
+## [0.6.1-beta.3] – Open-Meteo-Prognose und Netzausfall (2026-12-02)
+
+Beta nach 0.6.1-beta.2. Ausführlich: [docs/release-notes/v0.6.1-beta.3.md](docs/release-notes/v0.6.1-beta.3.md).
+
+### Behoben
+- **Open-Meteo Solar Forecast** wird jetzt vom Preisplan gelesen. Der Sensor liefert die Zeitreihe im Attribut `watts`, das Maestro bisher nicht kannte. Der Plan rechnete deshalb still mit der historischen PV-Kurve und lud den Akku zu voll (Discussion #56).
+
 ### Neu
+- **Hinweis auf der Preisplan-Seite**, wenn ein PV-Prognose-Sensor eingetragen ist, der Plan aber mit der Historie rechnet.
 - **Netzausfall auf Live.** Meldet das E3DC Notstrom, zeigt Live ein rotes Band „Netzausfall“ und einen Chip unter dem Energiefluss. Maestro bestätigt den Wechsel nach zwei Takten, damit kurzes Flackern nichts auslöst. Neuer Sensor `binary_sensor.e3dc_maestro_netzausfall_erkannt` für eigene Automationen, zum Beispiel um die Heizung abzuschalten.
 - **Push bei Netzausfall.** Unter Einstellungen → Sicherheit → Netzausfall melden wählst du ein oder mehrere Companion-Apps. Sie bekommen beim Ausfall eine zeitkritische Nachricht mit Akkustand und beim Rückschalten ins Netz eine zweite. Ohne Auswahl gibt es keinen Push (Discussion zum Westnetz-Ausfall).
 
