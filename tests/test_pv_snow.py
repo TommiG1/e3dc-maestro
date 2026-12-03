@@ -131,3 +131,17 @@ def test_check_keeps_snow_while_panels_stay_dark():
         coordinator._check_pv_snow(300.0, NOW + timedelta(minutes=minutes))
     assert snow_active(entry.options)
     assert coordinator._pv_snow_clear_since is None
+
+
+def test_day_forecast_sensor_shows_zero_while_snow_keeps_latch():
+    """Anzeige folgt dem Schnee; der Latch bleibt auf dem Rohwert."""
+    coordinator, _entry = _coordinator({CONF_PV_SNOW_SINCE: NOW.isoformat()})
+    coordinator._low_yield_today_kwh = 6.5
+    coordinator.data = {
+        "state": SimpleNamespace(pv_forecast_today_kwh=0.0),
+    }
+    assert coordinator.low_yield_today_kwh == 0.0
+    assert coordinator._low_yield_today_kwh == 6.5
+
+    coordinator.entry.options = {}
+    assert coordinator.low_yield_today_kwh == 6.5

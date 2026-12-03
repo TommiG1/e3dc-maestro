@@ -10,3 +10,4 @@
 
 - **Preise feiner einstellbar.** Alle Eingaben in €/kWh lassen sich jetzt mit vier Nachkommastellen eintragen (Schritt 0,0001), etwa für feste Tarife oder Preisgrenzen (Hinweis aus Discussion #48).
 - **Entscheidung bei Schnee.** Ist „Schnee auf den Modulen“ aktiv, sagt die Seite Entscheidung jetzt ausdrücklich, dass Maestro bis zum Abtauen ohne PV-Prognose plant und seit wann der Schalter an ist.
+- **Tagesprognose bei Schnee.** Der Sensor PV-Tagesprognose zeigt bei aktivem Schneeschalter 0 kWh bzw. den schon erzeugten Ertrag, nicht mehr den alten Solcast-Wert.

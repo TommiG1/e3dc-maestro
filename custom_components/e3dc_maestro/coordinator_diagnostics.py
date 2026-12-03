@@ -18,6 +18,7 @@ from .control_engine import (
     manual_reserve_soc as _manual_reserve_soc,
     tariff_schedule_from_params as _tariff_schedule_from_params,
 )
+from .pv_snow import snow_active
 from .coordinator_helpers import (
     _effective_discharge_limit_w,
     quarter_slot as _quarter_slot,
@@ -204,7 +205,21 @@ class CoordinatorDiagnosticsMixin:
 
     @property
     def low_yield_today_kwh(self) -> float | None:
-        """Gelatchte Solcast-Tagesprognose (kWh); Anzeige der Prognosequelle."""
+        """Tagesprognose für die Anzeige (kWh).
+
+        Intern bleibt der Latch auf dem Rohwert, damit Schnee den Tag nicht
+        dauerhaft als schwach markiert. Bei aktivem Schnee zeigt der Sensor
+        denselben Wert wie die Regelung: schon erzeugte kWh, sonst 0.
+        """
+        entry = getattr(self, "entry", None)
+        opts = entry.options if entry is not None else {}
+        if snow_active(opts):
+            live = self.data.get("state") if self.data else None
+            if live is not None and live.pv_forecast_today_kwh is not None:
+                return live.pv_forecast_today_kwh
+            if self._low_yield_today_kwh is None:
+                return None
+            return 0.0
         return self._low_yield_today_kwh
 
 
