@@ -93,7 +93,6 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
       "seasonal_reserve_enabled",
       "reserve_winter_percent",
       "reserve_equinox_percent",
-      "adaptive_reserve_enabled",
     ]),
     sec("secStormReserve", "secStormReserveHint", [
       "storm_reserve_enabled",
@@ -409,6 +408,19 @@ export function matchingSettings(
         title: blockTitle,
         path: `${areaTitle} · ${blockHint}`,
       });
+    }
+    if (block.title === "secAdaptive") {
+      const row = "adaptive_reserve_enabled";
+      const label = entityLabel(row) || row.replaceAll("_", " ");
+      const tip = settingTip(language, row);
+      if (has(label, tip, row.replaceAll("_", " "), row)) {
+        push({
+          id: `row:${block.area}/${row}`,
+          groupId: block.area,
+          title: label,
+          path: `${areaTitle} · ${blockTitle}`,
+        });
+      }
     }
     for (const field of block.fields) {
       const label = fieldLabel(language, field.key);
@@ -1818,7 +1830,13 @@ export function settingsView(c: SettingsCtx): TemplateResult {
           ${settingBlocks(c, section.rows)}
         </section>
         ${current.id === "safety" && section.title === "secReserve"
-          ? optionSections(c.options, current.id, (block) => block.title === "secAdaptive", false)
+          ? optionSections(
+              c.options,
+              current.id,
+              (block) => block.title === "secAdaptive",
+              false,
+              html`${settingBlocks(c, ["adaptive_reserve_enabled"])}`,
+            )
           : nothing}`,
       )}
       ${optionSections(

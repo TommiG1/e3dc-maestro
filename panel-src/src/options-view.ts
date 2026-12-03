@@ -744,6 +744,7 @@ export function optionSections(
   area: string,
   pick?: (block: OptionBlock) => boolean,
   withNotices = true,
+  lead?: TemplateResult,
 ): TemplateResult {
   if (area === "tariff") {
     // Composed by settingsView(tariff) — price / slots / modul3 interleaved with strategy.
@@ -757,6 +758,7 @@ export function optionSections(
       (block) => html`<section class="settings-section">
         <h3>${t(block.title)}</h3>
         <p class="sub">${t(block.hint)}</p>
+        ${lead ?? nothing}
         ${blockBody(c, block)}
       </section>`,
     )}`;
