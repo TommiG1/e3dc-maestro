@@ -9,7 +9,14 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
-_(nichts offen)_
+### Geändert
+- **Akku hält, solange Just-in-Time wartet.** Im günstigen Fenster sperrt Maestro die Entladung jetzt auch vor dem Start der Netzladung, nicht erst nach erreichtem Ziel. Das Haus läuft dann aus dem günstigen Netz, statt den Akku zu leeren und ihn später wieder aufzuladen. PV darf weiter laden. Gilt mit dem Schalter „Entladung im low-Slot nach Ziel sperren“ (Standard an).
+- **Just-in-Time startet früher und lädt durch.** Die Startzeit rechnet mit 80 % der maximalen Ladeleistung, weil die Netzladung die volle Leistung selten erreicht. Einmal gestartet, lädt sie bis zum Ziel, statt bei ganzen SoC-Schritten wieder zu pausieren.
+- **Prognosebasierte Netzladung nutzt P10.** Liefert die PV-Prognose eine pessimistische Schätzung (Solcast `pv_estimate10`), rechnet der Bedarf bis zum nächsten günstigen Fenster damit. Ohne P10 bleibt es bei P50 mit Abschlag.
+
+### Neu
+- **Netzladung gleichmäßig verteilen** (Expertenansicht, nur wenn Just-in-Time aus ist). Das günstige Fenster lädt mit der Leistung, die das Ziel kurz vor Fensterende erreicht, statt mit voller Leistung.
+- **Warnung bei falscher Akkukapazität.** Maestro misst die nutzbare Kapazität aus großen SoC-Hüben und der Akkuenergie. Weicht der eingestellte Wert nach mindestens drei Messungen um mehr als 15 % ab, erscheint unter Einstellungen → System → Reparaturen ein Hinweis mit dem gemessenen Wert.
 
 ---
 

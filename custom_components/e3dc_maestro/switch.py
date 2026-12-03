@@ -31,6 +31,7 @@ from .const import (
     CONF_DYNAMIC_TARIFF_ENABLED,
     CONF_LOW_SLOT_FORECAST_BASED,
     CONF_LOW_SLOT_HOLD_DISCHARGE,
+    CONF_LOW_SLOT_GRID_CHARGE_EVEN,
     CONF_LOW_SLOT_GRID_CHARGE_JIT,
     CONF_LOW_SLOT_GRID_CHARGE_ENABLED,
     CONF_SPREADING_ENABLED,
@@ -332,6 +333,14 @@ SWITCH_DESCRIPTIONS: tuple[MaestroSwitchDescription, ...] = (
         param_key=CONF_LOW_SLOT_GRID_CHARGE_JIT,
         on_fn=lambda coord: coord.update_param(CONF_LOW_SLOT_GRID_CHARGE_JIT, True),
         off_fn=lambda coord: coord.update_param(CONF_LOW_SLOT_GRID_CHARGE_JIT, False),
+    ),
+    MaestroSwitchDescription(
+        key=CONF_LOW_SLOT_GRID_CHARGE_EVEN,
+        name="Netzladung gleichmäßig verteilen",
+        icon="mdi:chart-line-variant",
+        param_key=CONF_LOW_SLOT_GRID_CHARGE_EVEN,
+        on_fn=lambda coord: coord.update_param(CONF_LOW_SLOT_GRID_CHARGE_EVEN, True),
+        off_fn=lambda coord: coord.update_param(CONF_LOW_SLOT_GRID_CHARGE_EVEN, False),
     ),
     # Preisplan: Berechnung (Schalter „Schattenmodus“, Entity-ID bleibt stabil) und Steuerung
     MaestroSwitchDescription(

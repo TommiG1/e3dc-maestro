@@ -59,14 +59,11 @@ htmlcov/
 .mypy_cache/
 .ruff_cache/
 
-# Local RSCP test scripts (not part of Maestro)
-scripts/patch_local_auth.py
-scripts/test_local_auth.py
-scripts/test_local_tags.py
-scripts/test_rscp_lib.py
-scripts/probe_login_logs.py
-scripts/test_rscp_grid_tags.py
-scripts/wallbox_stats_backup_*.json
+# Local helper scripts stay private; only list the ones the repo needs
+scripts/*
+!scripts/validate_dashboards.py
+!scripts/sync_dashboard_strategy.py
+!scripts/write_dashboard.py
 
 # Logs
 *.log

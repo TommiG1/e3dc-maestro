@@ -229,12 +229,16 @@ export const SETTING_TIPS: Record<string, { de: string; en: string }> = {
     en: "Charges what the battery needs until the next cheap window (consumption and PV forecast, plus reserve). The target is then only a cap.",
   },
   low_slot_hold_discharge: {
-    de: "Sperrt die Entladung, sobald das Ziel im günstigen Fenster erreicht ist.",
-    en: "Blocks discharge once the cheap-window target is reached.",
+    de: "Sperrt die Entladung im günstigen Fenster, solange Just-in-Time auf den Start wartet und sobald das Ziel erreicht ist.",
+    en: "Blocks discharge in the cheap window while just-in-time waits for its start and once the target is reached.",
   },
   low_slot_grid_charge_jit: {
-    de: "Verschiebt die Netzladung ans Ende des günstigen Fensters. Wartet, solange die Restzeit länger ist als die Volllast-Ladedauer bis zum Ziel (plus kurzer Puffer). PV kann vorher nachladen; fehlt sie, startet die Netzladung rechtzeitig. Aus = sofort laden wie früher.",
-    en: "Moves grid charging to the end of the cheap window. Waits while remaining time is longer than full-power duration to the target (plus a short buffer). PV can top up first; if not, charging still starts in time. Off = charge immediately as before.",
+    de: "Verschiebt die Netzladung ans Ende des günstigen Fensters. Wartet, solange die Restzeit länger ist als die Ladedauer bis zum Ziel mit 80 % der maximalen Ladeleistung (plus kurzer Puffer). PV kann vorher nachladen; fehlt sie, startet die Netzladung rechtzeitig und lädt dann bis zum Ziel durch. Aus = sofort laden wie früher.",
+    en: "Moves grid charging to the end of the cheap window. Waits while remaining time is longer than the duration to the target at 80 % of max charge power (plus a short buffer). PV can top up first; if not, charging still starts in time and then runs through to the target. Off = charge immediately as before.",
+  },
+  low_slot_grid_charge_even: {
+    de: "Wirkt nur, wenn Just-in-Time aus ist. Lädt das günstige Fenster nicht mit voller Leistung, sondern so, dass das Ziel kurz vor Fensterende erreicht ist.",
+    en: "Only applies with just-in-time off. Charges the cheap window not at full power but so that the target is reached shortly before the window ends.",
   },
   price_plan_enabled: {
     de: "Berechnet den Plan und zeigt ihn. Der Akku wird davon noch nicht gesteuert.",

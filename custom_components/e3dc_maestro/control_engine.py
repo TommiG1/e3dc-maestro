@@ -38,7 +38,11 @@ from .gate_trace import (
     not_lt,
     term,
 )
-from .grid_charge_need import grid_charge_jit_due, low_slot_hours_left
+from .grid_charge_need import (
+    grid_charge_even_power_w,
+    grid_charge_jit_due,
+    low_slot_hours_left,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -134,13 +138,17 @@ class MaestroParams:
     # Prognosebasiert: nur so viel nachladen, wie bis zum nächsten günstigen
     # Fenster nötig (low_slot_target_soc wird dann zur Obergrenze).
     low_slot_forecast_based: bool = False
-    # Nach Erreichen des Netzlade-Ziels im low-Slot die Entladung sperren
-    # (Haus läuft aus dem günstigen Netz), statt den Akku zu entladen und
-    # kurz darauf wieder nachzuladen (Lade-/Entlade-Schwingen, Issue #15).
+    # Im low-Slot die Entladung sperren, solange Just-in-Time auf den Start
+    # wartet und sobald das Netzlade-Ziel erreicht ist (Haus läuft aus dem
+    # günstigen Netz). Sonst entlädt der Akku und lädt kurz darauf wieder nach
+    # (Lade-/Entlade-Schwingen, Issue #15).
     low_slot_hold_discharge: bool = True
     # Just-in-Time (#33): Netzladung erst starten, wenn die Restzeit im
     # günstigen Fenster knapp für Volllast bis zum Ziel reicht — PV zuerst.
     low_slot_grid_charge_jit: bool = True
+    # Ohne Just-in-Time: Netzladung über das Fenster verteilen statt mit voller
+    # Leistung; das Ziel ist kurz vor Fensterende erreicht.
+    low_slot_grid_charge_even: bool = False
     # Preisplan (Schattenmodus): Plan aus der Preiskurve berechnen und anzeigen.
     price_plan_enabled: bool = False
     # Beta: Plan steuert den Akku (Netzladung + Entladung halten) statt nur anzuzeigen.
@@ -1741,22 +1749,26 @@ def _decide_core(
         if tariff_class == TARIFF_LOW
         else None
     )
+    # Einmal gestartet, lädt JIT bis zum Ziel durch: ganze SoC-Schritte und
+    # schwankende Prognosen würden den Start sonst wieder zurücknehmen.
     _gc_jit_due = (
         not params.low_slot_grid_charge_jit
+        or previous_phase == PHASE_GRID_CHARGE
         or grid_charge_jit_due(
             _gc_need_kwh,
             params.max_charge_power / 1000.0,
             _gc_hours_left,
         )
     )
-    _grid_charge_pending = (
+    _gc_open = (
         params.low_slot_grid_charge_enabled
         and tariff_class == TARIFF_LOW
         and not curtailment_guard_active
         and state.soc < _gc_target
         and _budget_left_kwh > 0
-        and _gc_jit_due
     )
+    _grid_charge_pending = _gc_open and _gc_jit_due
+    _gc_jit_waiting = _gc_open and not _gc_jit_due
     _evcc_now = (
         params.evcc_enabled
         and state.evcc_charging
@@ -2276,11 +2288,11 @@ def _decide_core(
                 target_soc=target,
                 trace=trace,
             )
-    # ── 6.4 Low-Slot-Halten: Netzlade-Ziel erreicht → Entladung sperren ───────────────
+    # ── 6.4 Low-Slot-Halten: Ziel erreicht oder JIT wartet → Entladung sperren ─────────
     # Ohne diese Sperre entlädt das Haus den Akku unter das Ziel, die aktive
     # Netzladung (§6.97) lädt kurz darauf wieder nach – Lade-/Entlade-Schwingen
-    # im Minutentakt (Issue #15). Solange der günstige Slot läuft und das Ziel
-    # erreicht ist, versorgt das Netz das Haus; der Akku bleibt auf Ziel-SoC.
+    # im Minutentakt (Issue #15). Wartet JIT auf den Start, würde der Akku das
+    # Haus sonst im günstigen Fenster versorgen und später teuer nachgeladen.
     # PV-Überschuss darf weiter laden, außer der harte Max-SoC-Deckel greift.
     gate = eval_gate(
         "6.4.low_slot_hold.entry",
@@ -2298,7 +2310,11 @@ def _decide_core(
         gate = eval_gate(
             "6.4.low_slot_hold",
             term("hold_target", _hold_target, op=gt, expected=0),
-            term("soc", state.soc, op=ge, expected=_hold_target),
+            term(
+                "target_reached_or_jit_waiting",
+                state.soc >= _hold_target or _gc_jit_waiting,
+                op=is_true,
+            ),
         )
         trace.record(gate)
         if gate.result:
@@ -2307,11 +2323,17 @@ def _decide_core(
                 if params.hard_soc_limit_enabled and state.soc >= params.hard_soc_limit
                 else None
             )
+            if state.soc >= _hold_target:
+                _hold_why = f"Ziel {_hold_target:.0f}% erreicht (SoC {state.soc:.0f}%)"
+            else:
+                _hold_why = (
+                    f"Just-in-Time wartet, noch {_gc_hours_left or 0.0:.1f} h Fenster "
+                    f"(SoC {state.soc:.0f}% < Ziel {_hold_target:.0f}%)"
+                )
             return MaestroDecision(
                 phase=PHASE_GRID_HOLD,
                 reason=(
-                    f"Günstiger Slot: Ziel {_hold_target:.0f}% erreicht "
-                    f"(SoC {state.soc:.0f}%) – Entladung gesperrt, "
+                    f"Günstiger Slot: {_hold_why} – Entladung gesperrt, "
                     "Haus läuft aus dem günstigen Netz"
                 ),
                 power_mode=POWER_MODE_NORMAL,
@@ -2613,6 +2635,18 @@ def _decide_core(
             if params.low_slot_grid_charge_jit and _gc_hours_left is not None
             else ""
         )
+        gc_power = params.max_charge_power
+        if not params.low_slot_grid_charge_jit and params.low_slot_grid_charge_even:
+            gc_power = max(
+                params.min_charge_power,
+                grid_charge_even_power_w(
+                    _gc_need_kwh, params.max_charge_power, _gc_hours_left
+                ),
+            )
+            if _gc_hours_left is not None:
+                jit_note = (
+                    f", gleichmäßig {gc_power:.0f} W über {_gc_hours_left:.1f} h Fenster"
+                )
         return MaestroDecision(
             phase=PHASE_GRID_CHARGE,
             reason=(
@@ -2620,9 +2654,9 @@ def _decide_core(
                 f"Ziel {_gc_target:.0f}% ({target_src}){budget_note}{jit_note}"
             ),
             power_mode=POWER_MODE_CHARGE,
-            charge_power_limit=params.max_charge_power,
+            charge_power_limit=gc_power,
             target_soc=_gc_target,
-            target_charge_power=params.max_charge_power,
+            target_charge_power=gc_power,
             trace=trace,
         )
 

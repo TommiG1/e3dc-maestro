@@ -16,11 +16,13 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from .battery_sizing import SizingAnalysisResult
+from .capacity_estimate import CapacityEstimator, capacity_mismatch
 from .const import (
     CONF_BATTERY_CHARGED_TODAY_SENSOR,
     CONF_BATTERY_DISCHARGED_TODAY_SENSOR,
@@ -270,6 +272,8 @@ class E3DCMaestroCoordinator(
             hass, version=1, key=f"{DOMAIN}_stats_{entry.entry_id}"
         )
         self._stats_dirty: bool = False
+        # Nutzbare Akkukapazität aus SoC-Hüben; Proben überleben Neustarts im Stats-Store.
+        self._capacity = CapacityEstimator()
 
         # Failsafe / watchdog
         self._consecutive_failures: int = 0
@@ -773,6 +777,7 @@ class E3DCMaestroCoordinator(
                 f"(unbestätigt, vermutlich Sensor-Aussetzer)"
             )
             state_data = dataclasses.replace(state_data, soc=self._stable_soc)
+        _capacity_soc = state_data.soc
 
         # A1: SoC hysteresis – only update _stable_soc when change exceeds dead-band
         hysteresis = self._params.soc_hysteresis_percent
@@ -1050,6 +1055,14 @@ class E3DCMaestroCoordinator(
             self._last_energy_tick, now_utc, self.update_interval
         )
         self._last_energy_tick = now_utc
+
+        capacity_sample = self._capacity.update(
+            _capacity_soc, state_data.battery_power, interval_h
+        )
+        if capacity_sample is not None:
+            self._log(f"Akkukapazität aus SoC-Hub gemessen: {capacity_sample:.1f} kWh")
+            self._stats_dirty = True
+        self._sync_capacity_repair()
 
         if charged_native is not None:
             self.stats[STAT_CHARGED_TODAY] = charged_native
@@ -1404,6 +1417,11 @@ class E3DCMaestroCoordinator(
             return
         if not data:
             return
+        samples = data.get("capacity_samples")
+        if isinstance(samples, list):
+            self._capacity = CapacityEstimator(
+                [float(s) for s in samples if isinstance(s, (int, float))]
+            )
         stored_date = data.get("date")
         today_str = dt_util.now().strftime("%Y-%m-%d")
         main_last = _optional_float(data.get("pv_main_last_kwh"))
@@ -1445,6 +1463,37 @@ class E3DCMaestroCoordinator(
             except ValueError:
                 self._pv_hold_deadline = None
 
+    def _sync_capacity_repair(self) -> None:
+        """Create or clear the repair when the configured capacity is off."""
+        measured = self._capacity.measured_kwh()
+        configured = float(getattr(self._params, "battery_capacity_kwh", 0.0) or 0.0)
+        mismatch = capacity_mismatch(measured, configured)
+        state = (
+            (round(measured, 1), round(configured, 1), len(self._capacity.samples))
+            if mismatch and measured is not None
+            else None
+        )
+        if state == getattr(self, "_capacity_repair_state", None):
+            return
+        self._capacity_repair_state = state
+        issue_id = f"battery_capacity_mismatch_{self.entry.entry_id}"
+        if state is None:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="battery_capacity_mismatch",
+            translation_placeholders={
+                "measured": f"{state[0]:.1f}",
+                "configured": f"{state[1]:.1f}",
+                "samples": str(state[2]),
+            },
+        )
+
     def _bootstrap_justified_grid_charge(self, stored_stats: dict[str, Any]) -> None:
         """One-shot: credit pre-tracking Netz→Akku to justified when reserve is on.
 
@@ -1474,6 +1523,7 @@ class E3DCMaestroCoordinator(
                     "date": self._last_stats_date,
                     "stats": dict(self.stats),
                     "additional_bases": dict(self._additional_bases),
+                    "capacity_samples": list(self._capacity.samples),
                     "pv_main_last_kwh": self._pv_main_last_kwh,
                     "pv_main_end_kwh": self._pv_main_end_kwh,
                     "pv_hold_deadline": (

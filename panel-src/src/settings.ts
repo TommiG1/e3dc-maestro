@@ -113,6 +113,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
         "price_plan_safety_factor",
         "low_slot_hold_discharge",
         "low_slot_grid_charge_jit",
+        "low_slot_grid_charge_even",
       ]),
       sec("secPlanTune", "secPlanTuneHint", [
         "price_plan_min_spread",
@@ -1169,6 +1170,7 @@ const ROW_WHEN: Record<string, (v: Required<StrategyView>) => boolean> = {
   low_slot_forecast_based: (v) => ruleRows(v.strategy) && v.expert,
   low_slot_hold_discharge: (v) => ruleRows(v.strategy) && v.expert,
   low_slot_grid_charge_jit: (v) => ruleRows(v.strategy),
+  low_slot_grid_charge_even: (v) => ruleRows(v.strategy) && v.expert,
   price_plan_min_spread: (v) => v.strategy === "dynamic_expert",
   price_plan_efficiency: (v) => v.strategy === "dynamic_expert",
   price_plan_safety_factor: (v) => v.strategy === "dynamic_expert" || (ruleRows(v.strategy) && v.expert),

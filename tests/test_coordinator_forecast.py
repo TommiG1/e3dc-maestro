@@ -57,6 +57,20 @@ class TestExtractDetailedForecast:
         assert profile is not None
         assert any(v > 0 for v in profile)
 
+    def test_p10_reads_pessimistic_estimate(self):
+        day = date(2026, 7, 19)
+        items = _halfhour_day(day, peak_kw=4.0)
+        for item in items:
+            item["pv_estimate10"] = item["pv_estimate"] / 2
+        profile = extract_pv_profile({"detailedForecast": items}, target_date=day, p10=True)
+        assert profile is not None
+        assert max(profile) == 2000.0
+
+    def test_p10_none_without_estimate10(self):
+        day = date(2026, 7, 19)
+        attrs = {"detailedForecast": _halfhour_day(day, peak_kw=4.0)}
+        assert extract_pv_profile(attrs, target_date=day, p10=True) is None
+
 
 class TestWattsDict:
     def test_open_meteo_watts_15min(self):

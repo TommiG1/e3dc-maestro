@@ -2567,6 +2567,69 @@ class TestLowSlotGridCharge:
         assert d.charge_power_limit == 3000
         assert d.target_soc == 60.0
 
+    def _long_window(self, **overrides):
+        low = TariffSlot(
+            weekdays=frozenset(range(7)), start_h=12, end_h=16, class_=TARIFF_LOW,
+        )
+        return self._params(
+            tariff_schedule=TariffSchedule(slots=[low]),
+            battery_capacity_kwh=10.0,
+            max_charge_power=3000,
+            low_slot_target_soc=60.0,
+            **overrides,
+        )
+
+    def test_jit_waiting_blocks_discharge(self):
+        """Wartet JIT, versorgt das günstige Netz das Haus, nicht der Akku."""
+        d = decide(self._state(soc=30), self._long_window(), _now(1, 15, 12))
+        assert d.phase == PHASE_GRID_HOLD
+        assert d.discharge_power_limit == 0.0
+        assert d.charge_power_limit is None  # PV darf weiter laden
+        assert "Just-in-Time wartet" in d.reason
+
+    def test_jit_waiting_without_hold_option_discharges(self):
+        p = self._long_window(low_slot_hold_discharge=False)
+        d = decide(self._state(soc=30), p, _now(1, 15, 12))
+        assert d.phase not in (PHASE_GRID_CHARGE, PHASE_GRID_HOLD)
+
+    def test_jit_no_wait_hold_when_budget_exhausted(self):
+        d = decide(
+            self._state(soc=30), self._long_window(), _now(1, 15, 12),
+            grid_charged_today_kwh=3.0,
+        )
+        assert d.phase != PHASE_GRID_HOLD
+
+    def test_jit_latches_once_started(self):
+        """Gestartete Netzladung läuft bis zum Ziel, auch wenn die Restzeit wieder reicht."""
+        d = decide(
+            self._state(soc=30), self._long_window(), _now(1, 15, 12),
+            previous_phase=PHASE_GRID_CHARGE,
+        )
+        assert d.phase == PHASE_GRID_CHARGE
+
+    def test_even_charge_spreads_power(self):
+        """JIT aus, gleichmäßig an: 3 kWh über 4 h − 0,25 h → 800 W."""
+        p = self._long_window(low_slot_grid_charge_jit=False, low_slot_grid_charge_even=True)
+        d = decide(self._state(soc=30), p, _now(1, 15, 12))
+        assert d.phase == PHASE_GRID_CHARGE
+        assert d.charge_power_limit == pytest.approx(800.0)
+        assert d.target_charge_power == pytest.approx(800.0)
+        assert "gleichmäßig" in d.reason
+
+    def test_even_charge_respects_min_charge_power(self):
+        p = self._long_window(
+            low_slot_grid_charge_jit=False, low_slot_grid_charge_even=True,
+            min_charge_power=1000,
+        )
+        d = decide(self._state(soc=30), p, _now(1, 15, 12))
+        assert d.charge_power_limit == 1000
+
+    def test_even_ignored_while_jit_on(self):
+        p = self._long_window(low_slot_grid_charge_even=True)
+        d = decide(self._state(soc=30), p, _now(1, 15, 15))
+        assert d.phase == PHASE_GRID_CHARGE
+        assert d.charge_power_limit == 3000
+
 
 class TestLowSlotGridChargeForecast:
     """Prognosebasierte Netzlade-Menge: Boden + Bedarf bis zum nächsten günstigen Fenster."""

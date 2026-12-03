@@ -66,13 +66,34 @@ class CoordinatorForecastMixin:
         )
         if load is None:
             return None
+        today = self._read_pv_forecast_profile(now, days_ahead=0, ignore_enabled=True)
+        tomorrow = self._read_pv_forecast_profile(now, days_ahead=1, ignore_enabled=True)
         pv = _pv_fn(
             now.date(),
-            self._read_pv_forecast_profile(now, days_ahead=0, ignore_enabled=True),
-            self._read_pv_forecast_profile(now, days_ahead=1, ignore_enabled=True),
+            today,
+            tomorrow,
             self._pv_stats.hourly_profile_w if self._pv_stats is not None else None,
+            self._read_pv_p10_profile(now, 0) if today else None,
+            self._read_pv_p10_profile(now, 1) if tomorrow else None,
         )
         return _need_fn(_low_fn(tariff_schedule_from_params(params), price_fn), load, pv)
+
+    def _read_pv_p10_profile(self, now: datetime, days_ahead: int) -> list[float] | None:
+        """P10 profile (W) from the sensor that supplied the P50 profile for that day."""
+        import datetime as _dt
+
+        sensor_id = self._pv_profile_sensor_ids.get(days_ahead)
+        state = self.hass.states.get(sensor_id) if sensor_id else None
+        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return None
+        attrs = dict(state.attributes)
+        target_date = (now + _dt.timedelta(days=days_ahead)).date()
+        profile = extract_pv_profile(attrs, target_date=target_date, p10=True)
+        if profile is None and days_ahead >= 1 and is_single_day_forecast(attrs):
+            profile = extract_pv_profile(
+                attrs, target_date=target_date, ignore_date=True, p10=True
+            )
+        return profile
 
     async def _async_update_forecast(
         self,

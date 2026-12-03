@@ -127,8 +127,9 @@
           "low_slot_grid_charge_enabled": "Active grid charging in low slot",
           "low_slot_target_soc": "Grid charge target in low slot (% SoC)",
           "low_slot_forecast_based": "Forecast-based grid charge amount",
-          "low_slot_hold_discharge": "Block discharge in low slot after target",
+          "low_slot_hold_discharge": "Block discharge in low slot (waiting and after target)",
           "low_slot_grid_charge_jit": "Just-in-time grid charge",
+          "low_slot_grid_charge_even": "Spread grid charge evenly",
           "price_plan_enabled": "Calculate price plan",
           "price_plan_active": "Price plan controls the battery (beta)",
           "price_plan_max_soc": "Price plan: max target SoC (%)",
@@ -477,8 +478,9 @@
           "low_slot_grid_charge_enabled": "Active grid charging in low slot",
           "low_slot_target_soc": "Grid charge target in low slot (% SoC)",
           "low_slot_forecast_based": "Forecast-based grid charge amount",
-          "low_slot_hold_discharge": "Block discharge in low slot after target",
+          "low_slot_hold_discharge": "Block discharge in low slot (waiting and after target)",
           "low_slot_grid_charge_jit": "Just-in-time grid charge",
+          "low_slot_grid_charge_even": "Spread grid charge evenly",
           "price_plan_enabled": "Calculate price plan",
           "price_plan_active": "Price plan controls the battery (beta)",
           "price_plan_max_soc": "Price plan: max target SoC (%)",
@@ -494,8 +496,9 @@
           "low_slot_grid_charge_enabled": "Actively charges from the grid during a low slot until the target SoC is reached – regardless of the tariff mode. Useful for classic NT windows to bridge the time until PV coverage. Limited by the daily budget above.",
           "low_slot_target_soc": "Target SoC up to which the battery is charged from the grid during the low slot. With forecast-based amount, this value acts as the upper limit.",
           "low_slot_forecast_based": "Instead of a fixed target SoC, only as much is recharged as is needed according to tomorrow's PV/consumption forecast (requires the sensors for forecast tomorrow + consumption tomorrow). The target SoC above then acts as the upper limit. If forecast data is missing, the fixed target SoC applies.",
-          "low_slot_hold_discharge": "Once the grid-charge target is reached in the low slot, battery discharge is blocked and the house runs on cheap grid power. Prevents constantly discharging and recharging around the target SoC. PV surplus may still charge.",
-          "low_slot_grid_charge_jit": "Delays grid charging in the cheap window until the end. Maestro waits while remaining time is longer than full-power charge duration to the target (plus a short buffer). PV can top up first; if it does not, grid charging still starts in time at max charge power. Off = charge immediately as before.",
+          "low_slot_hold_discharge": "In the low slot, battery discharge is blocked while just-in-time waits for its start and once the grid-charge target is reached. The house then runs on cheap grid power instead of draining the battery and recharging it later. PV surplus may still charge.",
+          "low_slot_grid_charge_jit": "Delays grid charging in the cheap window until the end. Maestro waits while remaining time is longer than the charge duration to the target at 80 % of max charge power (plus a short buffer). PV can top up first; if it does not, grid charging still starts in time. Once started, it charges through to the target. Off = charge immediately as before.",
+          "low_slot_grid_charge_even": "Only applies with just-in-time off. Instead of full power, the cheap window charges with the power that reaches the target shortly before the window ends. Recalculated every cycle, so slower real charging is compensated.",
           "price_plan_enabled": "Uses the price curve (price sensor with raw_today/raw_tomorrow or similar; the Tibber electricity-price sensor is read directly) to compute when grid charging and a discharge hold pay off. Display only unless \"Price plan controls the battery\" is on (sensor \"Price plan\"). Prerequisites: price sensor (above), battery cost/cycles, feed-in tariff, PV forecast sensor and max grid charge/day. Guide: dashboard → Grid & Tariff → \"Help for the price plan\".",
           "price_plan_active": "When on, Maestro executes the price plan: grid charging in cheap slots and discharge hold to save battery energy for pricier slots. Requires \"Price plan\" (above). Without a valid plan (no prices, stale) Maestro keeps normal control. Emergency charge, feed-in limit and curtailment guard take priority.",
           "price_plan_max_soc": "The price plan charges at most up to this SoC.",
@@ -991,6 +994,10 @@
     "rscp_plant_entities_disabled": {
       "title": "E3DC plant entities are disabled",
       "description": "The Maestro plant view needs these E3DC RSCP entities, but the RSCP integration still has them disabled:\n\n{entities}\n\nOpen each entity under **Settings → Devices & services → E3DC RSCP**, enable it, then wait for the next update (or reload E3DC RSCP). Maestro does not change another integration's entity registry."
+    },
+    "battery_capacity_mismatch": {
+      "title": "Battery capacity looks wrong",
+      "description": "Maestro measured the usable battery capacity from {samples} large SoC swings: about **{measured} kWh**. The setting \"Usable battery capacity\" is **{configured} kWh**.\n\nGrid-charge targets and forecasts are calculated from this value. If it is too high, the battery charges faster than planned and targets come out too low. Enter the measured value in the Maestro panel under \"Usable battery capacity\". The notice disappears once the values match."
     }
   }
 }

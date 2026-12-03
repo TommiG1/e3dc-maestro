@@ -13,6 +13,7 @@ from custom_components.e3dc_maestro.control_tariff import (
 from custom_components.e3dc_maestro.grid_charge_need import (
     bridge_need_kwh,
     bridge_window,
+    grid_charge_even_power_w,
     grid_charge_jit_due,
     horizon_price_fn,
     load_fn,
@@ -146,6 +147,15 @@ class TestProfiles:
     def test_pv_without_any_profile_is_zero(self):
         assert pv_fn(dt.date(2026, 10, 21), None, None, None)(_at(21, 12)) == 0.0
 
+    def test_pv_prefers_p10_without_extra_factor(self):
+        pv = pv_fn(
+            dt.date(2026, 10, 21), [1000.0] * 24, [2000.0] * 24, None,
+            [400.0] * 24, None,
+        )
+        assert pv(_at(21, 12)) == pytest.approx(400.0)
+        # Morgen ohne P10: P50 mit Abschlag wie bisher.
+        assert pv(_at(22, 12)) == pytest.approx(2000.0 * PV_SAFETY_FACTOR)
+
 
 class TestPriceThreshold:
     def test_low_from_price_curve(self):
@@ -170,12 +180,26 @@ class TestGridChargeJit:
     """Just-in-Time-Netzladung: erst starten wenn Restzeit knapp ist (#33)."""
 
     def test_waits_while_slack_remains(self):
-        # 3 kWh / 3 kW = 1 h + 0,25 slack → bei 2 h Restzeit noch warten.
+        # 3 kWh / (0,8 × 3 kW) = 1,25 h + 0,25 slack → bei 2 h Restzeit noch warten.
         assert grid_charge_jit_due(3.0, 3.0, 2.0) is False
 
     def test_due_when_time_is_tight(self):
         assert grid_charge_jit_due(3.0, 3.0, 1.25) is True
         assert grid_charge_jit_due(3.0, 3.0, 1.0) is True
+
+    def test_start_assumes_less_than_full_power(self):
+        # Mit voller Leistung wäre 1,4 h noch zu früh (1,0 + 0,25); mit 80 % ist es fällig.
+        assert grid_charge_jit_due(3.0, 3.0, 1.4) is True
+        assert grid_charge_jit_due(3.0, 3.0, 1.6) is False
+
+    def test_even_power_spreads_need_over_window(self):
+        # 3 kWh über 4 h − 0,25 h Puffer → 800 W.
+        assert grid_charge_even_power_w(3.0, 3000.0, 4.0) == pytest.approx(800.0)
+
+    def test_even_power_capped_and_fail_safe(self):
+        assert grid_charge_even_power_w(3.0, 3000.0, 0.3) == 3000.0
+        assert grid_charge_even_power_w(3.0, 3000.0, None) == 3000.0
+        assert grid_charge_even_power_w(0.0, 3000.0, 4.0) == 0.0
 
     def test_no_need_never_due(self):
         assert grid_charge_jit_due(0.0, 3.0, 0.1) is False

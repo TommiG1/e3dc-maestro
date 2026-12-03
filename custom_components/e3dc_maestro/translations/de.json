@@ -127,8 +127,9 @@
           "low_slot_grid_charge_enabled": "Aktive Netzladung im low-Slot",
           "low_slot_target_soc": "Netzlade-Ziel im low-Slot (% SoC)",
           "low_slot_forecast_based": "Netzlade-Menge prognosebasiert",
-          "low_slot_hold_discharge": "Entladung im low-Slot nach Ziel sperren",
+          "low_slot_hold_discharge": "Entladung im low-Slot sperren (Warten und nach Ziel)",
           "low_slot_grid_charge_jit": "Netzladung Just-in-Time",
+          "low_slot_grid_charge_even": "Netzladung gleichmäßig verteilen",
           "price_plan_enabled": "Preisplan berechnen",
           "price_plan_active": "Preisplan steuert den Akku (Beta)",
           "price_plan_max_soc": "Preisplan: Ziel-SoC Obergrenze (%)",
@@ -477,8 +478,9 @@
           "low_slot_grid_charge_enabled": "Aktive Netzladung im low-Slot",
           "low_slot_target_soc": "Netzlade-Ziel im low-Slot (% SoC)",
           "low_slot_forecast_based": "Netzlade-Menge prognosebasiert",
-          "low_slot_hold_discharge": "Entladung im low-Slot nach Ziel sperren",
+          "low_slot_hold_discharge": "Entladung im low-Slot sperren (Warten und nach Ziel)",
           "low_slot_grid_charge_jit": "Netzladung Just-in-Time",
+          "low_slot_grid_charge_even": "Netzladung gleichmäßig verteilen",
           "price_plan_enabled": "Preisplan berechnen",
           "price_plan_active": "Preisplan steuert den Akku (Beta)",
           "price_plan_max_soc": "Preisplan: Ziel-SoC Obergrenze (%)",
@@ -494,8 +496,9 @@
           "low_slot_grid_charge_enabled": "Lädt in einem low-Slot aktiv aus dem Netz, bis der Ziel-SoC erreicht ist – unabhängig vom Tarif-Modus. Nützlich für klassische NT-Fenster, um die Zeit bis zur PV-Deckung zu überbrücken. Begrenzt durch das Tagesbudget oben.",
           "low_slot_target_soc": "Ziel-SoC, bis zu dem im low-Slot aus dem Netz geladen wird. Bei prognosebasierter Menge wirkt dieser Wert als Obergrenze.",
           "low_slot_forecast_based": "Statt fixem Ziel-SoC wird nur so viel nachgeladen, wie laut morgiger PV-/Verbrauchsprognose nötig ist (benötigt die Sensoren für Prognose morgen + Verbrauch morgen). Der Ziel-SoC oben ist dann die Obergrenze. Fehlen Prognosedaten, gilt der feste Ziel-SoC.",
-          "low_slot_hold_discharge": "Ist das Netzlade-Ziel im low-Slot erreicht, wird die Akku-Entladung gesperrt und das Haus läuft aus dem günstigen Netz. Verhindert das ständige Entladen und Wiederaufladen um den Ziel-SoC. PV-Überschuss darf weiter laden.",
-          "low_slot_grid_charge_jit": "Verschiebt die Netzladung im günstigen Fenster ans Ende. Maestro wartet, solange die Restzeit noch länger ist als die Volllast-Ladedauer bis zum Ziel (plus kurzer Puffer). PV kann vorher nachladen; fehlt sie, startet die Netzladung rechtzeitig mit maximaler Ladeleistung. Aus = sofort laden wie früher.",
+          "low_slot_hold_discharge": "Im low-Slot wird die Akku-Entladung gesperrt, solange Just-in-Time auf den Start wartet und sobald das Netzlade-Ziel erreicht ist. Das Haus läuft dann aus dem günstigen Netz, statt den Akku zu leeren und ihn später wieder aufzuladen. PV-Überschuss darf weiter laden.",
+          "low_slot_grid_charge_jit": "Verschiebt die Netzladung im günstigen Fenster ans Ende. Maestro wartet, solange die Restzeit noch länger ist als die Ladedauer bis zum Ziel mit 80 % der maximalen Ladeleistung (plus kurzer Puffer). PV kann vorher nachladen; fehlt sie, startet die Netzladung rechtzeitig. Einmal gestartet, lädt sie bis zum Ziel durch. Aus = sofort laden wie früher.",
+          "low_slot_grid_charge_even": "Wirkt nur, wenn Just-in-Time aus ist. Statt mit voller Leistung lädt das günstige Fenster mit der Leistung, die das Ziel kurz vor Fensterende erreicht. Jeder Takt rechnet neu, langsameres Laden gleicht Maestro also selbst aus.",
           "price_plan_enabled": "Berechnet anhand der Preiskurve (Preis-Sensor mit raw_today/raw_tomorrow o. ä.; der Tibber-Strompreis-Sensor wird direkt gelesen), wann sich Netzladung und Entlade-Sperre lohnen. Ohne „Preisplan steuert den Akku“ nur Anzeige (Sensor „Preisplan“) – es wird nichts gesteuert. Voraussetzungen: Preis-Sensor (oben), Akku-Kosten/Zyklen, Einspeisevergütung, PV-Prognose-Sensor und Max. Netzladung/Tag. Anleitung: Dashboard → Netz & Tarif → „Hilfe zum Preisplan“.",
           "price_plan_active": "Wenn an, setzt Maestro den Preisplan um: Netzladung in günstigen Slots und Entladung sperren, um Akku-Energie für teurere Slots aufzusparen. Setzt „Preisplan“ (oben) voraus. Ohne gültigen Plan (keine Preise, veraltet) regelt Maestro normal weiter. Notfallladung, Einspeisebegrenzung und Abregelschutz haben Vorrang.",
           "price_plan_max_soc": "Der Preisplan lädt höchstens bis zu diesem SoC.",
@@ -979,6 +982,10 @@
     "rscp_plant_entities_disabled": {
       "title": "E3DC-Anlagen-Entities sind deaktiviert",
       "description": "Die Maestro-Anlagenansicht braucht diese E3DC-RSCP-Entities, die RSCP-Integration hat sie aber noch deaktiviert:\n\n{entities}\n\nÖffne die jeweilige Entity unter **Einstellungen → Geräte & Dienste → E3DC RSCP** und aktiviere sie. Danach kurz warten oder E3DC RSCP neu laden. Maestro ändert die Entity-Registry einer anderen Integration nicht."
+    },
+    "battery_capacity_mismatch": {
+      "title": "Akkukapazität passt nicht",
+      "description": "Maestro hat die nutzbare Akkukapazität aus {samples} großen SoC-Hüben gemessen: etwa **{measured} kWh**. Eingestellt ist unter „Nutzbare Akkukapazität“ **{configured} kWh**.\n\nNetzlade-Ziele und Prognosen rechnen mit diesem Wert. Ist er zu hoch, lädt der Akku schneller als geplant und die Ziele fallen zu niedrig aus. Trag den gemessenen Wert im Maestro-Panel unter „Nutzbare Akkukapazität“ ein. Der Hinweis verschwindet, sobald die Werte zusammenpassen."
     }
   }
 }

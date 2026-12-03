@@ -23,6 +23,9 @@ _STEP_H = STEP.total_seconds() / 3600.0
 MAX_WINDOW = _dt.timedelta(hours=24)
 # Just-in-Time-Netzladung: Puffer, damit Rampe/Regeltakt das Fensterende nicht verpassen.
 JIT_SLACK_H = 0.25
+# Netzladung erreicht die eingestellte max. Ladeleistung selten ganz (Rampe,
+# Wandler, Hausanteil am Anschluss). Die Startzeit rechnet deshalb mit diesem Anteil.
+JIT_POWER_FACTOR = 0.8
 
 
 def grid_charge_jit_due(
@@ -35,14 +38,34 @@ def grid_charge_jit_due(
     """True wenn die Netzladung jetzt starten muss, um das Ziel noch zu schaffen.
 
     Wartet, solange die Restzeit im günstigen Fenster länger ist als die
-    Volllast-Ladedauer (``need_kwh / max_charge_kw``) plus ``slack_h``. Ohne
-    bekannte Restzeit oder ohne Ladeleistung: sofort (fail-safe).
+    Ladedauer mit ``JIT_POWER_FACTOR`` × ``max_charge_kw`` plus ``slack_h``.
+    Ohne bekannte Restzeit oder ohne Ladeleistung: sofort (fail-safe).
     """
     if need_kwh <= 0.0:
         return False
     if hours_left is None or max_charge_kw <= 0.0:
         return True
-    return hours_left <= need_kwh / max_charge_kw + max(0.0, slack_h)
+    return hours_left <= need_kwh / (max_charge_kw * JIT_POWER_FACTOR) + max(0.0, slack_h)
+
+
+def grid_charge_even_power_w(
+    need_kwh: float,
+    max_charge_w: float,
+    hours_left: float | None,
+    *,
+    slack_h: float = JIT_SLACK_H,
+) -> float:
+    """Ladeleistung (W), die ``need_kwh`` gleichmäßig bis kurz vor Fensterende lädt.
+
+    Jeder Takt rechnet mit dem aktuellen Rest neu; lädt der Akku langsamer als
+    befohlen, steigt die Leistung von selbst. Ohne Restzeit: volle Leistung.
+    """
+    if need_kwh <= 0.0:
+        return 0.0
+    if hours_left is None:
+        return max_charge_w
+    hours = max(hours_left - max(0.0, slack_h), _STEP_H)
+    return min(max_charge_w, need_kwh / hours * 1000.0)
 
 
 def low_slot_hours_left(now: _dt.datetime, slot: TariffSlot | None) -> float | None:
@@ -164,11 +187,19 @@ def pv_fn(
     pv_today_w: Sequence[float] | None,
     pv_tomorrow_w: Sequence[float] | None,
     pv_hist_w: Sequence[float] | None,
+    pv_today_p10_w: Sequence[float] | None = None,
+    pv_tomorrow_p10_w: Sequence[float] | None = None,
 ) -> PowerFn:
-    """PV aus der Tagesprognose, sonst abgeschwächt aus dem historischen Mittel."""
+    """PV aus der P10-Prognose, sonst P50 mit Abschlag, sonst aus dem historischen Mittel.
+
+    P10 ist schon pessimistisch und geht ohne weiteren Abschlag ein.
+    """
 
     def pv_at(when: _dt.datetime) -> float:
         offset = (when.date() - today).days
+        p10 = pv_today_p10_w if offset <= 0 else pv_tomorrow_p10_w if offset == 1 else None
+        if p10:
+            return max(0.0, profile_w_at(p10, when))
         profile = pv_today_w if offset <= 0 else pv_tomorrow_w if offset == 1 else None
         factor = PV_SAFETY_FACTOR
         if not profile:

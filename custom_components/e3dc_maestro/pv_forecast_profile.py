@@ -81,11 +81,15 @@ def extract_pv_profile(
     *,
     target_date: _dt.date,
     ignore_date: bool = False,
+    p10: bool = False,
 ) -> list[float] | None:
     """Extract a 24h (or 48 half-hour) PV profile in W from sensor attributes.
 
     Returns ``None`` when no usable positive profile for *target_date* is found
     (unless ``ignore_date`` is set, in which case all periods are accepted).
+
+    ``p10`` reads the pessimistic Solcast ``pv_estimate10`` instead; sources
+    without it return ``None``.
     """
     # Shape 1: list of dicts with period_start + pv_estimate (kW)
     for key in FORECAST_LIST_KEYS:
@@ -108,7 +112,11 @@ def extract_pv_profile(
                 continue
             utc_hour, utc_minute = to_utc_slot(ts)
             try:
-                if "watts" in item:  # Helios Forecast: W
+                if p10:
+                    if item.get("pv_estimate10") is None:
+                        continue
+                    val_w = float(item["pv_estimate10"]) * 1000.0
+                elif "watts" in item:  # Helios Forecast: W
                     val_w = float(item["watts"] or 0.0)
                 else:
                     val = (
@@ -149,6 +157,9 @@ def extract_pv_profile(
             profile_24.append(sum(vals) / len(vals) if vals else 0.0)
         if any(v > 0 for v in profile_24):
             return profile_24
+
+    if p10:
+        return None
 
     # Shape 2: plain list len=24
     for key in ("hourly_wh", "watt_hours_period", "watt"):
