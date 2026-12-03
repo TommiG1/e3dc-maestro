@@ -1190,8 +1190,6 @@ class MaestroSensor(CoordinatorEntity[E3DCMaestroCoordinator], SensorEntity):
                 "equinox_percent": p.reserve_equinox_percent,
             }
         if key == "pv_bias_factor":
-            from homeassistant.util import dt as dt_util
-
             return self.coordinator._pv_bias_sensor_attrs(dt_util.now())
         if key == "storm_warning":
             coord = self.coordinator
