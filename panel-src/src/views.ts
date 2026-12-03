@@ -1487,6 +1487,17 @@ export function batteryControlOverlay(c: Ctx): TemplateResult {
   const reserveMax = typeof reserveAttrs.max === "number" ? reserveAttrs.max : 100;
   const reserveStep = typeof reserveAttrs.step === "number" ? reserveAttrs.step : 1;
   const reserveValue = c.reserveDraft ?? num(reserve) ?? reserveMin;
+  const storm = st(c, E.stormReserveSoc);
+  const stormAttrs = storm?.attributes ?? {};
+  const stormMin = typeof stormAttrs.min === "number" ? stormAttrs.min : 10;
+  const stormMax = typeof stormAttrs.max === "number" ? stormAttrs.max : 90;
+  const stormStep = typeof stormAttrs.step === "number" ? stormAttrs.step : 1;
+  const stormValue = num(storm) ?? stormMin;
+  const stormState = st(c, E.stormWarning)?.state;
+  const stormLine =
+    stormState && stormState !== "keine" && stormState !== "unknown" && stormState !== "unavailable"
+      ? t("stormActive", { v: stormState })
+      : t("stormNone");
   const enabled = isOn(st(c, E.ctrlAuto));
   const a = attrs(c, E.autoStrategy);
   const select = st(c, E.selAuto);
@@ -1591,6 +1602,27 @@ export function batteryControlOverlay(c: Ctx): TemplateResult {
             ${optionSwitch("adaptive_reserve_enabled", c.reserveOptions.adaptive, t("reserveAdaptiveTitle"))}
           </div>
           <p class="sub reserve-now">${reserveNowLine}</p>
+        </section>
+        <section class="battery-ctrl-block">
+          <div class="force">
+            <div class="txt"><b>${t("stormTitle")}</b><span>${t("ctrlReserveSoc", { v: Math.round(stormValue) })}</span></div>
+            ${toggle(E.stormReserve, t("stormTitle"))}
+            ${sliderField({
+              label: t("stormSocLabel"),
+              min: stormMin,
+              max: stormMax,
+              step: stormStep,
+              value: stormValue,
+              unit: "%",
+              disabled: !storm || storm.state === "unavailable",
+              onCommit: (value) => c.onNumber(E.stormReserveSoc, value),
+            })}
+          </div>
+          <div class="force">
+            <div class="txt"><b>${t("stormGridTitle")}</b><span>${t("stormGridSub")}</span></div>
+            ${toggle(E.stormGridCharge, t("stormGridTitle"))}
+          </div>
+          <p class="sub reserve-now">${stormLine}</p>
         </section>
         <section class="battery-ctrl-block">
           <div class="force">

@@ -84,6 +84,7 @@ export const DEFAULT_IDS = {
   forceDischargePower: "number.e3dc_maestro_erzwungene_entladungsleistung",
   dischargeLockPower: "number.e3dc_maestro_entladesperre_leistung",
   fixedReserveSoc: "number.e3dc_maestro_notstromreserve_prozent",
+  stormReserveSoc: "number.e3dc_maestro_unwetterreserve_prozent",
   /** Total plant AC rating (W), incl. additional producers — Maestro WR-Leistung. */
   inverterPower: "number.e3dc_maestro_wr_leistung",
   ctrlActive: sw("regelung_aktiv"),
@@ -97,6 +98,8 @@ export const DEFAULT_IDS = {
   forceDischarge: sw("erzwungene_entladung"),
   manualDischargeLock: sw("entladesperre"),
   fixedReserve: sw("notstromreserve"),
+  stormReserve: sw("unwetterreserve"),
+  stormGridCharge: sw("unwetterreserve_aus_dem_netz_laden"),
   debug: sw("debug_logging"),
   debugLog: sensor("debug_log"),
   btnClear: "button.e3dc_maestro_limits_jetzt_freigeben",
