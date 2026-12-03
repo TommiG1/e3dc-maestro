@@ -9,6 +9,15 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
+_(nichts offen)_
+
+---
+
+## [0.6.1-beta.4] – Akku hält im günstigen Fenster (2026-12-03)
+
+Beta nach 0.6.1-beta.3. Ausführlich: [docs/release-notes/v0.6.1-beta.4.md](docs/release-notes/v0.6.1-beta.4.md).
+
+
 ### Geändert
 - **Akku hält, solange Just-in-Time wartet.** Im günstigen Fenster sperrt Maestro die Entladung jetzt auch vor dem Start der Netzladung, nicht erst nach erreichtem Ziel. Das Haus läuft dann aus dem günstigen Netz, statt den Akku zu leeren und ihn später wieder aufzuladen. PV darf weiter laden. Gilt mit dem Schalter „Entladung im low-Slot nach Ziel sperren“ (Standard an).
 - **Just-in-Time startet früher und lädt durch.** Die Startzeit rechnet mit 80 % der maximalen Ladeleistung, weil die Netzladung die volle Leistung selten erreicht. Einmal gestartet, lädt sie bis zum Ziel, statt bei ganzen SoC-Schritten wieder zu pausieren.
