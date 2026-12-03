@@ -739,15 +739,20 @@ export function tariffModul3Sections(c: OptionCtx): TemplateResult {
   </section>`;
 }
 
-export function optionSections(c: OptionCtx, area: string): TemplateResult {
+export function optionSections(
+  c: OptionCtx,
+  area: string,
+  pick?: (block: OptionBlock) => boolean,
+  withNotices = true,
+): TemplateResult {
   if (area === "tariff") {
     // Composed by settingsView(tariff) — price / slots / modul3 interleaved with strategy.
     return html``;
   }
-  const blocks = blocksFor(area as OptionArea);
+  const blocks = blocksFor(area as OptionArea).filter((block) => !pick || pick(block));
   if (!blocks.length) return html``;
   const { t } = c.i18n;
-  return html`${optionNotices(c)}
+  return html`${withNotices ? optionNotices(c) : nothing}
     ${blocks.map(
       (block) => html`<section class="settings-section">
         <h3>${t(block.title)}</h3>

@@ -1814,9 +1814,16 @@ export function settingsView(c: SettingsCtx): TemplateResult {
         (section) => html`<section class="settings-section">
           ${current.sections.length > 1 ? html`<h3>${t(section.title)}</h3><p class="sub">${t(section.hint)}</p>` : nothing}
           ${settingBlocks(c, section.rows)}
-        </section>`,
+        </section>
+        ${current.id === "safety" && section.title === "secReserve"
+          ? optionSections(c.options, current.id, (block) => block.title === "secAdaptive", false)
+          : nothing}`,
       )}
-      ${optionSections(c.options, current.id)}
+      ${optionSections(
+        c.options,
+        current.id,
+        current.id === "safety" ? (block) => block.title !== "secAdaptive" : undefined,
+      )}
     </div>`;
   }
   const ready = Object.keys(S).length > 0;
