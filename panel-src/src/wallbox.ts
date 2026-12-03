@@ -365,7 +365,7 @@ export function wallboxView(c: Ctx): TemplateResult {
           </div>
         </div>`
       : nothing}
-    ${showPrice ? numberRow(c, S.wallbox_max_price, "wbSwMaxPrice", "wbSwMaxPriceHint", "€/kWh", { min: 0, max: 1, step: 0.005 }) : nothing}
+    ${showPrice ? numberRow(c, S.wallbox_max_price, "wbSwMaxPrice", "wbSwMaxPriceHint", "€/kWh", { min: 0, max: 1, step: 0.0001 }) : nothing}
     ${QUICK.map(({ key, label, hint }) => {
       const id = S[key];
       const entity = id ? c.hass.states[id] : undefined;

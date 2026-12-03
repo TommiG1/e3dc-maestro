@@ -49,7 +49,9 @@
 | **Preisplan & Tarife** | Dynamische Tarife, Zeitfenster, Netzladung — nachvollziehbar |
 | **Modul 3 (§14a, DE)** | NT/ST/HT aus dem Netzbetreiber-Preisblatt, nur in den gültigen Quartalen, auf Wunsch mit eigenen Zeiten und Preisen pro Quartal, mit Uhrzeit in Viertelstunden. Geladen wird über die Strategie „Zeitfenster“ oder prognosebasiert über den Preisplan, der bei festem Tarif mit Festpreis plus Netzentgelt rechnet |
 | **Entscheidung erklären** | Warum gerade diese Phase aktiv ist |
-| **Schnellsteuerung** | Reserve, Pause, Overrides direkt im Panel |
+| **Schnellsteuerung** | Reserve, Pause, Overrides direkt im Panel, dazu ein Schnee-Schalter, der die PV-Prognose auf 0 setzt und bei Sonne von selbst ausgeht |
+| **PV-Prognose-Korrektur** | Lernt Ist gegen Soll je UTC-Stunde, Diagnose-Sensor mit Trefferquoten, optionaler Schalter (aus) zum Anwenden auf Rest- und Tagesprognose |
+| **Unwetterreserve** | DWD-Warnsensoren: bei Gewitter, Sturm, Schnee oder Glatteis hebt Maestro die Reserve in der Vorlaufzeit an |
 | **Lokal** | Priorisierte Phasen, Abregelschutz, Wallbox- und WP-Logik |
 | **Wallbox** | Eigener Tab mit Lademodi (Solar, Solar + Netz, Sofort, Aus), Überschuss-Diagramm, Vorrang vor dem Hausakku, Netzschutz, Verlauf und Energiebilanz sowie empfohlenen Einstellungen je Wallbox-Typ |
 

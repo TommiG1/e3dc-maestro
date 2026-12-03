@@ -35,6 +35,7 @@ import { ladderView } from "./ladder";
 import { warumView } from "./warum-view";
 import type { CornersId, DensityId } from "./look-prefs";
 import { flowNeedsOutline, type ThemeId } from "./theme";
+import { snowDecisionNote } from "./decision-notes";
 import type { Fmt } from "./format";
 import type { I18n } from "./i18n";
 import { calendarPopover } from "./calendar-popover";
@@ -59,7 +60,7 @@ import { setupBanner } from "./onboarding-view";
 import type { OptionCtx } from "./options-view";
 import { planControls, strategyOf } from "./settings";
 import {
-  activeReserve,
+  effectiveReserve,
   AUTONOMY_BAR_HOURS,
   batteryForecast,
   type ReserveSource,
@@ -1366,11 +1367,20 @@ function autoSummary(c: Ctx): { text: string; tone: string } {
  * consumption-adaptive one once it has data, then the seasonal one (same order as the control).
  */
 function reserveNow(c: Ctx, fixedOn: boolean, fixed: number): { soc: number; source: ReserveSource } | undefined {
-  return activeReserve({
+  const stormAttrs = c.hass.states[E.stormWarning]?.attributes;
+  const stormActive = stormAttrs?.reserve_active === true;
+  const stormSocRaw = stormAttrs?.reserve_soc;
+  const stormSoc =
+    typeof stormSocRaw === "number" && Number.isFinite(stormSocRaw)
+      ? stormSocRaw
+      : undefined;
+  return effectiveReserve({
     fixedOn,
     fixed,
     seasonal: num(st(c, E.seasonalReserve)),
     adaptive: num(st(c, E.adaptiveReserve)),
+    stormActive,
+    stormSoc,
   });
 }
 
@@ -1378,6 +1388,7 @@ const RESERVE_SOURCE_KEY = {
   fixed: "reserveSrcFixed",
   seasonal: "reserveSrcSeasonal",
   adaptive: "reserveSrcAdaptive",
+  storm: "reserveSrcStorm",
 } as const;
 
 function reserveText(c: Ctx, r: { soc: number; source: ReserveSource }): string {
@@ -1680,11 +1691,17 @@ export function decisionView(c: Ctx): TemplateResult {
       !!h && typeof h.timestamp === "string" && typeof h.text === "string",
   );
   const showHp = typeof d.hp_running === "boolean" && (hpHistory.length > 0 || d.hp_running);
+  const snowEntity = st(c, E.ctrlSnow);
+  const snowOn = isOn(snowEntity);
+  const snowSince =
+    typeof snowEntity?.attributes.since === "string" ? snowEntity.attributes.since : undefined;
+  const snowNote = snowDecisionNote(snowOn, snowSince, c.i18n.t, c.fmt);
 
   return html`
     <div class="grid dec-top">
       <div class="card phase-hero">
         <h3>${t("decisionPhase")}</h3>
+        ${snowNote ? reserveHint(snowNote) : nothing}
         <div class="phase-name">${phase(d.phase)}</div>
         <div class="phase-reason">${typeof d.reason === "string" ? d.reason : ""}</div>
         <div class="chips">${tags.map((tag) => html`<span class="chip on"><i></i>${tag}</span>`)}</div>

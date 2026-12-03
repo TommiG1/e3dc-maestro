@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   activeReserve,
+  effectiveReserve,
   batteryForecast,
   bucket,
   bucketSlots,
@@ -263,6 +264,30 @@ describe("batteryForecast", () => {
   it("returns undefined when the trajectory has no future points", () => {
     expect(batteryForecast([[now - 1000, 40]], [], { now, timeZone: "UTC" })).toBeUndefined();
     expect(batteryForecast([], [], { now, timeZone: "UTC" })).toBeUndefined();
+  });
+});
+
+describe("effectiveReserve", () => {
+  it("prefers storm when higher", () => {
+    expect(
+      effectiveReserve({
+        fixedOn: false,
+        seasonal: 30,
+        stormActive: true,
+        stormSoc: 50,
+      }),
+    ).toEqual({ soc: 50, source: "storm" });
+  });
+
+  it("keeps base when storm is lower", () => {
+    expect(
+      effectiveReserve({
+        fixedOn: true,
+        fixed: 60,
+        stormActive: true,
+        stormSoc: 50,
+      }),
+    ).toEqual({ soc: 60, source: "fixed" });
   });
 });
 

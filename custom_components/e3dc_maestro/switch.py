@@ -42,9 +42,12 @@ from .const import (
     CONF_HARD_SOC_LIMIT_ENABLED,
     CONF_FORWARD_LOOKING_ENABLED,
     CONF_LOW_YIELD_PRIORITY_ENABLED,
+    CONF_PV_BIAS_CORRECTION_ENABLED,
     CONF_PV_FORECAST_ENABLED,
     CONF_SEASONAL_RESERVE_ENABLED,
     CONF_FIXED_RESERVE_ENABLED,
+    CONF_STORM_GRID_CHARGE_ENABLED,
+    CONF_STORM_RESERVE_ENABLED,
     CONF_TWO_TIER_ENABLED,
     CONF_WALLBOX_BATTERY_TO_CAR,
     CONF_WALLBOX_DISCHARGE_GUARD_ENABLED,
@@ -91,12 +94,43 @@ SWITCH_DESCRIPTIONS: tuple[MaestroSwitchDescription, ...] = (
         off_fn=lambda coord: coord.set_discharge_lock(False),
     ),
     MaestroSwitchDescription(
+        key="pv_snow",
+        name="Schnee auf den Modulen",
+        icon="mdi:snowflake",
+        on_fn=lambda coord: coord.set_pv_snow(True),
+        off_fn=lambda coord: coord.set_pv_snow(False),
+    ),
+    MaestroSwitchDescription(
+        key=CONF_PV_BIAS_CORRECTION_ENABLED,
+        name="PV-Prognose-Korrektur",
+        icon="mdi:chart-bell-curve-cumulative",
+        param_key=CONF_PV_BIAS_CORRECTION_ENABLED,
+        on_fn=lambda coord: coord.update_param(CONF_PV_BIAS_CORRECTION_ENABLED, True),
+        off_fn=lambda coord: coord.update_param(CONF_PV_BIAS_CORRECTION_ENABLED, False),
+    ),
+    MaestroSwitchDescription(
         key=CONF_FIXED_RESERVE_ENABLED,
         name="Notstromreserve",
         icon="mdi:battery-lock",
         param_key=CONF_FIXED_RESERVE_ENABLED,
         on_fn=lambda coord: coord.set_fixed_reserve(True),
         off_fn=lambda coord: coord.set_fixed_reserve(False),
+    ),
+    MaestroSwitchDescription(
+        key=CONF_STORM_RESERVE_ENABLED,
+        name="Unwetterreserve",
+        icon="mdi:weather-lightning",
+        param_key=CONF_STORM_RESERVE_ENABLED,
+        on_fn=lambda coord: coord.update_param(CONF_STORM_RESERVE_ENABLED, True),
+        off_fn=lambda coord: coord.update_param(CONF_STORM_RESERVE_ENABLED, False),
+    ),
+    MaestroSwitchDescription(
+        key=CONF_STORM_GRID_CHARGE_ENABLED,
+        name="Unwetterreserve aus dem Netz laden",
+        icon="mdi:transmission-tower",
+        param_key=CONF_STORM_GRID_CHARGE_ENABLED,
+        on_fn=lambda coord: coord.update_param(CONF_STORM_GRID_CHARGE_ENABLED, True),
+        off_fn=lambda coord: coord.update_param(CONF_STORM_GRID_CHARGE_ENABLED, False),
     ),
     MaestroSwitchDescription(
         key=CONF_HT_ENABLED,
@@ -481,6 +515,8 @@ class MaestroSwitch(CoordinatorEntity[E3DCMaestroCoordinator], SwitchEntity):
             return self.coordinator.discharge_lock
         if key == "debug":
             return self.coordinator.debug_enabled
+        if key == "pv_snow":
+            return self.coordinator.pv_snow_since is not None
         if self.entity_description.param_key:
             key = self.entity_description.param_key
             if hasattr(self.coordinator._params, key):
@@ -494,6 +530,9 @@ class MaestroSwitch(CoordinatorEntity[E3DCMaestroCoordinator], SwitchEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
+        if self.entity_description.key == "pv_snow":
+            since = self.coordinator.pv_snow_since
+            return {"since": since.isoformat()} if since else None
         if self.entity_description.key != "regelung_aktiv":
             return None
         until = self.coordinator.regelung_pause_until

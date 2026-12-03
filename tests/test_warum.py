@@ -5,6 +5,7 @@ from dataclasses import replace
 
 from custom_components.e3dc_maestro.control_engine import MaestroParams, decide
 from custom_components.e3dc_maestro.warum import (
+    _fmt_value,
     build_warum_payload,
     decide_kwargs_from_coordinator,
     energy_balance,
@@ -407,3 +408,8 @@ def test_what_if_includes_diff_when_override_changes_outcome():
     assert wi["diff"]["phase_before"] == d.phase
     assert wi["diff"]["charge_limit_before"] == 1.0
     assert wi["diff"]["charge_limit_after"] != wi["diff"]["charge_limit_before"]
+
+
+def test_fmt_value_eur_kwh_four_decimals_de():
+    assert _fmt_value(0.2624, "€/kWh", "de") == "0,2624 €/kWh"
+    assert _fmt_value(0.25, "€/kWh", "de") == "0,25 €/kWh"

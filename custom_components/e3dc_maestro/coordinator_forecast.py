@@ -42,6 +42,7 @@ from .pv_forecast_profile import (
     is_single_day_forecast,
     profile_source_tag,
 )
+from .pv_snow import snow_active
 
 if TYPE_CHECKING:
     from .control_engine import MaestroState
@@ -50,6 +51,15 @@ _LOGGER = logging.getLogger(__name__)
 
 # How long to wait before retrying a failed optimizer run (same calendar day).
 _OPTIMIZER_RETRY_HOURS = 1
+
+
+def _maybe_pv_bias_scale(
+    coord: object, profile: list[float] | None, *, raw: bool
+) -> list[float] | None:
+    scale = getattr(coord, "_pv_bias_maybe_scale", None)
+    if scale is None:
+        return profile
+    return scale(profile, raw=raw)
 
 
 class CoordinatorForecastMixin:
@@ -78,10 +88,14 @@ class CoordinatorForecastMixin:
         )
         return _need_fn(_low_fn(tariff_schedule_from_params(params), price_fn), load, pv)
 
-    def _read_pv_p10_profile(self, now: datetime, days_ahead: int) -> list[float] | None:
+    def _read_pv_p10_profile(
+        self, now: datetime, days_ahead: int, *, raw: bool = False
+    ) -> list[float] | None:
         """P10 profile (W) from the sensor that supplied the P50 profile for that day."""
         import datetime as _dt
 
+        if not raw and snow_active(self.entry.options):
+            return [0.0] * 24
         sensor_id = self._pv_profile_sensor_ids.get(days_ahead)
         state = self.hass.states.get(sensor_id) if sensor_id else None
         if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
@@ -93,7 +107,7 @@ class CoordinatorForecastMixin:
             profile = extract_pv_profile(
                 attrs, target_date=target_date, ignore_date=True, p10=True
             )
-        return profile
+        return _maybe_pv_bias_scale(self, profile, raw=raw)
 
     async def _async_update_forecast(
         self,
@@ -386,7 +400,12 @@ class CoordinatorForecastMixin:
 
 
     def _read_pv_forecast_profile(
-        self, now: datetime, days_ahead: int = 0, *, ignore_enabled: bool = False
+        self,
+        now: datetime,
+        days_ahead: int = 0,
+        *,
+        ignore_enabled: bool = False,
+        raw: bool = False,
     ) -> list[float] | None:
         """Try to read a 24h PV forecast (W) from a Solcast/Forecast.Solar sensor.
 
@@ -402,9 +421,15 @@ class CoordinatorForecastMixin:
 
         ``ignore_enabled`` reads the configured sensors even when the PV-forecast
         delay switch is off (display forecast only; no auto-detection then).
+
+        With snow on the modules every consumer sees an all-zero profile, even
+        without a forecast sensor, so nobody falls back to the historic mean.
+        ``raw`` skips that (the snow auto-end compares against the real value).
         """
         import datetime as _dt
 
+        if not raw and snow_active(self.entry.options):
+            return [0.0] * 24
         target_date = (now + _dt.timedelta(days=days_ahead)).date()
         opts = self.entry.options
         enabled = bool(opts.get(CONF_PV_FORECAST_ENABLED))
@@ -464,7 +489,7 @@ class CoordinatorForecastMixin:
                         target_date,
                         sum(profile) / 1000.0 / max(1, len(profile) // 24),
                     )
-                return profile
+                return _maybe_pv_bias_scale(self, profile, raw=raw)
 
         if days_ahead >= 1:
             _LOGGER.debug(
@@ -489,7 +514,7 @@ class CoordinatorForecastMixin:
                 )
                 if profile is not None:
                     self._pv_profile_sensor_ids[days_ahead] = self._autodetected_pv_sensor
-                    return profile
+                    return _maybe_pv_bias_scale(self, profile, raw=raw)
             _LOGGER.debug(
                 "Auto-Optimizer: Gecachter PV-Sensor '%s' nicht mehr verfügbar – erneute Suche",
                 self._autodetected_pv_sensor,
@@ -509,6 +534,6 @@ class CoordinatorForecastMixin:
                     "Tipp: Sensor in der Integration konfigurieren, um Auto-Erkennung zu deaktivieren.",
                     state.entity_id,
                 )
-                return profile
+                return _maybe_pv_bias_scale(self, profile, raw=raw)
 
         return None

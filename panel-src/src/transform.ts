@@ -258,7 +258,7 @@ export function batteryForecast(
  * consumption-adaptive one once that has data. `seasonal` is only set by Maestro while the fixed or
  * seasonal reserve is enabled, so no value means no reserve is in effect.
  */
-export type ReserveSource = "fixed" | "seasonal" | "adaptive";
+export type ReserveSource = "fixed" | "seasonal" | "adaptive" | "storm";
 
 export function activeReserve(opts: {
   fixedOn: boolean;
@@ -271,6 +271,31 @@ export function activeReserve(opts: {
   return opts.adaptive === undefined
     ? { soc: opts.seasonal, source: "seasonal" }
     : { soc: opts.adaptive, source: "adaptive" };
+}
+
+/** Same stacking order as the control, plus storm reserve when it wins. */
+export function effectiveReserve(opts: {
+  fixedOn: boolean;
+  fixed?: number;
+  seasonal?: number;
+  adaptive?: number;
+  stormActive?: boolean;
+  stormSoc?: number;
+}): { soc: number; source: ReserveSource } | undefined {
+  const base = activeReserve({
+    fixedOn: opts.fixedOn,
+    fixed: opts.fixed,
+    seasonal: opts.seasonal,
+    adaptive: opts.adaptive,
+  });
+  if (
+    opts.stormActive &&
+    opts.stormSoc !== undefined &&
+    (base === undefined || opts.stormSoc > base.soc)
+  ) {
+    return { soc: opts.stormSoc, source: "storm" };
+  }
+  return base;
 }
 
 /** Grid power: negative = import, positive = feed-in (E3DC convention used by the trajectory). */

@@ -14,6 +14,7 @@ from datetime import date, datetime, timedelta
 from collections.abc import Mapping
 from typing import Any
 
+from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
@@ -32,6 +33,8 @@ from .const import (
     CONF_HOUSE_POWER_SENSOR,
     CONF_PRICE_SENSOR,
     CONF_PV_POWER_SENSOR,
+    CONF_PV_BIAS_CORRECTION_ENABLED,
+    CONF_PV_SNOW_SINCE,
     CONF_OUTAGE_NOTIFY_TARGETS,
     CONF_WALLBOX_INCLUDED_IN_HOUSE,
     CONF_WALLBOX_MODE,
@@ -98,6 +101,7 @@ from .control_engine import (
     decide,
     forward_looking_charge_target as _forward_looking_charge_target,
     manual_reserve_soc,
+    storm_reserve_soc,
     wallbox_mode_of,
     wallbox_waiting_state,
     WALLBOX_MODE_NOW,
@@ -129,11 +133,19 @@ from .coordinator_helpers import (
 )
 from .coordinator_price_plan import CoordinatorPricePlanMixin
 from .coordinator_sensors import CoordinatorSensorsMixin
+from .coordinator_pv_bias import CoordinatorPvBiasMixin
 from .coordinator_sizing import CoordinatorSizingMixin
 from .forecast import ForecastResult
 from .grid_charge_need import horizon_price_fn as _horizon_price_fn
 from .grid_charge_strategy import strategy_updates
 from .grid_outage import async_send_outage_push, clean_notify_targets, emergency_power_active
+from .price_plan_runner import profile_w_at
+from .pv_snow import (
+    SNOW_END_MELTED,
+    snow_clear_since,
+    snow_end_reason,
+    snow_since,
+)
 
 # Re-exports for tests and external imports (public API stability).
 __all__ = [
@@ -192,6 +204,7 @@ class E3DCMaestroCoordinator(
     CoordinatorSizingMixin,
     CoordinatorSensorsMixin,
     CoordinatorDiagnosticsMixin,
+    CoordinatorPvBiasMixin,
     DataUpdateCoordinator[dict[str, Any]],
 ):
     """Central coordinator: poll → decide → act."""
@@ -272,6 +285,7 @@ class E3DCMaestroCoordinator(
             hass, version=1, key=f"{DOMAIN}_stats_{entry.entry_id}"
         )
         self._stats_dirty: bool = False
+        self._init_pv_bias(hass, entry.entry_id)
         # Nutzbare Akkukapazität aus SoC-Hüben; Proben überleben Neustarts im Stats-Store.
         self._capacity = CapacityEstimator()
 
@@ -284,6 +298,9 @@ class E3DCMaestroCoordinator(
         # Netzausfall (E3DC meldet Notstrom): bestätigter Zustand + Zähler gegen Flackern
         self.grid_outage_active: bool = False
         self._grid_outage_flips: int = 0
+        # Schnee: seit wann die gemessene PV zur Prognose passt (automatisches Ende)
+        self._pv_snow_clear_since: datetime | None = None
+        self.storm_warning_info = None
         # False after a failed act → force resend next tick even if decision identical
         self._last_rscp_act_ok: bool = True
 
@@ -603,6 +620,63 @@ class E3DCMaestroCoordinator(
             "e3dc_maestro_refresh",
         )
 
+    @property
+    def pv_snow_since(self) -> datetime | None:
+        return snow_since(self.entry.options)
+
+    def set_pv_snow(self, active: bool) -> None:
+        """Schnee auf den Modulen: PV-Prognose 0, bis die Sonne wieder durchkommt."""
+        if active == (self.pv_snow_since is not None):
+            return
+        new_options = dict(self.entry.options)
+        if active:
+            new_options[CONF_PV_SNOW_SINCE] = dt_util.now().isoformat()
+        else:
+            new_options.pop(CONF_PV_SNOW_SINCE, None)
+        self._pv_snow_clear_since = None
+        self._skip_reload = True
+        try:
+            self.hass.config_entries.async_update_entry(self.entry, options=new_options)
+        finally:
+            self._skip_reload = False
+        self._log("Schnee auf den Modulen: an" if active else "Schnee auf den Modulen: aus")
+        self._forecast_fingerprint = None
+        self._create_background_task(
+            self.async_request_refresh(),
+            "e3dc_maestro_refresh",
+        )
+
+    def _check_pv_snow(self, pv_w: float, now: datetime) -> None:
+        """Schnee-Schalter beenden, wenn die PV wieder zur Prognose passt."""
+        since = self.pv_snow_since
+        if since is None:
+            self._pv_snow_clear_since = None
+            return
+        profile = self._read_pv_forecast_profile(now, 0, ignore_enabled=True, raw=True)
+        if profile is None and self._pv_stats is not None:
+            profile = self._pv_stats.hourly_profile_w
+        self._pv_snow_clear_since = snow_clear_since(
+            self._pv_snow_clear_since,
+            pv_w=pv_w,
+            forecast_w=profile_w_at(profile, now),
+            now=now,
+        )
+        reason = snow_end_reason(since, self._pv_snow_clear_since, now)
+        if reason is None:
+            return
+        self.set_pv_snow(False)
+        message = (
+            "Die PV-Leistung passt wieder zur Prognose. Maestro rechnet wieder mit PV."
+            if reason == SNOW_END_MELTED
+            else "Nach sieben Tagen automatisch beendet. Maestro rechnet wieder mit PV."
+        )
+        persistent_notification.async_create(
+            self.hass,
+            message,
+            title="E3DC Maestro: Schnee-Modus beendet",
+            notification_id="e3dc_maestro_pv_snow",
+        )
+
 
     def poll_interval_seconds(self) -> float | None:
         """Control-cycle length. Not stored on MaestroParams."""
@@ -664,12 +738,15 @@ class E3DCMaestroCoordinator(
             setattr(self._params, key, value)
         elif key == CONF_WALLBOX_MODE_RESET:
             pass  # nur in entry.options, nicht auf MaestroParams
+        elif key == CONF_PV_BIAS_CORRECTION_ENABLED:
+            pass  # nur in entry.options, nicht auf MaestroParams
         elif hasattr(self._params, key):
             setattr(self._params, key, value)
         if hasattr(self._params, key) or key in (
             CONF_WALLBOX_MAX_PRICE,
             CONF_WALLBOX_MODE,
             CONF_WALLBOX_MODE_RESET,
+            CONF_PV_BIAS_CORRECTION_ENABLED,
         ):
             self._log(f"Parameter '{key}' geändert → {value}")
             # F3: any manual param write invalidates the auto-mode override
@@ -746,6 +823,9 @@ class E3DCMaestroCoordinator(
         if self._last_stats_date is None:
             await self._async_load_stats()
             await self._async_load_sizing()
+        if not self._pv_bias_loaded:
+            await self._async_load_pv_bias()
+            self._pv_bias_loaded = True
 
         # Reset daily statistics at midnight
         today_str = now.strftime("%Y-%m-%d")
@@ -781,12 +861,16 @@ class E3DCMaestroCoordinator(
 
         # A1: SoC hysteresis – only update _stable_soc when change exceeds dead-band
         hysteresis = self._params.soc_hysteresis_percent
-        # Near the fixed reserve the dead-band would let the engine see e.g.
-        # 29 % → 32 % and flip between grid charge and free discharge.
-        fixed_reserve = manual_reserve_soc(self._params)
+        # Near a reserve that is grid-charged (fixed, or storm with grid charge)
+        # the dead-band would let the engine see e.g. 29 % → 32 % and flip
+        # between grid charge and free discharge.
+        held_reserves = [manual_reserve_soc(self._params)]
+        if self._params.storm_grid_charge_enabled:
+            held_reserves.append(storm_reserve_soc(state_data, self._params))
+        held_reserve = max((r for r in held_reserves if r is not None), default=None)
         near_reserve = (
-            fixed_reserve is not None
-            and state_data.soc <= fixed_reserve + hysteresis
+            held_reserve is not None
+            and state_data.soc <= held_reserve + hysteresis
         )
         if self._stable_soc is None or near_reserve:
             self._stable_soc = state_data.soc
@@ -827,6 +911,8 @@ class E3DCMaestroCoordinator(
         )
         # Instant wallbox power for energy bookkeeping (EWMA is for control only).
         self._wallbox_power_instant = _instant_wallbox
+        self._check_pv_snow(state_data.pv_power, now)
+        self._tick_pv_bias(state_data, now)
 
         # Wallbox-Vorrang: wartet ein angestecktes Auto auf Solarstrom?
         _plug_eid = (

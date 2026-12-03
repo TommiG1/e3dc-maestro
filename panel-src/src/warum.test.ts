@@ -55,6 +55,12 @@ describe("settingGroupFor", () => {
     expect(settingGroupFor("morning_cap_soc")).toBe("pv");
     expect(settingGroupFor("unknown_key")).toBeUndefined();
   });
+
+  it("maps storm and pv bias keys", () => {
+    expect(settingGroupFor("storm_reserve_enabled")).toBe("safety");
+    expect(settingGroupFor("storm_lead_hours")).toBe("safety");
+    expect(settingGroupFor("pv_bias_correction_enabled")).toBe("pv");
+  });
 });
 
 describe("parseWarumIntent", () => {

@@ -95,6 +95,9 @@ class MaestroState:
     # Rohwerte vor EWMA (Coordinator); für Schwacher-PV-Tag-Surplus ohne Glättungs-Lag
     pv_power_instant: float | None = None
     house_power_instant: float | None = None
+    # Relevante DWD-Unwetterwarnung (Ereignisname), vom Coordinator gesetzt;
+    # None = keine. Wirkt nur mit ``storm_reserve_enabled``.
+    storm_warning: str | None = None
 
 
 @dataclass
@@ -315,6 +318,14 @@ class MaestroParams:
     # saisonale und die verbrauchsadaptive Reserve.
     fixed_reserve_enabled: bool = False
     fixed_reserve_soc: float = 20.0
+    # DWD-Unwetterreserve: hebt die Reserve während einer relevanten Warnung
+    # (ab ``storm_min_level``, ``storm_lead_hours`` vor Beginn) auf
+    # ``storm_reserve_soc``. Netzladung dorthin nur mit eigenem Schalter.
+    storm_reserve_enabled: bool = False
+    storm_reserve_soc: float = 50.0
+    storm_grid_charge_enabled: bool = False
+    storm_min_level: int = 3
+    storm_lead_hours: float = 6.0
 
 
 @dataclass(frozen=True)
@@ -1575,12 +1586,38 @@ def manual_reserve_soc(params: MaestroParams) -> float | None:
     return max(0.0, min(100.0, float(params.fixed_reserve_soc)))
 
 
-def reserve_floor_soc(state: MaestroState, params: MaestroParams, now: datetime) -> float:
-    """Boden (%), unter den die Netzladung den Akku nicht einplant: max(Ladeschwelle, Reserve)."""
+def storm_reserve_soc(state: MaestroState, params: MaestroParams) -> float | None:
+    """Unwetterreserve (%) während einer relevanten Warnung, sonst None."""
+    if not params.storm_reserve_enabled or not state.storm_warning:
+        return None
+    return max(0.0, min(100.0, float(params.storm_reserve_soc)))
+
+
+def effective_reserve(
+    state: MaestroState, params: MaestroParams, now: datetime
+) -> tuple[float | None, str]:
+    """Wirksame Notstromreserve (%) und ihre Quelle; None = keine Reserve.
+
+    Die feste Reserve ersetzt saisonale und adaptive. Eine Unwetterwarnung hebt
+    das Ergebnis an, senkt es aber nie.
+    """
     reserve = manual_reserve_soc(params)
+    source = "fest"
     if reserve is None and params.seasonal_reserve_enabled:
         adaptive = adaptive_emergency_reserve_soc(state, params)
-        reserve = adaptive if adaptive is not None else seasonal_reserve_soc(now, params)
+        if adaptive is not None:
+            reserve, source = adaptive, "verbrauchsadaptiv"
+        else:
+            reserve, source = seasonal_reserve_soc(now, params), "saisonal"
+    storm = storm_reserve_soc(state, params)
+    if storm is not None and (reserve is None or storm > reserve):
+        return storm, f"Unwetter: {state.storm_warning}"
+    return reserve, source
+
+
+def reserve_floor_soc(state: MaestroState, params: MaestroParams, now: datetime) -> float:
+    """Boden (%), unter den die Netzladung den Akku nicht einplant: max(Ladeschwelle, Reserve)."""
+    reserve, _ = effective_reserve(state, params, now)
     return max(float(params.charge_threshold), float(reserve or 0.0))
 
 
@@ -1840,12 +1877,7 @@ def _decide_core(
     )
     trace.record(gate)
     if gate.result:
-        floor_soc = float(params.charge_threshold)
-        manual_reserve = manual_reserve_soc(params)
-        if manual_reserve is not None:
-            floor_soc = max(floor_soc, manual_reserve)
-        elif params.seasonal_reserve_enabled:
-            floor_soc = max(floor_soc, seasonal_reserve_soc(now, params))
+        floor_soc = reserve_floor_soc(state, params, now)
         gate = eval_gate(
             "1.5.force_discharge.active",
             term("soc", state.soc, op=gt, expected=floor_soc, setting_key="charge_threshold"),
@@ -2077,14 +2109,37 @@ def _decide_core(
                 target_charge_power=params.max_charge_power,
                 trace=trace,
             )
-    if manual_reserve is not None or params.seasonal_reserve_enabled:
-        if manual_reserve is not None:
-            reserve_soc = manual_reserve
-            source = "fest"
-        else:
-            adaptive_pct = adaptive_emergency_reserve_soc(state, params)
-            reserve_soc = adaptive_pct if adaptive_pct is not None else seasonal_reserve_soc(now, params)
-            source = "verbrauchsadaptiv" if adaptive_pct is not None else "saisonal"
+    storm_reserve = storm_reserve_soc(state, params)
+    if storm_reserve is not None:
+        gate = eval_gate(
+            "4.reserve.storm_charge",
+            term(
+                "storm_grid_charge_enabled", params.storm_grid_charge_enabled,
+                op=is_true, setting_key="storm_grid_charge_enabled",
+            ),
+            term(
+                "soc", state.soc, op=lt, expected=storm_reserve,
+                setting_key="storm_reserve_soc",
+            ),
+        )
+        trace.record(gate)
+        if gate.result:
+            return MaestroDecision(
+                phase=PHASE_RESERVE_PROTECTION,
+                reason=(
+                    f"Unwetterreserve {storm_reserve:.0f}% ({state.storm_warning}) > "
+                    f"SoC {state.soc:.0f}% – Netzladung bis zur Reserve, "
+                    f"{params.max_charge_power:.0f} W"
+                ),
+                power_mode=POWER_MODE_CHARGE,
+                charge_power_limit=params.max_charge_power,
+                discharge_power_limit=0.0,
+                target_soc=storm_reserve,
+                target_charge_power=params.max_charge_power,
+                trace=trace,
+            )
+    reserve_soc, source = effective_reserve(state, params, now)
+    if reserve_soc is not None:
         gate = eval_gate(
             "4.reserve.protection",
             term("soc", state.soc, op=le, expected=reserve_soc),

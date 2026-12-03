@@ -288,6 +288,7 @@ CONF_HP_SURPLUS_DELAY_MINUTES = "hp_surplus_delay_minutes"
 CONF_HP_SHADOW = "hp_shadow"                          # bool, rechnet ohne zu schalten
 
 # Config entry keys – PV forecast (charge delay)
+CONF_PV_BIAS_CORRECTION_ENABLED = "pv_bias_correction_enabled"
 CONF_PV_FORECAST_ENABLED = "pv_forecast_enabled"
 CONF_PV_FORECAST_SENSOR = "pv_forecast_sensor"        # entity_id, value = remaining kWh today
 CONF_PV_FORECAST_SENSOR_DAY2 = "pv_forecast_sensor_day2"  # optional: hourly forecast for tomorrow (Solcast: prognose_morgen)
@@ -325,6 +326,9 @@ DEFAULT_FORWARD_LOOKING_MAX_SOC = 100.0
 CONF_SOC_HYSTERESIS_PERCENT = "soc_hysteresis_percent"  # % – dead-band to suppress SoC noise
 CONF_CHARGE_RAMP_W_PER_CYCLE = "charge_ramp_w_per_cycle"  # W – max step per control cycle
 
+# Schnee auf den Modulen: ISO-Zeitpunkt des Einschaltens, fehlt = aus
+CONF_PV_SNOW_SINCE = "pv_snow_since"
+
 # Config entry keys – seasonal emergency reserve (B1)
 CONF_SEASONAL_RESERVE_ENABLED = "seasonal_reserve_enabled"  # bool
 CONF_FIXED_RESERVE_ENABLED = "fixed_reserve_enabled"        # bool, feste Reserve aus dem Cockpit
@@ -339,6 +343,20 @@ CONF_ADAPTIVE_RESERVE_MIN_DAYS = "adaptive_reserve_min_days"          # required
 CONF_ADAPTIVE_RESERVE_SAFETY_FACTOR = "adaptive_reserve_safety_factor"  # multiplier
 CONF_ADAPTIVE_RESERVE_MIN_SOC = "adaptive_reserve_min_soc"            # % floor
 CONF_ADAPTIVE_RESERVE_MAX_SOC = "adaptive_reserve_max_soc"            # % cap
+
+# DWD-Unwetterreserve (storm reserve)
+CONF_STORM_WARNING_SENSOR = "storm_warning_sensor"
+CONF_STORM_WARNING_ADVANCE_SENSOR = "storm_warning_advance_sensor"
+CONF_STORM_RESERVE_ENABLED = "storm_reserve_enabled"
+CONF_STORM_RESERVE_SOC = "storm_reserve_soc"
+CONF_STORM_GRID_CHARGE_ENABLED = "storm_grid_charge_enabled"
+CONF_STORM_MIN_LEVEL = "storm_min_level"
+CONF_STORM_LEAD_HOURS = "storm_lead_hours"
+DEFAULT_STORM_RESERVE_ENABLED = False
+DEFAULT_STORM_RESERVE_SOC = 50.0
+DEFAULT_STORM_GRID_CHARGE_ENABLED = False
+DEFAULT_STORM_MIN_LEVEL = 3
+DEFAULT_STORM_LEAD_HOURS = 6.0
 
 # Config entry keys – spreading / Ladeverteilung (E2)
 CONF_SPREADING_ENABLED = "spreading_enabled"        # bool
@@ -550,6 +568,7 @@ DEFAULT_WATCHDOG_TIMEOUT = 10
 DEFAULT_UPDATE_INTERVAL = 30
 DEFAULT_LOWER_CORRIDOR = 500
 DEFAULT_UPPER_CORRIDOR = 1500
+DEFAULT_PV_BIAS_CORRECTION_ENABLED = False
 DEFAULT_PV_FORECAST_THRESHOLD_KWH = 5.0
 DEFAULT_BATTERY_CAPACITY_KWH = 10.0
 DEFAULT_PV_FORECAST_SAFETY_FACTOR = 1.2

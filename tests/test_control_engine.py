@@ -18,6 +18,8 @@ from custom_components.e3dc_maestro.control_engine import (
     time_to_target_power,
     adaptive_emergency_reserve_soc,
     adaptive_ht_reserve_soc,
+    effective_reserve,
+    reserve_floor_soc,
     low_slot_grid_charge_target,
     low_yield_coverage_ratio,
     P50_FALLBACK_FACTOR,
@@ -3445,6 +3447,72 @@ class TestFixedReserve:
         from custom_components.e3dc_maestro.const import PHASE_FORCE_DISCHARGE
         p = MaestroParams(**{**DEFAULT_PARAMS.__dict__, "fixed_reserve_enabled": True, "fixed_reserve_soc": 50, "charge_threshold": 5, "ht_enabled": False})
         d = decide(self._state(40), p, _now(6, 15, 12), force_discharge=True)
+        assert d.phase == PHASE_FORCE_DISCHARGE
+        assert d.power_mode == POWER_MODE_IDLE
+        assert "50" in d.reason
+
+
+class TestStormReserve:
+    """DWD-Unwetterreserve: hebt die Reserve während einer Warnung an."""
+
+    def _params(self, **overrides) -> MaestroParams:
+        return MaestroParams(**{
+            **DEFAULT_PARAMS.__dict__,
+            "ht_enabled": False,
+            "charge_threshold": 5,
+            "storm_reserve_enabled": True,
+            "storm_reserve_soc": 50,
+            **overrides,
+        })
+
+    def _state(self, soc: float, warning: str | None = "SCHWERES GEWITTER") -> MaestroState:
+        return MaestroState(
+            soc=soc, pv_power=0, house_power=500, grid_power=500, battery_power=0,
+            storm_warning=warning,
+        )
+
+    def test_warning_locks_discharge_below_storm_reserve(self):
+        d = decide(self._state(45), self._params(), _now(6, 15, 14))
+        assert d.phase == PHASE_RESERVE_PROTECTION
+        assert d.power_mode == POWER_MODE_NORMAL
+        assert d.charge_power_limit is None
+        assert d.discharge_power_limit == 0.0
+        assert "Unwetter: SCHWERES GEWITTER" in d.reason
+
+    def test_no_warning_no_storm_reserve(self):
+        d = decide(self._state(45, warning=None), self._params(), _now(6, 15, 14))
+        assert d.phase != PHASE_RESERVE_PROTECTION
+
+    def test_disabled_ignores_warning(self):
+        p = self._params(storm_reserve_enabled=False)
+        assert decide(self._state(45), p, _now(6, 15, 14)).phase != PHASE_RESERVE_PROTECTION
+
+    def test_only_raises_never_lowers(self):
+        p = self._params(fixed_reserve_enabled=True, fixed_reserve_soc=60)
+        assert effective_reserve(self._state(55), p, _now(6, 15, 14)) == (60, "fest")
+        p = self._params(seasonal_reserve_enabled=True, reserve_winter_percent=30)
+        reserve, source = effective_reserve(self._state(55), p, _now(12, 21, 14))
+        assert reserve == 50 and source.startswith("Unwetter")
+
+    def test_grid_charge_needs_own_switch(self):
+        from custom_components.e3dc_maestro.const import POWER_MODE_CHARGE
+
+        d = decide(self._state(30), self._params(), _now(6, 15, 14))
+        assert d.power_mode == POWER_MODE_NORMAL
+        d = decide(self._state(30), self._params(storm_grid_charge_enabled=True), _now(6, 15, 14))
+        assert d.phase == PHASE_RESERVE_PROTECTION
+        assert d.power_mode == POWER_MODE_CHARGE
+        assert d.target_soc == 50
+        assert d.discharge_power_limit == 0.0
+
+    def test_price_plan_floor_includes_storm_reserve(self):
+        assert reserve_floor_soc(self._state(80), self._params(), _now(6, 15, 14)) == 50
+        assert reserve_floor_soc(self._state(80, None), self._params(), _now(6, 15, 14)) == 5
+
+    def test_force_discharge_stops_at_storm_reserve(self):
+        from custom_components.e3dc_maestro.const import PHASE_FORCE_DISCHARGE
+
+        d = decide(self._state(45), self._params(), _now(6, 15, 12), force_discharge=True)
         assert d.phase == PHASE_FORCE_DISCHARGE
         assert d.power_mode == POWER_MODE_IDLE
         assert "50" in d.reason

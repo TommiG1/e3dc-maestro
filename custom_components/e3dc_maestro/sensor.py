@@ -42,6 +42,15 @@ from .sensor_device import device_info as _device_info, set_stable_entity_id
 _COST_SIM_KEYS = frozenset({"kosten_heute", "netto_kosten_heute", "pv_ersparnis_heute"})
 
 
+def _storm_warning_state(coord: E3DCMaestroCoordinator) -> str:
+    from .storm_warning import warning_label
+
+    info = getattr(coord, "storm_warning_info", None)
+    if info:
+        return warning_label(info)
+    return "keine"
+
+
 def _wallbox_attrs(coord: E3DCMaestroCoordinator) -> dict[str, Any] | None:
     """Regelstatus und Ereignisverlauf für den Wallbox-Tab im Panel."""
     state = coord.data.get("state") if coord.data else None
@@ -489,6 +498,20 @@ SENSOR_DESCRIPTIONS: tuple[MaestroSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda coord: coord.adaptive_ht_reserve_soc,
+    ),
+    MaestroSensorDescription(
+        key="storm_warning",
+        name="Unwetterwarnung",
+        icon="mdi:weather-lightning",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda coord: _storm_warning_state(coord),
+    ),
+    MaestroSensorDescription(
+        key="pv_bias_factor",
+        name="PV-Prognose Korrekturfaktor",
+        icon="mdi:chart-bell-curve-cumulative",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda coord: coord.pv_bias_factor_state,
     ),
     # F1+: Forward-Looking diagnostics
     MaestroSensorDescription(
@@ -1165,6 +1188,40 @@ class MaestroSensor(CoordinatorEntity[E3DCMaestroCoordinator], SensorEntity):
                 "enabled": p.seasonal_reserve_enabled,
                 "winter_percent": p.reserve_winter_percent,
                 "equinox_percent": p.reserve_equinox_percent,
+            }
+        if key == "pv_bias_factor":
+            from homeassistant.util import dt as dt_util
+
+            return self.coordinator._pv_bias_sensor_attrs(dt_util.now())
+        if key == "storm_warning":
+            coord = self.coordinator
+            info = getattr(coord, "storm_warning_info", None)
+            p = coord._params
+            active = info is not None
+            reserve_active = bool(
+                getattr(p, "storm_reserve_enabled", False) and active
+            )
+            reserve_soc = (
+                float(p.storm_reserve_soc) if reserve_active else None
+            )
+            if not info:
+                return {
+                    "level": None,
+                    "event_code": None,
+                    "start": None,
+                    "end": None,
+                    "headline": None,
+                    "reserve_active": reserve_active,
+                    "reserve_soc": reserve_soc,
+                }
+            return {
+                "level": info.level,
+                "event_code": info.event_code,
+                "start": info.start.isoformat() if info.start else None,
+                "end": info.end.isoformat() if info.end else None,
+                "headline": info.headline,
+                "reserve_active": reserve_active,
+                "reserve_soc": reserve_soc,
             }
         if key in ("adaptive_reserve_soc", "adaptive_ht_reserve_soc"):
             p = self.coordinator._params

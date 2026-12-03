@@ -69,7 +69,14 @@
           "adaptive_reserve_lookback_days": "Adaptive reserve – lookback (days)",
           "adaptive_reserve_min_days": "Adaptive reserve – minimum data (days)",
           "adaptive_reserve_safety_factor": "Adaptive reserve – safety factor",
-          "adaptive_reserve_max_soc": "Adaptive reserve – max. SoC cap (%)"
+          "adaptive_reserve_max_soc": "Adaptive reserve – max. SoC cap (%)",
+          "storm_warning_sensor": "DWD severe weather – current warnings",
+          "storm_warning_advance_sensor": "DWD severe weather – advance warnings (optional)",
+          "storm_reserve_enabled": "Enable storm backup reserve",
+          "storm_reserve_soc": "Storm reserve SoC (%)",
+          "storm_grid_charge_enabled": "Charge storm reserve from grid",
+          "storm_min_level": "Minimum warning level (1–4)",
+          "storm_lead_hours": "Lead time before warning starts (hours)"
         }
       },
       "ht": {
@@ -97,6 +104,7 @@
           "pv_forecast_threshold_kwh": "Minimum forecast (kWh)",
           "battery_capacity_kwh": "Usable battery capacity (kWh)",
           "pv_forecast_safety_factor": "Safety factor (forecast ≥ demand × factor)",
+          "pv_bias_correction_enabled": "Apply learned PV forecast correction",
           "delay_min_soc": "Minimum SoC before delay (%)",
           "spreading_enabled": "Enable charge spreading",
           "spreading_target_soc": "Target SoC for charge spreading (%)",
@@ -371,7 +379,14 @@
           "adaptive_reserve_lookback_days": "Adaptive reserve – lookback (days)",
           "adaptive_reserve_min_days": "Adaptive reserve – minimum data (days)",
           "adaptive_reserve_safety_factor": "Adaptive reserve – safety factor",
-          "adaptive_reserve_max_soc": "Adaptive reserve – max. SoC cap (%)"
+          "adaptive_reserve_max_soc": "Adaptive reserve – max. SoC cap (%)",
+          "storm_warning_sensor": "DWD severe weather – current warnings",
+          "storm_warning_advance_sensor": "DWD severe weather – advance warnings (optional)",
+          "storm_reserve_enabled": "Enable storm backup reserve",
+          "storm_reserve_soc": "Storm reserve SoC (%)",
+          "storm_grid_charge_enabled": "Charge storm reserve from grid",
+          "storm_min_level": "Minimum warning level (1–4)",
+          "storm_lead_hours": "Lead time before warning starts (hours)"
         },
         "data_description": {
           "charge_threshold": "Below this SoC, Maestro recharges immediately, regardless of PV or tariff (emergency protection).",
@@ -399,6 +414,7 @@
           "pv_forecast_threshold_kwh": "Minimum forecast (kWh)",
           "battery_capacity_kwh": "Usable battery capacity (kWh)",
           "pv_forecast_safety_factor": "Safety factor (forecast ≥ demand × factor)",
+          "pv_bias_correction_enabled": "Apply learned PV forecast correction",
           "delay_min_soc": "Minimum SoC before delay (%)",
           "spreading_enabled": "Enable charge spreading",
           "spreading_target_soc": "Target SoC for charge spreading (%)",
@@ -703,6 +719,12 @@
       "seasonal_reserve_soc": {
         "name": "Backup reserve (current)"
       },
+      "storm_warning": {
+        "name": "Severe weather warning"
+      },
+      "pv_bias_factor": {
+        "name": "PV forecast correction factor"
+      },
       "adaptive_reserve_soc": {
         "name": "Backup reserve (adaptive)"
       },
@@ -790,6 +812,18 @@
       },
       "force_discharge": {
         "name": "Forced discharge"
+      },
+      "pv_snow": {
+        "name": "Snow on the panels"
+      },
+      "pv_bias_correction_enabled": {
+        "name": "PV forecast correction"
+      },
+      "storm_reserve_enabled": {
+        "name": "Storm backup reserve"
+      },
+      "storm_grid_charge_enabled": {
+        "name": "Charge storm reserve from grid"
       },
       "ht_enabled": {
         "name": "HT/NT protection"
@@ -924,6 +958,15 @@
       },
       "morning_cap_soc": {
         "name": "Morning-Cap SoC limit"
+      },
+      "storm_reserve_soc": {
+        "name": "Storm reserve percent"
+      },
+      "storm_min_level": {
+        "name": "Storm minimum warning level"
+      },
+      "storm_lead_hours": {
+        "name": "Storm lead time"
       },
       "delay_min_soc": {
         "name": "Minimum SoC before delay"

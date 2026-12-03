@@ -42,6 +42,8 @@ export const DEFAULT_IDS = {
   yieldRatio: sensor("pv_tag_quote"),
   deficit: sensor("morgen_energiedefizit"),
   seasonalReserve: sensor("notstromreserve_aktuell"),
+  stormWarning: sensor("unwetterwarnung"),
+  pvBiasFactor: sensor("pv_prognose_korrekturfaktor"),
   adaptiveReserve: sensor("notstromreserve_adaptiv"),
   htReserve: sensor("ht_reserve_adaptiv"),
   forwardTarget: sensor("vorausschauendes_ladeziel"),
@@ -90,6 +92,8 @@ export const DEFAULT_IDS = {
   ctrlPlanControls: sw("preisplan_steuert_akku"),
   ctrlPlanShadow: sw("preisplan_schattenmodus"),
   ctrlAuto: sw("auto_optimierung"),
+  ctrlSnow: sw("schnee_auf_den_modulen"),
+  ctrlPvBias: sw("pv_prognose_korrektur"),
   forceDischarge: sw("erzwungene_entladung"),
   manualDischargeLock: sw("entladesperre"),
   fixedReserve: sw("notstromreserve"),
@@ -182,7 +186,7 @@ export function applyPlantMap(map: Pick<EntityMap, "plant">): void {
 export const isSettingDisabled = (key: string): boolean => settingDisabled.has(key);
 
 /** Switches shown in the quick-control sheet (order = display order); key doubles as i18n key. */
-export const CONTROL_SWITCHES = ["ctrlActive", "ctrlPredictive", "ctrlPvDelay", "ctrlPlanControls", "ctrlPlanShadow"] as const;
+export const CONTROL_SWITCHES = ["ctrlActive", "ctrlPredictive", "ctrlPvDelay", "ctrlPlanControls", "ctrlPlanShadow", "ctrlSnow"] as const;
 
 /** Only these entities cause a re-render; hass changes on every state change in the house. */
 const values = (map: Record<string, string> | undefined): string[] => Object.values(map ?? {});

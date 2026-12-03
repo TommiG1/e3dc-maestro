@@ -73,6 +73,9 @@ from .const import (
     CONF_FORCE_DISCHARGE_POWER_W,
     CONF_DISCHARGE_LOCK_POWER_W,
     CONF_FIXED_RESERVE_SOC,
+    CONF_STORM_LEAD_HOURS,
+    CONF_STORM_MIN_LEVEL,
+    CONF_STORM_RESERVE_SOC,
     CONF_MORNING_GRID_EXPORT_THRESHOLD,
     CONF_CHARGE_END_SUNSET_OFFSET_H,
     CONF_CHARGE_START_SUNRISE_OFFSET_H,
@@ -270,7 +273,7 @@ NUMBER_DESCRIPTIONS: tuple[MaestroNumberDescription, ...] = (
         icon="mdi:currency-eur",
         native_unit_of_measurement="€/kWh",
         param_key=CONF_CHEAP_THRESHOLD,
-        min_value=0, max_value=1.0, step_value=0.01,
+        min_value=0, max_value=1.0, step_value=0.0001,
     ),
     MaestroNumberDescription(
         key=CONF_MAX_GRID_CHARGE_KWH,
@@ -289,7 +292,7 @@ NUMBER_DESCRIPTIONS: tuple[MaestroNumberDescription, ...] = (
         icon="mdi:cash",
         native_unit_of_measurement="€/kWh",
         param_key=CONF_FIXED_BUY_PRICE,
-        min_value=0, max_value=1.0, step_value=0.005,
+        min_value=0, max_value=1.0, step_value=0.0001,
     ),
     MaestroNumberDescription(
         key=CONF_FEED_IN_PRICE,
@@ -297,7 +300,7 @@ NUMBER_DESCRIPTIONS: tuple[MaestroNumberDescription, ...] = (
         icon="mdi:cash-plus",
         native_unit_of_measurement="€/kWh",
         param_key=CONF_FEED_IN_PRICE,
-        min_value=0, max_value=1.0, step_value=0.005,
+        min_value=0, max_value=1.0, step_value=0.0001,
     ),
     MaestroNumberDescription(
         key=CONF_BATTERY_CAPEX_EUR,
@@ -337,7 +340,7 @@ NUMBER_DESCRIPTIONS: tuple[MaestroNumberDescription, ...] = (
         icon="mdi:arrow-expand-vertical",
         native_unit_of_measurement="€/kWh",
         param_key=CONF_PRICE_PLAN_MIN_SPREAD,
-        min_value=0, max_value=0.5, step_value=0.01,
+        min_value=0, max_value=0.5, step_value=0.0001,
     ),
     MaestroNumberDescription(
         key=CONF_PRICE_PLAN_EFFICIENCY,
@@ -402,7 +405,7 @@ NUMBER_DESCRIPTIONS: tuple[MaestroNumberDescription, ...] = (
         icon="mdi:currency-eur",
         native_unit_of_measurement="€/kWh",
         param_key=CONF_WALLBOX_MAX_PRICE,
-        min_value=0, max_value=1.0, step_value=0.005,
+        min_value=0, max_value=1.0, step_value=0.0001,
     ),
     # ── Heat pump ─────────────────────────────────────────────────────────
     MaestroNumberDescription(
@@ -437,7 +440,7 @@ NUMBER_DESCRIPTIONS: tuple[MaestroNumberDescription, ...] = (
         icon="mdi:currency-eur",
         native_unit_of_measurement="€/kWh",
         param_key=CONF_HP_MAX_PRICE,
-        min_value=0, max_value=1.0, step_value=0.01,
+        min_value=0, max_value=1.0, step_value=0.0001,
     ),
     MaestroNumberDescription(
         key=CONF_HP_MIN_RUN_MINUTES,
@@ -606,12 +609,37 @@ NUMBER_DESCRIPTIONS: tuple[MaestroNumberDescription, ...] = (
         mode=NumberMode.SLIDER,
     ),
     MaestroNumberDescription(
+        key=CONF_STORM_RESERVE_SOC,
+        name="Unwetterreserve Prozent",
+        icon="mdi:weather-lightning",
+        native_unit_of_measurement=PERCENTAGE,
+        device_class=NumberDeviceClass.BATTERY,
+        param_key=CONF_STORM_RESERVE_SOC,
+        min_value=10, max_value=90, step_value=1,
+        mode=NumberMode.SLIDER,
+    ),
+    MaestroNumberDescription(
+        key=CONF_STORM_MIN_LEVEL,
+        name="Unwetter Mindest-Warnstufe",
+        icon="mdi:signal",
+        param_key=CONF_STORM_MIN_LEVEL,
+        min_value=1, max_value=4, step_value=1,
+    ),
+    MaestroNumberDescription(
+        key=CONF_STORM_LEAD_HOURS,
+        name="Unwetter Vorlaufzeit",
+        icon="mdi:clock-alert-outline",
+        native_unit_of_measurement=UnitOfTime.HOURS,
+        param_key=CONF_STORM_LEAD_HOURS,
+        min_value=0, max_value=24, step_value=1,
+    ),
+    MaestroNumberDescription(
         key=CONF_MORNING_GRID_EXPORT_THRESHOLD,
         name="Tibber-Schwelle für Netzexport",
         icon="mdi:currency-eur",
         native_unit_of_measurement="€/kWh",
         param_key=CONF_MORNING_GRID_EXPORT_THRESHOLD,
-        min_value=0.05, max_value=0.50, step_value=0.01,
+        min_value=0.05, max_value=0.50, step_value=0.0001,
     ),
     # ── Phase 7: Astro-Modus ────────────────────────────────────────
     # Lat/Lon werden automatisch aus der HA-Konfiguration übernommen

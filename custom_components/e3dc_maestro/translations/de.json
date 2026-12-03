@@ -69,7 +69,14 @@
           "adaptive_reserve_lookback_days": "Adaptive Reserve – Lookback (Tage)",
           "adaptive_reserve_min_days": "Adaptive Reserve – Mindestdaten (Tage)",
           "adaptive_reserve_safety_factor": "Adaptive Reserve – Sicherheitsfaktor",
-          "adaptive_reserve_max_soc": "Adaptive Reserve – Max. SoC-Deckel (%)"
+          "adaptive_reserve_max_soc": "Adaptive Reserve – Max. SoC-Deckel (%)",
+          "storm_warning_sensor": "DWD Unwetterwarnungen – aktuelle Warnstufe",
+          "storm_warning_advance_sensor": "DWD Unwetterwarnungen – Vorwarnstufe (optional)",
+          "storm_reserve_enabled": "Unwetterreserve aktivieren",
+          "storm_reserve_soc": "Unwetterreserve SoC (%)",
+          "storm_grid_charge_enabled": "Unwetterreserve aus dem Netz laden",
+          "storm_min_level": "Mindest-Warnstufe (1–4)",
+          "storm_lead_hours": "Vorlaufzeit vor Warnbeginn (Stunden)"
         }
       },
       "ht": {
@@ -97,6 +104,7 @@
           "pv_forecast_threshold_kwh": "Mindest-Prognose (kWh)",
           "battery_capacity_kwh": "Nutzbare Batteriekapazität (kWh)",
           "pv_forecast_safety_factor": "Sicherheitsfaktor (Prognose ≥ Bedarf × Faktor)",
+          "pv_bias_correction_enabled": "Gelernte PV-Prognose-Korrektur anwenden",
           "delay_min_soc": "Mindest-SoC vor Verzögerung (%)",
           "spreading_enabled": "Ladeverteilung aktivieren",
           "spreading_target_soc": "Ziel-SoC für Ladeverteilung (%)",
@@ -373,7 +381,14 @@
           "adaptive_reserve_lookback_days": "Adaptive Reserve – Lookback (Tage)",
           "adaptive_reserve_min_days": "Adaptive Reserve – Mindestdaten (Tage)",
           "adaptive_reserve_safety_factor": "Adaptive Reserve – Sicherheitsfaktor",
-          "adaptive_reserve_max_soc": "Adaptive Reserve – Max. SoC-Deckel (%)"
+          "adaptive_reserve_max_soc": "Adaptive Reserve – Max. SoC-Deckel (%)",
+          "storm_warning_sensor": "DWD Unwetterwarnungen – aktuelle Warnstufe",
+          "storm_warning_advance_sensor": "DWD Unwetterwarnungen – Vorwarnstufe (optional)",
+          "storm_reserve_enabled": "Unwetterreserve aktivieren",
+          "storm_reserve_soc": "Unwetterreserve SoC (%)",
+          "storm_grid_charge_enabled": "Unwetterreserve aus dem Netz laden",
+          "storm_min_level": "Mindest-Warnstufe (1–4)",
+          "storm_lead_hours": "Vorlaufzeit vor Warnbeginn (Stunden)"
         },
         "data_description": {
           "charge_threshold": "Unter diesem SoC lädt Maestro sofort nach, unabhängig von PV oder Tarif (Notfall-Schutz).",
@@ -401,6 +416,7 @@
           "pv_forecast_threshold_kwh": "Mindest-Prognose (kWh)",
           "battery_capacity_kwh": "Nutzbare Batteriekapazität (kWh)",
           "pv_forecast_safety_factor": "Sicherheitsfaktor (Prognose ≥ Bedarf × Faktor)",
+          "pv_bias_correction_enabled": "Gelernte PV-Prognose-Korrektur anwenden",
           "delay_min_soc": "Mindest-SoC vor Verzögerung (%)",
           "spreading_enabled": "Ladeverteilung aktivieren",
           "spreading_target_soc": "Ziel-SoC für Ladeverteilung (%)",
@@ -707,6 +723,12 @@
       "seasonal_reserve_soc": {
         "name": "Notstromreserve (aktuell)"
       },
+      "storm_warning": {
+        "name": "Unwetterwarnung"
+      },
+      "pv_bias_factor": {
+        "name": "PV-Prognose Korrekturfaktor"
+      },
       "soh_forecast": {
         "name": "SOH-Prognose"
       },
@@ -797,6 +819,18 @@
       },
       "force_discharge": {
         "name": "Erzwungene Entladung"
+      },
+      "pv_snow": {
+        "name": "Schnee auf den Modulen"
+      },
+      "pv_bias_correction_enabled": {
+        "name": "PV-Prognose-Korrektur"
+      },
+      "storm_reserve_enabled": {
+        "name": "Unwetterreserve"
+      },
+      "storm_grid_charge_enabled": {
+        "name": "Unwetterreserve aus dem Netz laden"
       },
       "discharge_lock": {
         "name": "Entladesperre"
@@ -937,6 +971,15 @@
       },
       "morning_cap_soc": {
         "name": "Morning-Cap SoC-Grenze"
+      },
+      "storm_reserve_soc": {
+        "name": "Unwetterreserve Prozent"
+      },
+      "storm_min_level": {
+        "name": "Unwetter Mindest-Warnstufe"
+      },
+      "storm_lead_hours": {
+        "name": "Unwetter Vorlaufzeit"
       },
       "delay_min_soc": {
         "name": "Mindest-SoC vor Verzögerung"

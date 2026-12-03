@@ -425,6 +425,14 @@ export const SETTING_GROUP: Record<string, string> = {
   lower_corridor: "pv",
   min_charge_power: "pv",
   wallbox_discharge_guard_threshold_w: "loads",
+  storm_reserve_enabled: "safety",
+  storm_reserve_soc: "safety",
+  storm_grid_charge_enabled: "safety",
+  storm_min_level: "safety",
+  storm_lead_hours: "safety",
+  storm_warning_sensor: "safety",
+  storm_warning_advance_sensor: "safety",
+  pv_bias_correction_enabled: "pv",
 };
 
 export function settingGroupFor(key: string | null | undefined): string | undefined {

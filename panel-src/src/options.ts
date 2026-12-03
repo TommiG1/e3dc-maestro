@@ -51,8 +51,8 @@ export type Modul3Zones = Record<Modul3ZoneKey, Modul3Zone>;
 
 export interface OptionBlock {
   area: OptionArea;
-  title: "secSources" | "secAdaptive" | "secOutage" | "secPriceSensor" | "secEnergyforecast" | "secModul3" | "secForecastSensors" | "secWallboxWire" | "secEvccWire" | "secHpWire" | "secSizingInputs";
-  hint: "secSourcesHint" | "secAdaptiveHint" | "secOutageHint" | "secPriceSensorHint" | "secEnergyforecastHint" | "secModul3Hint" | "secForecastSensorsHint" | "secWallboxWireHint" | "secEvccWireHint" | "secHpWireHint" | "secSizingInputsHint";
+  title: "secSources" | "secAdaptive" | "secOutage" | "secStormDwd" | "secPriceSensor" | "secEnergyforecast" | "secModul3" | "secForecastSensors" | "secWallboxWire" | "secEvccWire" | "secHpWire" | "secSizingInputs";
+  hint: "secSourcesHint" | "secAdaptiveHint" | "secOutageHint" | "secStormDwdHint" | "secPriceSensorHint" | "secEnergyforecastHint" | "secModul3Hint" | "secForecastSensorsHint" | "secWallboxWireHint" | "secEvccWireHint" | "secHpWireHint" | "secSizingInputsHint";
   fields: readonly OptionField[];
   /** One card for every field, instead of a card per field. */
   bundle?: boolean;
@@ -119,6 +119,15 @@ export const OPTION_BLOCKS: readonly OptionBlock[] = [
     hint: "secOutageHint",
     fields: [{ key: "outage_notify_targets", kind: "notify" }],
     bundle: true,
+  },
+  {
+    area: "safety",
+    title: "secStormDwd",
+    hint: "secStormDwdHint",
+    fields: [
+      entity("storm_warning_sensor", sensor),
+      entity("storm_warning_advance_sensor", sensor),
+    ],
   },
   {
     area: "tariff",
@@ -232,8 +241,8 @@ export const OPTION_BLOCKS: readonly OptionBlock[] = [
       entity("sizing_wallbox_energy_sensor", energy),
       entity("sizing_heat_pump_energy_sensor", energy),
       num("sizing_analysis_days", 30, 730),
-      num("sizing_electricity_price_eur_kwh", 0.05, 2, 0.01),
-      num("sizing_feed_in_price_eur_kwh", 0, 1, 0.01),
+      num("sizing_electricity_price_eur_kwh", 0.05, 2, 0.0001),
+      num("sizing_feed_in_price_eur_kwh", 0, 1, 0.0001),
       num("sizing_battery_price_eur_kwh", 100, 5000),
       num("sizing_pv_price_eur_per_kwp", 200, 5000),
       num("sizing_inverter_upgrade_price_eur", 0, 20000),
@@ -265,6 +274,14 @@ const labels: Record<string, { de: string; en: string }> = {
   adaptive_reserve_safety_factor: { de: "Sicherheitsfaktor", en: "Safety factor" },
   adaptive_reserve_max_soc: { de: "Obergrenze der Reserve", en: "Reserve ceiling" },
   outage_notify_targets: { de: "Push an diese Geräte", en: "Push to these devices" },
+  storm_warning_sensor: {
+    de: "DWD Unwetterwarnungen, aktuelle Warnungen",
+    en: "DWD severe weather, current warnings",
+  },
+  storm_warning_advance_sensor: {
+    de: "DWD Unwetterwarnungen, Vorabwarnungen (optional)",
+    en: "DWD severe weather, advance warnings (optional)",
+  },
   price_sensor: { de: "Preis-Sensor", en: "Price sensor" },
   energyforecast_token: { de: "Energyforecast API-Token", en: "Energyforecast API token" },
   energyforecast_market_zone: { de: "Energyforecast Marktzone", en: "Energyforecast market zone" },

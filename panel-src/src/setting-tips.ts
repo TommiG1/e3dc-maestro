@@ -100,6 +100,10 @@ export const SETTING_TIPS: Record<string, { de: string; en: string }> = {
     de: "Die Prognose wird um diesen Faktor vorsichtiger gerechnet.",
     en: "The forecast is treated this much more cautiously.",
   },
+  pv_bias_correction_enabled: {
+    de: "Der Faktor kommt aus den letzten drei Wochen und braucht etwa eine Woche Messdaten. Stunden mit Einspeisegrenze und Schnee zählen nicht. Erst den Sensor „PV-Prognose Korrekturfaktor“ prüfen und nur einschalten, wenn wape_corrected deutlich unter wape_raw liegt. Bei Solcast-Dämpfung kann die Korrektur doppelt wirken.",
+    en: "The factor comes from the last three weeks and needs about a week of data. Hours at the feed-in limit and snow do not count. Check the “PV forecast correction factor” sensor first and only turn on if wape_corrected is clearly below wape_raw. With Solcast damping, correction can stack.",
+  },
   astro_enabled: {
     de: "Richtet Ladestart und Ladeende an Sonnenauf- und Untergang aus.",
     en: "Aligns charge start and end with sunrise and sunset.",
@@ -315,6 +319,26 @@ export const SETTING_TIPS: Record<string, { de: string; en: string }> = {
   adaptive_reserve_enabled: {
     de: "Ersetzt den saisonalen Wert durch einen aus dem Hausverbrauch der letzten Tage berechneten Wert, höchstens bis zur Obergrenze.",
     en: "Replaces the seasonal value with one calculated from the house consumption of recent days, up to the ceiling at most.",
+  },
+  storm_reserve_enabled: {
+    de: "Hebt bei relevanter DWD-Warnung die Reserve an. Sinnvoll nur mit Notstrom am E3DC. Die Sensoren wählst du unter Sicherheit in den Zusatzoptionen.",
+    en: "Raises the reserve on a relevant DWD warning. Only useful with E3DC backup power. Pick the sensors under Safety in the extra options.",
+  },
+  storm_reserve_soc: {
+    de: "SoC der Unwetterreserve. Darunter ist die Entladung gesperrt, PV lädt weiter.",
+    en: "Storm reserve SoC. Discharge is blocked below it; PV charging continues.",
+  },
+  storm_grid_charge_enabled: {
+    de: "Lädt bei Unwetterwarnung aus dem Netz bis zur Unwetterreserve, nicht darüber.",
+    en: "During a storm warning, charges from the grid up to the storm reserve, not beyond.",
+  },
+  storm_min_level: {
+    de: "Ab dieser Warnstufe greift die Reserve. Stufe 3 entspricht „Unwetter“ beim DWD.",
+    en: "Reserve applies from this warning level. Level 3 is “severe weather” at DWD.",
+  },
+  storm_lead_hours: {
+    de: "Wie viele Stunden vor Warnbeginn die Reserve schon gilt.",
+    en: "How many hours before the warning starts the reserve already applies.",
   },
   evcc_enabled: {
     de: "Begrenzt die Entladung, während die Wallbox Sofortladen meldet (EVCC, openWB, go-e, …).",

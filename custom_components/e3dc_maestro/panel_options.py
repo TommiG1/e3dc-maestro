@@ -100,6 +100,13 @@ _SPECS: dict[str, _Spec] = {
     "adaptive_reserve_min_days": _n(1, 30),
     "adaptive_reserve_safety_factor": _n(1.0, 3.0),
     "adaptive_reserve_max_soc": _n(5, 90),
+    "storm_warning_sensor": _entity(),
+    "storm_warning_advance_sensor": _entity(),
+    "storm_reserve_enabled": ("bool",),
+    "storm_reserve_soc": _n(10, 90),
+    "storm_grid_charge_enabled": ("bool",),
+    "storm_min_level": _n(1, 4),
+    "storm_lead_hours": _n(0, 24),
     # High tariff
     "ht_enabled": ("bool",),
     "ht_on": _n(0, 23),
@@ -189,6 +196,7 @@ _SPECS: dict[str, _Spec] = {
     "outage_notify_targets": ("notify_targets",),
     # Forecast and charge shape
     "pv_forecast_enabled": ("bool",),
+    "pv_bias_correction_enabled": ("bool",),
     "pv_forecast_sensor": _entity(),
     "tomorrow_pv_sensor": _entity(),
     "pv_forecast_sensor_day2": _entity(),
@@ -266,6 +274,8 @@ _SOFT_OPTIONS = frozenset({
     "tomorrow_pv_sensor",
     "pv_forecast_sensor_day2",
     "pv_forecast_sensor_day3",
+    "storm_warning_sensor",
+    "storm_warning_advance_sensor",
     "outage_notify_targets",
 })
 _CONSUMER_ICONS = frozenset({"wallbox", "heater", "climate", "heatpump", "meter"})

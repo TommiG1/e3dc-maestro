@@ -26,6 +26,7 @@ import {
 } from "./options-view";
 import { settingTip } from "./setting-tips";
 import { pauseStatus } from "./pause";
+import { formatEurKwh } from "./format";
 import { sliderField } from "./slider-field";
 import "./setting-tip";
 import { FLOW_STYLES, type FlowStyleId } from "./flow-style";
@@ -93,6 +94,11 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
       "reserve_winter_percent",
       "reserve_equinox_percent",
       "adaptive_reserve_enabled",
+      "storm_reserve_enabled",
+      "storm_reserve_soc",
+      "storm_grid_charge_enabled",
+      "storm_min_level",
+      "storm_lead_hours",
     ]),
     sec("secHard", "secHardHint", ["hard_soc_limit_enabled", "hard_soc_limit"]),
     sec("secWatchdog", "secWatchdogHint", ["watchdog_timeout"]),
@@ -182,6 +188,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
           "delay_min_soc",
           "pv_forecast_threshold_kwh",
           "pv_forecast_safety_factor",
+          "pv_bias_correction_enabled",
           "forward_looking_enabled",
           "forward_looking_max_soc",
           "low_yield_priority_enabled",
@@ -1243,6 +1250,12 @@ export function rowQuiet(key: string, on: (parent: string) => boolean | undefine
 /** Values that exist only for this switch. They render inside its card. */
 export const SWITCH_FIELDS: Record<string, readonly string[]> = {
   fixed_reserve_enabled: ["fixed_reserve_soc"],
+  storm_reserve_enabled: [
+    "storm_reserve_soc",
+    "storm_grid_charge_enabled",
+    "storm_min_level",
+    "storm_lead_hours",
+  ],
   seasonal_reserve_enabled: ["reserve_winter_percent", "reserve_equinox_percent"],
   hard_soc_limit_enabled: ["hard_soc_limit"],
   ht_enabled: ["ht_on", "ht_off", "ht_min", "ht_sockel", "ht_sat", "ht_sun"],
@@ -1413,6 +1426,12 @@ const fmt = (hass: Hass, key: string, digits = 0): string => {
   return value === undefined ? "–" : value.toLocaleString(hass.language, { maximumFractionDigits: digits });
 };
 
+const tariffPriceFmt = (hass: Hass, key: string): string => {
+  const id = S[key];
+  const value = id ? num(hass.states[id]) : undefined;
+  return formatEurKwh(value, hass.language ?? "de");
+};
+
 const fmtSigned = (hass: Hass, key: string, digits = 0): string => {
   const id = S[key];
   const value = id ? num(hass.states[id]) : undefined;
@@ -1520,7 +1539,7 @@ function strategySummary(c: StrategyCtx, strategy: GridChargeStrategy): Template
   }
   if (strategy === "threshold") {
     lines.push(
-      html`<p>${t("sumThreshold", { price: fmt(c.hass, "cheap_threshold", 3), soc: fmt(c.hass, "low_slot_target_soc") })}</p>`,
+      html`<p>${t("sumThreshold", { price: tariffPriceFmt(c.hass, "cheap_threshold"), soc: fmt(c.hass, "low_slot_target_soc") })}</p>`,
     );
   }
   if (strategy !== "off" && cap !== undefined && cap > 0) {

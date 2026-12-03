@@ -65,6 +65,7 @@ const SUBS = {
   ctrlPvDelay: "ctrlPvDelaySub",
   ctrlPlanControls: "ctrlPlanControlsSub",
   ctrlPlanShadow: "ctrlPlanShadowSub",
+  ctrlSnow: "ctrlSnowSub",
 } as const;
 
 export function controlsSheet(c: ControlsInput): TemplateResult {

@@ -25,6 +25,8 @@ from .const import (
     CONF_PV_POWER_SENSOR,
     CONF_PV_PRODUCTION_TODAY_SENSOR,
     CONF_SOC_SENSOR,
+    CONF_STORM_WARNING_ADVANCE_SENSOR,
+    CONF_STORM_WARNING_SENSOR,
     CONF_TOMORROW_PV_SENSOR,
     CONF_WALLBOX_INCLUDED_IN_HOUSE,
     CONF_WALLBOX_POWER_SENSOR,
@@ -40,6 +42,12 @@ from .const import (
     as_entity_list,
 )
 from .control_engine import MaestroState, latch_day_forecast_kwh
+from .pv_snow import snow_active
+from .storm_warning import (
+    active_storm_warning,
+    parse_dwd_warnings,
+    warning_label,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -128,6 +136,44 @@ class CoordinatorSensorsMixin:
         today_pv_kwh, peak_pv_kwh = self._resolve_low_yield_inputs(opts)
         produced_today_kwh = self._read_pv_produced_today_kwh(opts)
 
+        forecast, forecast_p10, tomorrow_pv, today_pv_kwh = self._apply_pv_bias_scalars(
+            now=dt_util.now(),
+            forecast=forecast,
+            forecast_p10=forecast_p10,
+            tomorrow_pv=tomorrow_pv,
+            today_pv_kwh=today_pv_kwh,
+        )
+
+        # Schnee: ab jetzt keine PV mehr. Erst nach dem Latch, sonst bliebe der
+        # Tag nach dem Abtauen schwach. Tagesertrag = was schon erzeugt ist.
+        if snow_active(opts):
+            forecast = 0.0 if forecast is not None else None
+            forecast_p10 = 0.0 if forecast_p10 is not None else None
+            tomorrow_pv = 0.0 if tomorrow_pv is not None else None
+            if today_pv_kwh is not None:
+                today_pv_kwh = produced_today_kwh
+
+        storm_warnings: list = []
+        for conf_key in (CONF_STORM_WARNING_SENSOR, CONF_STORM_WARNING_ADVANCE_SENSOR):
+            entity_id = opts.get(conf_key)
+            if not entity_id:
+                continue
+            st = self.hass.states.get(entity_id)
+            if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN, None, ""):
+                continue
+            storm_warnings.extend(parse_dwd_warnings(dict(st.attributes)))
+        now = dt_util.now()
+        min_level = int(getattr(self._params, "storm_min_level", 3))
+        lead_hours = float(getattr(self._params, "storm_lead_hours", 6.0))
+        active = active_storm_warning(
+            storm_warnings,
+            now,
+            min_level=min_level,
+            lead_hours=lead_hours,
+        )
+        storm_label = warning_label(active) if active else None
+        self.storm_warning_info = active
+
         return MaestroState(
             soc=soc,
             pv_power=pv + additional_generation,
@@ -145,6 +191,7 @@ class CoordinatorSensorsMixin:
             pv_forecast_today_kwh=today_pv_kwh,
             pv_stats_peak_kwh=peak_pv_kwh,
             pv_produced_today_kwh=produced_today_kwh,
+            storm_warning=storm_label,
         )
 
 

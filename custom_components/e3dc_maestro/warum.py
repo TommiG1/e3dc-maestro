@@ -580,7 +580,12 @@ def _fmt_value(value: Any, unit: str, lang: str) -> str:
     if isinstance(value, bool):
         return ("ja" if value else "nein") if lang == "de" else ("yes" if value else "no")
     if isinstance(value, (int, float)):
-        num = f"{value:.1f}".rstrip("0").rstrip(".") if isinstance(value, float) else str(value)
+        if unit == "€/kWh":
+            num = f"{float(value):.4f}".rstrip("0").rstrip(".")
+        elif isinstance(value, float):
+            num = f"{value:.1f}".rstrip("0").rstrip(".")
+        else:
+            num = str(value)
         if lang == "de":
             num = num.replace(".", ",")
         if unit == "Uhr":
@@ -1009,7 +1014,7 @@ TUNABLE_META: dict[str, dict[str, Any]] = {
         "label_de": "Wallbox Entladeschutz Schwelle", "label_en": "Wallbox discharge guard threshold",
     },
     "wallbox_max_price": {
-        "min": 0, "max": 1, "step": 0.005, "unit": "€/kWh",
+        "min": 0, "max": 1, "step": 0.0001, "unit": "€/kWh",
         "label_de": "Wallbox Preisgrenze", "label_en": "Wallbox price limit",
     },
     "wallbox_battery_to_car": {
@@ -1021,7 +1026,7 @@ TUNABLE_META: dict[str, dict[str, Any]] = {
         "label_de": "Wallbox-Lademodus", "label_en": "Wallbox charging mode",
     },
     "price_plan_min_spread": {
-        "min": 0, "max": 0.5, "step": 0.01, "unit": "€/kWh",
+        "min": 0, "max": 0.5, "step": 0.0001, "unit": "€/kWh",
         "label_de": "Preisplan Mindestspanne", "label_en": "Price plan min spread",
     },
     "price_plan_efficiency": {
