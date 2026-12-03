@@ -1049,8 +1049,8 @@ STEP_TARIFF_SCHEMA = vol.Schema(
                 translation_key="tariff_mode",
             )
         ),
-        vol.Optional(CONF_FIXED_BUY_PRICE, default=DEFAULT_FIXED_BUY_PRICE): _number_selector(0.0, 1.0, 0.0001, "€/kWh"),
-        vol.Optional(CONF_FEED_IN_PRICE, default=DEFAULT_FEED_IN_PRICE): _number_selector(0.0, 1.0, 0.0001, "€/kWh"),
+        vol.Optional(CONF_FIXED_BUY_PRICE, default=DEFAULT_FIXED_BUY_PRICE): _number_selector(0.0, 1.0, "any", "€/kWh"),
+        vol.Optional(CONF_FEED_IN_PRICE, default=DEFAULT_FEED_IN_PRICE): _number_selector(0.0, 1.0, "any", "€/kWh"),
         vol.Optional(CONF_BATTERY_CAPEX_EUR, default=DEFAULT_BATTERY_CAPEX_EUR): _number_selector(0, 50000, 100, "€"),
         vol.Optional(CONF_BATTERY_TOTAL_CYCLES, default=DEFAULT_BATTERY_TOTAL_CYCLES): _number_selector(500, 20000, 100, "Zyklen"),
         vol.Required(CONF_DYNAMIC_TARIFF_ENABLED, default=False): selector.BooleanSelector(),
@@ -1080,7 +1080,7 @@ STEP_TARIFF_SCHEMA = vol.Schema(
                 mode=selector.SelectSelectorMode.DROPDOWN,
             )
         ),
-        vol.Optional(CONF_CHEAP_THRESHOLD, default=DEFAULT_CHEAP_THRESHOLD): _number_selector(0.0, 1.0, 0.0001, "€/kWh"),
+        vol.Optional(CONF_CHEAP_THRESHOLD, default=DEFAULT_CHEAP_THRESHOLD): _number_selector(0.0, 1.0, "any", "€/kWh"),
         vol.Optional(CONF_MAX_GRID_CHARGE_KWH, default=DEFAULT_MAX_GRID_CHARGE_KWH): _number_selector(0, 150, 0.5, "kWh"),
         vol.Required(CONF_LOW_SLOT_GRID_CHARGE_ENABLED, default=DEFAULT_LOW_SLOT_GRID_CHARGE_ENABLED): selector.BooleanSelector(),
         vol.Optional(CONF_LOW_SLOT_TARGET_SOC, default=DEFAULT_LOW_SLOT_TARGET_SOC): _number_selector(0, 100, 1, "%"),
@@ -1091,7 +1091,7 @@ STEP_TARIFF_SCHEMA = vol.Schema(
         vol.Required(CONF_PRICE_PLAN_ENABLED, default=DEFAULT_PRICE_PLAN_ENABLED): selector.BooleanSelector(),
         vol.Required(CONF_PRICE_PLAN_ACTIVE, default=DEFAULT_PRICE_PLAN_ACTIVE): selector.BooleanSelector(),
         vol.Optional(CONF_PRICE_PLAN_MAX_SOC, default=DEFAULT_PRICE_PLAN_MAX_SOC): _number_selector(10, 100, 1, "%"),
-        vol.Optional(CONF_PRICE_PLAN_MIN_SPREAD, default=DEFAULT_PRICE_PLAN_MIN_SPREAD): _number_selector(0.0, 0.5, 0.0001, "€/kWh"),
+        vol.Optional(CONF_PRICE_PLAN_MIN_SPREAD, default=DEFAULT_PRICE_PLAN_MIN_SPREAD): _number_selector(0.0, 0.5, "any", "€/kWh"),
         vol.Optional(CONF_PRICE_PLAN_EFFICIENCY, default=DEFAULT_PRICE_PLAN_EFFICIENCY): _number_selector(0.5, 1.0, 0.01, ""),
         vol.Optional(CONF_PRICE_PLAN_SAFETY_FACTOR, default=DEFAULT_PRICE_PLAN_SAFETY_FACTOR): _number_selector(1.0, 2.0, 0.05, "x"),
     }
@@ -1141,7 +1141,7 @@ STEP_WALLBOX_SCHEMA = vol.Schema(
             )
         ),
         vol.Optional(CONF_WALLBOX_MAX_PRICE, default=DEFAULT_WALLBOX_MAX_PRICE): _number_selector(
-            0, 1, 0.0001, "€/kWh"
+            0, 1, "any", "€/kWh"
         ),
         vol.Optional(CONF_WALLBOX_BATTERY_TO_CAR, default=DEFAULT_WALLBOX_BATTERY_TO_CAR): selector.BooleanSelector(),
         vol.Optional(CONF_WALLBOX_MODE_RESET, default=DEFAULT_WALLBOX_MODE_RESET): selector.BooleanSelector(),
@@ -1181,7 +1181,7 @@ STEP_HP_SCHEMA = vol.Schema(
         vol.Optional(CONF_HP_OFF_SURPLUS, default=DEFAULT_HP_OFF_SURPLUS): _number_selector(-5000, 10000, 100, "W"),
         vol.Optional(CONF_HP_SUBTRACT_BATTERY, default=DEFAULT_HP_SUBTRACT_BATTERY): selector.BooleanSelector(),
         vol.Optional(CONF_HP_SHADOW, default=DEFAULT_HP_SHADOW): selector.BooleanSelector(),
-        vol.Optional(CONF_HP_MAX_PRICE, default=DEFAULT_HP_MAX_PRICE): _number_selector(0, 1.0, 0.0001, "€/kWh"),
+        vol.Optional(CONF_HP_MAX_PRICE, default=DEFAULT_HP_MAX_PRICE): _number_selector(0, 1.0, "any", "€/kWh"),
         vol.Optional(CONF_HP_TIME_START, default="06:00"): selector.TimeSelector(),
         vol.Optional(CONF_HP_TIME_END, default="22:00"): selector.TimeSelector(),
         vol.Optional(CONF_HP_MIN_RUN_MINUTES, default=DEFAULT_HP_MIN_RUN_MINUTES): _number_selector(0, 120, 5, "min"),

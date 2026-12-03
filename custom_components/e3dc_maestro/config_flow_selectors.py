@@ -19,7 +19,7 @@ def entities_selector(domain: EntityDomain = "sensor") -> selector.EntitySelecto
 
 
 def number_selector(
-    min_val: float, max_val: float, step: float = 1.0, unit: str | None = None
+    min_val: float, max_val: float, step: float | str = 1.0, unit: str | None = None
 ) -> selector.NumberSelector:
     del unit
     return selector.NumberSelector(

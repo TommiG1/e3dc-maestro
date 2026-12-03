@@ -22,8 +22,23 @@ def test_number_py_eur_kwh_step_and_box():
         assert "mode=NumberMode.SLIDER" not in block
 
 
-def test_config_flow_eur_kwh_selectors_use_fine_step():
+def test_config_flow_eur_kwh_selectors_use_any_step():
+    """HA's NumberSelector rejects steps below 0.001, so prices use "any"."""
     text = (ROOT / "custom_components" / "e3dc_maestro" / "config_flow.py").read_text(encoding="utf-8")
-    for match in re.finditer(r"_number_selector\([^)]*\"€/kWh\"\)", text):
-        chunk = match.group(0)
-        assert EUR_KWH_STEP in chunk, chunk
+    matches = list(re.finditer(r"_number_selector\([^)]*\"€/kWh\"\)", text))
+    assert matches
+    for match in matches:
+        assert '"any"' in match.group(0), match.group(0)
+
+
+def test_config_flow_selector_steps_respect_ha_minimum():
+    text = (ROOT / "custom_components" / "e3dc_maestro" / "config_flow.py").read_text(encoding="utf-8")
+    for match in re.finditer(r"_number_selector\(\s*([^,]+),\s*([^,]+),\s*([^,)]+)", text):
+        step = match.group(3).strip()
+        if step.startswith('"'):
+            continue
+        try:
+            value = float(step)
+        except ValueError:
+            continue
+        assert value >= 0.001, match.group(0)
