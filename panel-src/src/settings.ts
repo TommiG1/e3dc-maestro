@@ -94,6 +94,8 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
       "reserve_winter_percent",
       "reserve_equinox_percent",
       "adaptive_reserve_enabled",
+    ]),
+    sec("secStormReserve", "secStormReserveHint", [
       "storm_reserve_enabled",
       "storm_reserve_soc",
       "storm_grid_charge_enabled",
