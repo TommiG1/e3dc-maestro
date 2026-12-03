@@ -13,8 +13,6 @@ export function snowBadge(x: number, y: number, label: string, outline = false):
   </g>`;
 }
 
-/** Position oben rechts auf dem Rand eines runden Knotens. */
-export function snowBadgePos(center: { x: number; y: number }, radius: number): { x: number; y: number } {
-  const d = radius * 0.74;
-  return { x: center.x + d, y: center.y - d };
-}
+/** Schneeflocke im 24er-Icon-Raster, ersetzt das Sonnensymbol im PV-Knoten. */
+export const SNOW_ICON =
+  "M12 2v20M4 7l16 10M20 7 4 17M9 4l3 2.4L15 4M9 20l3-2.4 3 2.4M2.5 10.5l3.6.4-1.2-3.4M21.5 13.5l-3.6-.4 1.2 3.4";

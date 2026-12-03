@@ -1,5 +1,5 @@
 import { svg, type TemplateResult } from "lit";
-import { snowBadge, snowBadgePos } from "./flow-snow";
+import { SNOW_ICON } from "./flow-snow";
 import {
   fanBoxHeight,
   fanBoxPad,
@@ -401,7 +401,7 @@ export function energyFlow(i: FlowInput): TemplateResult {
   const strokeOf = (color: string) => tone(color, outline);
   const t = i.i18n.t;
   const nodes: Record<NodeKey, { color: string; label: string; value: number; icon: string }> = {
-    pv: { color: "var(--pv)", label: t("nodePv"), value: pvTotal, icon: ICONS.pv },
+    pv: { color: "var(--pv)", label: t("nodePv"), value: pvTotal, icon: i.snow ? SNOW_ICON : ICONS.pv },
     grid: {
       color: grid < 0 ? "var(--grid-in)" : "var(--grid-out)",
       label: grid < 0 ? t("nodeImport") : t("nodeFeed"),
@@ -482,12 +482,6 @@ export function energyFlow(i: FlowInput): TemplateResult {
         <text class="node-lbl" x=${p.x} y=${p.y + p.labelDy + (above ? 19 : 18)} text-anchor="middle">${n.label}</text>
         ${split
           ? svg`<text class="node-lbl-sm" x=${p.x} y=${pvSplitLabelY(p.y)} text-anchor="middle">${split}</text>`
-          : svg``}
-        ${k === "pv" && i.snow
-          ? (() => {
-              const b = snowBadgePos(p, 42);
-              return snowBadge(b.x, b.y, t("ctrlSnow"), outline);
-            })()
           : svg``}
       </g>`;
     })}

@@ -10,5 +10,5 @@
 
 - **Preise feiner einstellbar.** Alle Eingaben in €/kWh lassen sich jetzt mit vier Nachkommastellen eintragen (Schritt 0,0001), etwa für feste Tarife oder Preisgrenzen (Hinweis aus Discussion #48).
 - **Entscheidung bei Schnee.** Ist „Schnee auf den Modulen“ aktiv, sagt die Seite Entscheidung jetzt ausdrücklich, dass Maestro bis zum Abtauen ohne PV-Prognose plant und seit wann der Schalter an ist.
-- **Schneeflocke im Fluss.** Ist „Schnee auf den Modulen“ aktiv, sitzt eine kleine Schneeflocke am PV-Knoten, in allen vier Flussansichten. Die Zeile „PV Prognose Rest heute“ zeigt dann ebenfalls 0 kWh statt des Rohwerts aus dem Prognose-Sensor.
+- **Schneeflocke im Fluss.** Ist „Schnee auf den Modulen“ aktiv, ersetzt eine Schneeflocke das Sonnensymbol im PV-Knoten des Flusses. In der City-Ansicht sitzt sie am Dach. Die Zeile „PV Prognose Rest heute“ zeigt dann ebenfalls 0 kWh statt des Rohwerts aus dem Prognose-Sensor.
 - **Tagesprognose bei Schnee.** Der Sensor PV-Tagesprognose zeigt bei aktivem Schneeschalter 0 kWh bzw. den schon erzeugten Ertrag, nicht mehr den alten Solcast-Wert.
