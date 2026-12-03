@@ -1,4 +1,5 @@
 import { svg, type TemplateResult } from "lit";
+import { snowBadge } from "./flow-snow";
 import {
   fanBoxHeight,
   fanBoxPad,
@@ -509,7 +510,8 @@ export function cityEnergyFlow(i: FlowInput): TemplateResult {
         <text class="node-lbl" x=${midRoof.x} y=${g.roof.y - 2} text-anchor="middle">${t("nodePv")}</text>
         ${pvParts
           ? svg`<text class="node-lbl" x=${midRoof.x} y=${g.roof.y + g.roof.h + 14} text-anchor="middle">${pvParts.main} · ${pvParts.extra}</text>`
-          : svg``}`,
+          : svg``}
+        ${i.snow ? snowBadge(g.roof.x + g.roof.w - 4, g.roof.y - 22, t("ctrlSnow"), outline) : svg``}`,
     )}
     ${showPvExtra && pvParts
       ? svg`<path class="flow-line" d=${`M${extraNode.x - PV_EXTRA_R} ${extraNode.y} L${roofTie.x} ${roofTie.y}`} stroke="var(--pv-extra)" opacity=${pvExtra > ACTIVE_W ? 0.55 : 0.28} fill="none"/>

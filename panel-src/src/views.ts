@@ -747,6 +747,7 @@ export function liveView(c: Ctx): TemplateResult {
             onPlaceConsumer: c.onPlaceConsumer,
             motion: c.motion,
             onSelect: c.onFlowNode,
+            snow: isOn(st(c, E.ctrlSnow)),
             compact: c.mobile,
             outline: flowNeedsOutline(c.theme),
             fmt: c.fmt,

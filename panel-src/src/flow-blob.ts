@@ -1,4 +1,5 @@
 import { svg, type TemplateResult } from "lit";
+import { snowBadge, snowBadgePos } from "./flow-snow";
 import {
   fanBoxHeight,
   fanBoxPad,
@@ -486,6 +487,12 @@ export function blobEnergyFlow(i: FlowInput): TemplateResult {
         <text class="node-lbl" x=${p.x} y=${ly + (above ? 19 : 18)} text-anchor="middle">${n.label}</text>
         ${split
           ? svg`<text class="node-lbl-sm" x=${p.x} y=${pvSplitLabelY(p.y, nodeR)} text-anchor="middle">${split}</text>`
+          : svg``}
+        ${k === "pv" && i.snow
+          ? (() => {
+              const b = snowBadgePos(p, nodeR);
+              return snowBadge(b.x, b.y, t("ctrlSnow"), outline);
+            })()
           : svg``}
       </g>`;
     })}

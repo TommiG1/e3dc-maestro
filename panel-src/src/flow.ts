@@ -1,4 +1,5 @@
 import { svg, type TemplateResult } from "lit";
+import { snowBadge, snowBadgePos } from "./flow-snow";
 import {
   fanBoxHeight,
   fanBoxPad,
@@ -44,6 +45,8 @@ export interface FlowInput {
   /** False when the user prefers reduced motion: the soft line stays, particles do not. */
   motion?: boolean;
   onSelect?: (key: string) => void;
+  /** Schnee auf den Modulen: Schneeflocke am PV-Knoten. */
+  snow?: boolean;
   compact: boolean;
   /** Classic look: node discs and icons are stroked, not filled. */
   outline?: boolean;
@@ -479,6 +482,12 @@ export function energyFlow(i: FlowInput): TemplateResult {
         <text class="node-lbl" x=${p.x} y=${p.y + p.labelDy + (above ? 19 : 18)} text-anchor="middle">${n.label}</text>
         ${split
           ? svg`<text class="node-lbl-sm" x=${p.x} y=${pvSplitLabelY(p.y)} text-anchor="middle">${split}</text>`
+          : svg``}
+        ${k === "pv" && i.snow
+          ? (() => {
+              const b = snowBadgePos(p, 42);
+              return snowBadge(b.x, b.y, t("ctrlSnow"), outline);
+            })()
           : svg``}
       </g>`;
     })}

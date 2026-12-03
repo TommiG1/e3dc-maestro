@@ -665,7 +665,9 @@ class MaestroPanel extends LitElement {
     };
     const p10 = hass.states[E.p10];
     const p50 = p10?.attributes.p50_remaining_kwh;
-    const rest = configured("pv_forecast_sensor") ?? (typeof p50 === "number" ? p50 : num(p10));
+    // Bei Schnee rechnet Maestro mit 0, der Solcast-Sensor zeigt weiter den Rohwert.
+    const snow = isOn(hass.states[E.ctrlSnow]);
+    const rest = snow ? 0 : (configured("pv_forecast_sensor") ?? (typeof p50 === "number" ? p50 : num(p10)));
     return html`<p class="facts">
       <span>${t("factRest")} <b>${kwh(rest)}</b></span>
       <span>${t("factTomorrow")} <b>${kwh(num(hass.states[E.pvTomorrow]))}</b></span>

@@ -5,6 +5,7 @@
  * separate loads from Verbrauch, included loads from Haus.
  */
 import { svg, type TemplateResult } from "lit";
+import { snowBadge, snowBadgePos } from "./flow-snow";
 import {
   freePlaceExtent,
   hasFreePlaces,
@@ -522,6 +523,12 @@ export function splitEnergyFlow(i: FlowInput): TemplateResult {
         s.key === "pv" ? pvParts?.total : undefined,
       ),
     )}
+    ${i.snow
+      ? (() => {
+          const b = snowBadgePos(pvPos, nodeR);
+          return snowBadge(b.x, b.y, t("ctrlSnow"), outline);
+        })()
+      : svg``}
     ${showPvExtra
       ? svg`<g class="flow-node" opacity=${pvExtra > ACTIVE_W ? 1 : 0.55} role="button" tabindex="0" aria-label=${t("nodePvExtra")}
           @click=${() => { if (!i.arrange) i.onSelect?.("pvExtra"); }}
