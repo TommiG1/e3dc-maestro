@@ -675,7 +675,13 @@ export function sizingPage(c: OptionCtx, expansion: TemplateResult, prices: Temp
 
 const FOLD_CHEVRON = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
 
-function blockBody(c: OptionCtx, block: OptionBlock): TemplateResult {
+function blockBody(c: OptionCtx, block: OptionBlock, lead?: TemplateResult): TemplateResult {
+  if (lead) {
+    return html`<div class="ctrl setting-bundle">
+      ${lead}
+      <div class="bundle-fields">${block.fields.map((field) => fieldRow(c, field, true))}</div>
+    </div>`;
+  }
   return block.bundle
     ? html`<div class="ctrl setting-bundle">${block.fields.map((field) => fieldRow(c, field, true))}</div>`
     : html`${block.fields.map((field) => fieldRow(c, field))}`;
@@ -758,8 +764,7 @@ export function optionSections(
       (block) => html`<section class="settings-section">
         <h3>${t(block.title)}</h3>
         <p class="sub">${t(block.hint)}</p>
-        ${lead ?? nothing}
-        ${blockBody(c, block)}
+        ${blockBody(c, block, lead)}
       </section>`,
     )}`;
 }

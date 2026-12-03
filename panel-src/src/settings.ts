@@ -1835,7 +1835,7 @@ export function settingsView(c: SettingsCtx): TemplateResult {
               current.id,
               (block) => block.title === "secAdaptive",
               false,
-              html`${settingBlocks(c, ["adaptive_reserve_enabled"])}`,
+              html`${settingRow(c, "adaptive_reserve_enabled", false, true)}`,
             )
           : nothing}`,
       )}
