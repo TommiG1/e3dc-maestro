@@ -377,9 +377,14 @@ def plan_price_charging(
         )
 
     if total <= _EPS and not any(result["hold"]):
+        costs = (
+            f"Verlusten und Verschleiß ({wear_eur_per_kwh * 100:.1f} ct/kWh)"
+            if wear_eur_per_kwh > _EPS
+            else "Verlusten"
+        )
         reason = (
             f"Preisplan: keine Netzladung – keine Preisspanne ≥ "
-            f"{min_spread * 100:.0f} ct/kWh nach Verlusten"
+            f"{min_spread * 100:.0f} ct/kWh nach {costs}"
         )
     elif total <= _EPS:
         reason = (

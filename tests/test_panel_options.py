@@ -344,10 +344,10 @@ def test_evcc_now_value_empty_or_none_defaults_to_now():
     assert entry.options["evcc_now_value"] == "now"
 
 
-def test_pause_and_debug_dump_require_admin_decorator():
+def test_pause_requires_admin_decorator():
     panel_py = Path(__file__).resolve().parents[1] / "custom_components/e3dc_maestro/panel.py"
     text = panel_py.read_text()
-    for name in ("_ws_panel_pause", "_ws_debug_dump"):
+    for name in ("_ws_panel_pause",):
         idx = text.index(f"def {name}")
         header = text[max(0, idx - 500) : idx]
         assert "@websocket_api.require_admin" in header

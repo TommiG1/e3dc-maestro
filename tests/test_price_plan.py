@@ -52,6 +52,11 @@ class TestPricePlanBasics:
         assert plan.charge_now is False
         assert plan.target_soc_pct is None
         assert "keine Netzladung" in plan.reason
+        assert "Verschleiß" not in plan.reason
+
+    def test_no_charge_reason_names_wear(self):
+        plan = _plan([0.30] * 24, 0.5, wear_eur_per_kwh=0.074)
+        assert "nach Verlusten und Verschleiß (7.4 ct/kWh)" in plan.reason
 
     def test_spread_too_small_no_charge(self):
         """30 ct → 34 ct: nach Wirkungsgrad (0,85) keine lohnende Spanne."""
