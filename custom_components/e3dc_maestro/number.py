@@ -74,6 +74,7 @@ from .const import (
     CONF_DISCHARGE_LOCK_POWER_W,
     CONF_FIXED_RESERVE_SOC,
     CONF_STORM_LEAD_HOURS,
+    CONF_OUTAGE_LOADS_DELAY_MIN,
     CONF_STORM_MIN_LEVEL,
     CONF_STORM_RESERVE_SOC,
     CONF_MORNING_GRID_EXPORT_THRESHOLD,
@@ -632,6 +633,14 @@ NUMBER_DESCRIPTIONS: tuple[MaestroNumberDescription, ...] = (
         native_unit_of_measurement=UnitOfTime.HOURS,
         param_key=CONF_STORM_LEAD_HOURS,
         min_value=0, max_value=24, step_value=1,
+    ),
+    MaestroNumberDescription(
+        key=CONF_OUTAGE_LOADS_DELAY_MIN,
+        name="Notstrom Startverzögerung",
+        icon="mdi:timer-sand",
+        native_unit_of_measurement=UnitOfTime.MINUTES,
+        param_key=CONF_OUTAGE_LOADS_DELAY_MIN,
+        min_value=1, max_value=120, step_value=1,
     ),
     MaestroNumberDescription(
         key=CONF_MORNING_GRID_EXPORT_THRESHOLD,

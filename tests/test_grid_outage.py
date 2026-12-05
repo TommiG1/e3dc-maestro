@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -196,3 +197,55 @@ def test_no_targets_means_state_only_no_push(monkeypatch):
         c._check_grid_outage(50.0)
     assert c.grid_outage_active is True
     assert c.tasks == []
+
+
+# --- Großverbraucher im Notstrom ---------------------------------------------
+
+T0 = datetime(2026, 12, 5, 17, 22, tzinfo=UTC)
+
+
+def test_outage_since_keeps_the_first_moment():
+    since = grid_outage.outage_since(None, True, T0)
+    assert since == T0
+    assert grid_outage.outage_since(since, True, T0 + timedelta(minutes=5)) == T0
+    assert grid_outage.outage_since(since, False, T0 + timedelta(minutes=6)) is None
+
+
+def test_loads_free_while_the_grid_is_up():
+    assert grid_outage.outage_loads_blocked(None, T0, allowed=False, delay_min=15) is False
+
+
+def test_loads_stay_off_without_the_switch():
+    later = T0 + timedelta(hours=5)
+    assert grid_outage.outage_loads_blocked(T0, later, allowed=False, delay_min=15) is True
+
+
+def test_loads_wait_for_the_start_delay():
+    assert grid_outage.outage_loads_blocked(
+        T0, T0 + timedelta(minutes=14), allowed=True, delay_min=15
+    ) is True
+    assert grid_outage.outage_loads_blocked(
+        T0, T0 + timedelta(minutes=15), allowed=True, delay_min=15
+    ) is False
+
+
+def test_outage_load_options_are_validated():
+    hass = _hass(_Services(set()))
+    cleaned, errors = validate_panel_options(
+        hass, {"outage_loads_enabled": True, "outage_loads_delay_min": 30}
+    )
+    assert errors == {}
+    assert cleaned["outage_loads_enabled"] is True
+    assert cleaned["outage_loads_delay_min"] == 30
+    assert validate_panel_options(hass, {"outage_loads_delay_min": 500})[1]
+
+
+def test_raw_reading_is_kept_for_the_control_release(monkeypatch):
+    c = _Coord(None)
+    _readings(monkeypatch, [True, None, False])
+    c._check_grid_outage(50.0)
+    assert c._emergency_power_reading is True and c.grid_outage_active is False
+    c._check_grid_outage(50.0)
+    assert c._emergency_power_reading is False
+    c._check_grid_outage(50.0)
+    assert c._emergency_power_reading is False

@@ -340,6 +340,14 @@ export const SETTING_TIPS: Record<string, { de: string; en: string }> = {
     de: "Wie viele Stunden vor Warnbeginn die Reserve schon gilt.",
     en: "How many hours before the warning starts the reserve already applies.",
   },
+  outage_loads_enabled: {
+    de: "Im Notstrom hält Maestro Wallbox und Wärmepumpe an. Ist der Schalter an, dürfen sie nach der Startverzögerung wieder laufen und ziehen dann Strom aus dem Akku.",
+    en: "On backup power Maestro stops the wallbox and heat pump. With this switch on they may run again after the start delay and then draw from the battery.",
+  },
+  outage_loads_delay_min: {
+    de: "So lange nach Beginn des Netzausfalls bleiben Wallbox und Wärmepumpe noch aus.",
+    en: "How long after the grid outage starts the wallbox and heat pump stay off.",
+  },
   evcc_enabled: {
     de: "Begrenzt die Entladung, während die Wallbox Sofortladen meldet (EVCC, openWB, go-e, …).",
     en: "Limits discharge while the wallbox reports instant charging (EVCC, openWB, go-e, …).",

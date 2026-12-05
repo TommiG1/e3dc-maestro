@@ -25,6 +25,7 @@ from .const import (
     CONF_HT_SAT,
     CONF_HT_SUN,
     CONF_LOWER_CORRIDOR_PAUSE_ENABLED,
+    CONF_OUTAGE_LOADS_ENABLED,
     CONF_PRE_DISCHARGE_TIBBER_AUTO,
     CONF_PRICE_PLAN_ENABLED,
     CONF_PRICE_PLAN_ACTIVE,
@@ -131,6 +132,14 @@ SWITCH_DESCRIPTIONS: tuple[MaestroSwitchDescription, ...] = (
         param_key=CONF_STORM_GRID_CHARGE_ENABLED,
         on_fn=lambda coord: coord.update_param(CONF_STORM_GRID_CHARGE_ENABLED, True),
         off_fn=lambda coord: coord.update_param(CONF_STORM_GRID_CHARGE_ENABLED, False),
+    ),
+    MaestroSwitchDescription(
+        key=CONF_OUTAGE_LOADS_ENABLED,
+        name="Großverbraucher im Notstrom",
+        icon="mdi:ev-plug-type2",
+        param_key=CONF_OUTAGE_LOADS_ENABLED,
+        on_fn=lambda coord: coord.update_param(CONF_OUTAGE_LOADS_ENABLED, True),
+        off_fn=lambda coord: coord.update_param(CONF_OUTAGE_LOADS_ENABLED, False),
     ),
     MaestroSwitchDescription(
         key=CONF_HT_ENABLED,

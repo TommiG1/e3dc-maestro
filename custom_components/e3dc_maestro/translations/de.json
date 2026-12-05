@@ -76,7 +76,9 @@
           "storm_reserve_soc": "Unwetterreserve SoC (%)",
           "storm_grid_charge_enabled": "Unwetterreserve aus dem Netz laden",
           "storm_min_level": "Mindest-Warnstufe (1–4)",
-          "storm_lead_hours": "Vorlaufzeit vor Warnbeginn (Stunden)"
+          "storm_lead_hours": "Vorlaufzeit vor Warnbeginn (Stunden)",
+          "outage_loads_enabled": "Wallbox und Wärmepumpe im Notstrom erlauben",
+          "outage_loads_delay_min": "Startverzögerung im Notstrom (Minuten)"
         }
       },
       "ht": {
@@ -388,7 +390,9 @@
           "storm_reserve_soc": "Unwetterreserve SoC (%)",
           "storm_grid_charge_enabled": "Unwetterreserve aus dem Netz laden",
           "storm_min_level": "Mindest-Warnstufe (1–4)",
-          "storm_lead_hours": "Vorlaufzeit vor Warnbeginn (Stunden)"
+          "storm_lead_hours": "Vorlaufzeit vor Warnbeginn (Stunden)",
+          "outage_loads_enabled": "Wallbox und Wärmepumpe im Notstrom erlauben",
+          "outage_loads_delay_min": "Startverzögerung im Notstrom (Minuten)"
         },
         "data_description": {
           "charge_threshold": "Unter diesem SoC lädt Maestro sofort nach, unabhängig von PV oder Tarif (Notfall-Schutz).",
@@ -832,6 +836,9 @@
       "storm_grid_charge_enabled": {
         "name": "Unwetterreserve aus dem Netz laden"
       },
+      "outage_loads_enabled": {
+        "name": "Großverbraucher im Notstrom"
+      },
       "discharge_lock": {
         "name": "Entladesperre"
       },
@@ -980,6 +987,9 @@
       },
       "storm_lead_hours": {
         "name": "Unwetter Vorlaufzeit"
+      },
+      "outage_loads_delay_min": {
+        "name": "Notstrom Startverzögerung"
       },
       "delay_min_soc": {
         "name": "Mindest-SoC vor Verzögerung"

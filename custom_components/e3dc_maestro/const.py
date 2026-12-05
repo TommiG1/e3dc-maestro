@@ -411,6 +411,12 @@ CONF_EVCC_GRID_CHARGE_ENABLED = "evcc_grid_charge_enabled"  # bool: Akku bei Sof
 CONF_WATCHDOG_TIMEOUT = "watchdog_timeout"            # minutes, 0 = disabled
 # Push bei Netzausfall: Namen von notify-Diensten (z. B. "mobile_app_pixel"), leer = kein Push
 CONF_OUTAGE_NOTIFY_TARGETS = "outage_notify_targets"
+# Wallbox und Wärmepumpe im Notstrom: standardmäßig angehalten, auf Wunsch
+# nach einer Startverzögerung ab Beginn des Netzausfalls wieder erlaubt.
+CONF_OUTAGE_LOADS_ENABLED = "outage_loads_enabled"
+CONF_OUTAGE_LOADS_DELAY_MIN = "outage_loads_delay_min"
+DEFAULT_OUTAGE_LOADS_ENABLED = False
+DEFAULT_OUTAGE_LOADS_DELAY_MIN = 15.0
 
 # Wallbox type choices
 WALLBOX_TYPE_E3DC = "e3dc"

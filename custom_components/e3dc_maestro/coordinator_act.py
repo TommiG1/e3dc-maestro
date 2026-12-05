@@ -52,6 +52,7 @@ from .control_engine import (
     WALLBOX_CHARGING_W,
     MaestroDecision,
     MaestroState,
+    WallboxTarget,
     hp_action_explanation,
     hp_desired_state,
     hp_surplus_w,
@@ -68,6 +69,9 @@ from .coordinator_helpers import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+OUTAGE_LOADS_REASON = "Netzausfall: Großverbraucher angehalten"
+
 
 def _surplus_w(state: MaestroState) -> int:
     return round(state.pv_power - state.house_power - max(state.battery_power, 0))
@@ -372,21 +376,30 @@ class CoordinatorActMixin:
                 self._last_manual_charge = dt_util.utcnow()
                 self._log(f"manual_charge {decision.manual_charge_kwh:.1f} kWh")
 
+        outage_block = self.outage_loads_blocked
+
         # Wallbox
         if opts.get(CONF_WALLBOX_ENABLED):
-            await self._async_act_wallbox(state, opts)
+            await self._async_act_wallbox(state, opts, outage_block=outage_block)
 
         # Heat pump
         if opts.get(CONF_HP_ENABLED) and self.regelung_aktiv:
-            await self._async_control_hp(state, opts, current_price)
+            if outage_block:
+                await self._async_stop_hp_for_outage(opts)
+            else:
+                await self._async_control_hp(state, opts, current_price)
 
 
-    async def _async_act_wallbox(self, state: MaestroState, opts: dict) -> None:
+    async def _async_act_wallbox(
+        self, state: MaestroState, opts: dict, *, outage_block: bool = False
+    ) -> None:
         target = wallbox_target(
             state,
             self._params,
             current_price=getattr(self, "current_price", None),
         )
+        if outage_block and (target.turn_off or target.current is not None):
+            target = WallboxTarget(None, True, False, OUTAGE_LOADS_REASON)
         desired_current, turn_off = target.current, target.turn_off
         now = dt_util.utcnow()
         if self._wallbox_retry_after is not None and now < self._wallbox_retry_after:
@@ -416,7 +429,7 @@ class CoordinatorActMixin:
                 # Stopp ist schon gesetzt; ein weiterer Toggle würde wieder freigeben.
                 self._wallbox_below_since = None
                 return
-            if last or charging:
+            if (last or charging) and not outage_block:
                 if self._wallbox_below_since is None:
                     self._wallbox_below_since = now
                 if (now - self._wallbox_below_since).total_seconds() < WALLBOX_STOP_HYSTERESIS_SECONDS:
@@ -670,6 +683,14 @@ class CoordinatorActMixin:
             {"timestamp": dt_util.now().isoformat(timespec="seconds"), "text": text}
         )
 
+    async def _async_stop_hp_for_outage(self, opts: dict) -> None:
+        """Im Notstrom aus; Mindestlaufzeit zählt hier nicht."""
+        if not self._params.hp_shadow:
+            self._sync_hp_running(opts)
+        self._hp_surplus_since = None
+        if self._hp_running:
+            await self._async_act_hp(False, opts, reason=OUTAGE_LOADS_REASON)
+
     async def _async_control_hp(
         self, state: MaestroState, opts: dict, current_price: float | None
     ) -> None:
@@ -700,6 +721,7 @@ class CoordinatorActMixin:
         state: MaestroState | None = None,
         current_price: float | None = None,
         surplus_min: float = math.inf,
+        reason: str | None = None,
     ) -> None:
         shadow = self._params.hp_shadow
         service = opts.get(CONF_HP_SERVICE_ON if turn_on else CONF_HP_SERVICE_OFF)
@@ -728,7 +750,9 @@ class CoordinatorActMixin:
         self._hp_running = turn_on
         self._hp_last_change = dt_util.utcnow()
         explanation = f"Wärmepumpe {'ein' if turn_on else 'aus'}geschaltet"
-        if state is not None:
+        if reason is not None:
+            explanation = f"{explanation} ({reason})"
+        elif state is not None:
             explanation = hp_action_explanation(
                 turn_on, state, self._params, current_price, dt_util.now(),
                 surplus_min, shadow=shadow,

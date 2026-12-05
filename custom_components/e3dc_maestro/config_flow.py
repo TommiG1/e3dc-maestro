@@ -221,6 +221,10 @@ from .const import (
     DEFAULT_STORM_GRID_CHARGE_ENABLED,
     DEFAULT_STORM_MIN_LEVEL,
     DEFAULT_STORM_LEAD_HOURS,
+    CONF_OUTAGE_LOADS_ENABLED,
+    CONF_OUTAGE_LOADS_DELAY_MIN,
+    DEFAULT_OUTAGE_LOADS_ENABLED,
+    DEFAULT_OUTAGE_LOADS_DELAY_MIN,
     CONF_EVCC_ENABLED,
     CONF_EVCC_CHARGING_ENTITY,
     CONF_EVCC_MODE_ENTITY,
@@ -1025,6 +1029,8 @@ STEP_SEASON_SCHEMA = vol.Schema(
         vol.Optional(CONF_STORM_GRID_CHARGE_ENABLED, default=DEFAULT_STORM_GRID_CHARGE_ENABLED): selector.BooleanSelector(),
         vol.Optional(CONF_STORM_MIN_LEVEL, default=DEFAULT_STORM_MIN_LEVEL): _number_selector(1, 4, 1),
         vol.Optional(CONF_STORM_LEAD_HOURS, default=DEFAULT_STORM_LEAD_HOURS): _number_selector(0, 24, 1, "h"),
+        vol.Optional(CONF_OUTAGE_LOADS_ENABLED, default=DEFAULT_OUTAGE_LOADS_ENABLED): selector.BooleanSelector(),
+        vol.Optional(CONF_OUTAGE_LOADS_DELAY_MIN, default=DEFAULT_OUTAGE_LOADS_DELAY_MIN): _number_selector(1, 120, 1, "min"),
     }
 )
 

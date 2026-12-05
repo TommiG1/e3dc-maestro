@@ -138,7 +138,13 @@ from .coordinator_sizing import CoordinatorSizingMixin
 from .forecast import ForecastResult
 from .grid_charge_need import horizon_price_fn as _horizon_price_fn
 from .grid_charge_strategy import strategy_updates
-from .grid_outage import async_send_outage_push, clean_notify_targets, emergency_power_active
+from .grid_outage import (
+    async_send_outage_push,
+    clean_notify_targets,
+    emergency_power_active,
+    outage_loads_blocked,
+    outage_since,
+)
 from .price_plan_runner import profile_w_at
 from .pv_snow import (
     SNOW_END_MELTED,
@@ -298,6 +304,9 @@ class E3DCMaestroCoordinator(
         # Netzausfall (E3DC meldet Notstrom): bestätigter Zustand + Zähler gegen Flackern
         self.grid_outage_active: bool = False
         self._grid_outage_flips: int = 0
+        # Ungefilterte Lesung: die Regelung gibt sofort frei, nicht erst nach zwei Takten.
+        self._emergency_power_reading: bool = False
+        self._grid_outage_since: datetime | None = None
         # Schnee: seit wann die gemessene PV zur Prognose passt (automatisches Ende)
         self._pv_snow_clear_since: datetime | None = None
         self.storm_warning_info = None
@@ -774,9 +783,25 @@ class E3DCMaestroCoordinator(
             )
 
 
+    @property
+    def grid_outage_now(self) -> bool:
+        """Notstrom für die Regelung: bestätigt oder schon in der ersten Lesung."""
+        return self.grid_outage_active or self._emergency_power_reading
+
+    @property
+    def outage_loads_blocked(self) -> bool:
+        """Wallbox und Wärmepumpe im Notstrom angehalten (Schalter aus oder Verzögerung läuft)."""
+        return outage_loads_blocked(
+            self._grid_outage_since,
+            dt_util.utcnow(),
+            allowed=self._params.outage_loads_enabled,
+            delay_min=self._params.outage_loads_delay_min,
+        )
+
     def _check_grid_outage(self, soc: float | None) -> None:
         """Notstrom-Status übernehmen; Wechsel erst nach zwei gleichen Lesungen, dann Push."""
         reading = emergency_power_active(self.hass)
+        self._emergency_power_reading = reading is True
         if reading is None or reading == self.grid_outage_active:
             self._grid_outage_flips = 0
             return
@@ -843,6 +868,9 @@ class E3DCMaestroCoordinator(
         self._consecutive_failures = 0
 
         self._check_grid_outage(state_data.soc)
+        self._grid_outage_since = outage_since(
+            self._grid_outage_since, self.grid_outage_now, dt_util.utcnow()
+        )
         self._update_wallbox_phases(opts)
 
         # C1: Append house power to rolling window for autonomy calculation
@@ -1044,6 +1072,7 @@ class E3DCMaestroCoordinator(
             self._fwd_looking_target = None
         self._last_decide_kwargs = {
             "regelung_aktiv": self.regelung_aktiv,
+            "grid_outage": self.grid_outage_now,
             "curtailment_guard_active": self._curtailment_guard_active,
             "current_price": current_price,
             "grid_charged_today_kwh": self.stats.get("grid_to_battery_today_kwh", 0.0),

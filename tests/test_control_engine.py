@@ -1,4 +1,5 @@
 """Tests for the E3DC Maestro rule engine."""
+import dataclasses
 import math
 from datetime import datetime, timedelta, timezone
 
@@ -84,6 +85,40 @@ class TestPhaseOff:
         state = MaestroState(soc=50, pv_power=0, house_power=1000, grid_power=0, battery_power=0)
         decision = decide(state, DEFAULT_PARAMS, _now(6, 15, 12), regelung_aktiv=False)
         assert decision.phase == PHASE_OFF
+
+
+class TestGridOutage:
+    """Im Notstrom gibt Maestro alle Limits frei und überlässt dem E3DC die Regelung."""
+
+    def _assert_released(self, decision):
+        assert decision.phase == PHASE_OFF
+        assert decision.charge_power_limit is None
+        assert decision.discharge_power_limit is None
+        assert decision.power_mode == POWER_MODE_NORMAL
+        assert decision.manual_charge_kwh is None
+        assert decision.trace.winning_gate == "1.1.grid_outage"
+
+    def test_releases_below_reserve(self):
+        p = dataclasses.replace(DEFAULT_PARAMS, fixed_reserve_enabled=True, fixed_reserve_soc=60.0)
+        state = MaestroState(soc=40, pv_power=0, house_power=1000, grid_power=0, battery_power=-1000)
+        self._assert_released(decide(state, p, _now(12, 5, 18), grid_outage=True))
+
+    def test_releases_in_emergency_range(self):
+        state = MaestroState(soc=5, pv_power=0, house_power=1000, grid_power=0, battery_power=-1000)
+        self._assert_released(decide(state, DEFAULT_PARAMS, _now(12, 5, 18), grid_outage=True))
+
+    def test_beats_discharge_lock_and_force_discharge(self):
+        state = MaestroState(soc=70, pv_power=0, house_power=1000, grid_power=0, battery_power=-1000)
+        self._assert_released(
+            decide(state, DEFAULT_PARAMS, _now(12, 5, 18), grid_outage=True, discharge_lock=True)
+        )
+        self._assert_released(
+            decide(state, DEFAULT_PARAMS, _now(12, 5, 18), grid_outage=True, force_discharge=True)
+        )
+
+    def test_releases_with_pv_surplus(self):
+        state = MaestroState(soc=50, pv_power=8000, house_power=500, grid_power=0, battery_power=7000)
+        self._assert_released(decide(state, DEFAULT_PARAMS, _now(6, 15, 9), grid_outage=True))
 
 
 class TestEmergencyCharge:

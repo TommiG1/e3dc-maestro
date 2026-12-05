@@ -76,7 +76,9 @@
           "storm_reserve_soc": "Storm reserve SoC (%)",
           "storm_grid_charge_enabled": "Charge storm reserve from grid",
           "storm_min_level": "Minimum warning level (1–4)",
-          "storm_lead_hours": "Lead time before warning starts (hours)"
+          "storm_lead_hours": "Lead time before warning starts (hours)",
+          "outage_loads_enabled": "Allow wallbox and heat pump on backup power",
+          "outage_loads_delay_min": "Start delay on backup power (minutes)"
         }
       },
       "ht": {
@@ -386,7 +388,9 @@
           "storm_reserve_soc": "Storm reserve SoC (%)",
           "storm_grid_charge_enabled": "Charge storm reserve from grid",
           "storm_min_level": "Minimum warning level (1–4)",
-          "storm_lead_hours": "Lead time before warning starts (hours)"
+          "storm_lead_hours": "Lead time before warning starts (hours)",
+          "outage_loads_enabled": "Allow wallbox and heat pump on backup power",
+          "outage_loads_delay_min": "Start delay on backup power (minutes)"
         },
         "data_description": {
           "charge_threshold": "Below this SoC, Maestro recharges immediately, regardless of PV or tariff (emergency protection).",
@@ -825,6 +829,9 @@
       "storm_grid_charge_enabled": {
         "name": "Charge storm reserve from grid"
       },
+      "outage_loads_enabled": {
+        "name": "Large loads on backup power"
+      },
       "ht_enabled": {
         "name": "HT/NT protection"
       },
@@ -967,6 +974,9 @@
       },
       "storm_lead_hours": {
         "name": "Storm lead time"
+      },
+      "outage_loads_delay_min": {
+        "name": "Backup power start delay"
       },
       "delay_min_soc": {
         "name": "Minimum SoC before delay"

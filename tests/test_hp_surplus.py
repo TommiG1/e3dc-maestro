@@ -205,6 +205,22 @@ def test_delay_tracked_across_ticks():
     assert c._hp_running is True
 
 
+def test_outage_stops_running_hp_despite_min_run_time():
+    c = _Fake(_params(hp_min_run_minutes=60), switch_state="on")
+    c._hp_running = True
+    c._hp_last_change = dt_util.utcnow()
+    asyncio.run(c._async_stop_hp_for_outage({CONF_HP_SWITCH_ENTITY: "switch.wp"}))
+    assert c.service_calls == [("switch", "turn_off", {"entity_id": "switch.wp"})]
+    assert c._hp_running is False
+    assert "Netzausfall" in c._hp_last_explanation
+
+
+def test_outage_leaves_stopped_hp_alone():
+    c = _Fake(_params(), switch_state="off")
+    asyncio.run(c._async_stop_hp_for_outage({CONF_HP_SWITCH_ENTITY: "switch.wp"}))
+    assert c.service_calls == []
+
+
 def test_missing_target_warns_once(caplog):
     c = _Fake(_params())
     asyncio.run(c._async_act_hp(True, {}, _state()))

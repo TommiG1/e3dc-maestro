@@ -326,6 +326,10 @@ class MaestroParams:
     storm_grid_charge_enabled: bool = False
     storm_min_level: int = 3
     storm_lead_hours: float = 6.0
+    # Im Notstrom hält Maestro Wallbox und Wärmepumpe an. Mit dem Schalter
+    # dürfen sie wieder, aber erst ``outage_loads_delay_min`` nach Ausfallbeginn.
+    outage_loads_enabled: bool = False
+    outage_loads_delay_min: float = 15.0
 
 
 @dataclass(frozen=True)
@@ -1634,6 +1638,7 @@ def decide(
     now: datetime,
     *,
     regelung_aktiv: bool = True,
+    grid_outage: bool = False,
     curtailment_guard_active: bool = False,
     current_price: float | None = None,
     grid_charged_today_kwh: float = 0.0,
@@ -1658,6 +1663,7 @@ def decide(
         params,
         now,
         regelung_aktiv=regelung_aktiv,
+        grid_outage=grid_outage,
         curtailment_guard_active=curtailment_guard_active,
         current_price=current_price,
         grid_charged_today_kwh=grid_charged_today_kwh,
@@ -1684,6 +1690,7 @@ def _decide_core(
     now: datetime,
     *,
     regelung_aktiv: bool = True,
+    grid_outage: bool = False,
     curtailment_guard_active: bool = False,
     current_price: float | None = None,
     grid_charged_today_kwh: float = 0.0,
@@ -1701,6 +1708,7 @@ def _decide_core(
 
     Priority (highest first):
       1. Regelung off → clear everything, return PHASE_OFF
+      1.1 Grid outage (E3DC on backup power) → clear everything, PHASE_OFF
       2. Emergency charge (SoC < charge_threshold)
       3. Feed-in limit exceeded
       4. Seasonal reserve protection (SoC ≤ seasonal reserve, B1)
@@ -1868,6 +1876,23 @@ def _decide_core(
             trace=trace,
         )
 
+    # ── 1.1 Netzausfall ─────────────────────────────────────────────────────
+    # Im Inselbetrieb versorgt das E3DC das Haus allein. Jedes Lade- oder
+    # Entladelimit würde dort die Versorgung abwürgen, deshalb steht diese
+    # Stufe über allen manuellen Schaltern und Reserven.
+    gate = eval_gate("1.1.grid_outage", term("grid_outage", grid_outage, op=is_true))
+    trace.record(gate)
+    if gate.result:
+        return MaestroDecision(
+            phase=PHASE_OFF,
+            reason="Netzausfall: E3DC regelt den Notstrom selbst, Limits freigegeben",
+            charge_power_limit=None,
+            discharge_power_limit=None,
+            power_mode=POWER_MODE_NORMAL,
+            target_soc=target,
+            trace=trace,
+        )
+
     # ── 1.5 Manuelle Entladung (Dashboard-Schalter) ─────────────────────────
     # Höchste Priorität nach dem Master-Switch: erzwingt aktive Entladung des
     # Akkus bis zur Notstromreserve / Ladeschwelle.
@@ -2003,6 +2028,7 @@ def _decide_core(
             params,
             now,
             regelung_aktiv=regelung_aktiv,
+            grid_outage=grid_outage,
             curtailment_guard_active=curtailment_guard_active,
             current_price=current_price,
             grid_charged_today_kwh=grid_charged_today_kwh,

@@ -22,6 +22,8 @@ from custom_components.e3dc_maestro.coordinator_act import CoordinatorActMixin
 
 
 class _Fake(CoordinatorActMixin):
+    outage_loads_blocked = False
+
     def __init__(
         self,
         prev: MaestroDecision,

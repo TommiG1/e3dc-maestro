@@ -107,6 +107,8 @@ _SPECS: dict[str, _Spec] = {
     "storm_grid_charge_enabled": ("bool",),
     "storm_min_level": _n(1, 4),
     "storm_lead_hours": _n(0, 24),
+    "outage_loads_enabled": ("bool",),
+    "outage_loads_delay_min": _n(1, 120),
     # High tariff
     "ht_enabled": ("bool",),
     "ht_on": _n(0, 23),

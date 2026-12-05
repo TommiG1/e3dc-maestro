@@ -153,9 +153,11 @@ def _registry(full: bool = False):
     return SimpleNamespace(entities=entities)
 
 
-def _run(c: _Fake, state: MaestroState, opts: dict, *, full: bool = False) -> None:
+def _run(
+    c: _Fake, state: MaestroState, opts: dict, *, full: bool = False, outage_block: bool = False
+) -> None:
     with patch.object(coordinator_act.er, "async_get", return_value=_registry(full), create=True):
-        asyncio.run(c._async_act_wallbox(state, opts))
+        asyncio.run(c._async_act_wallbox(state, opts, outage_block=outage_block))
 
 
 E3DC = {CONF_WALLBOX_TYPE: WALLBOX_TYPE_E3DC}
@@ -167,6 +169,31 @@ def test_e3dc_sets_current_on_wallbox_device():
     assert c.calls == [(E3DC_RSCP_DOMAIN, SERVICE_SET_WALLBOX_CURRENT,
                         {"device_id": "wb1", "max_charge_current": 7})]
     assert c._last_wallbox_current is not None
+
+
+def test_outage_block_does_not_start_charging():
+    c = _Fake({"binary_sensor.wb_canceled": "off"})
+    c._last_wallbox_current = 0
+    _run(c, _state(6000), E3DC, outage_block=True)
+    assert c.calls == []
+    assert c._last_wallbox_current == 0
+
+
+def test_outage_block_stops_at_once_without_hysteresis():
+    c = _Fake({"binary_sensor.wb_canceled": "off"})
+    c._last_wallbox_current = 16
+    _run(c, _state(6000), E3DC, outage_block=True)
+    assert c.calls == [("button", "press", {"entity_id": "button.wb_toggle"})]
+    assert c._last_wallbox_current == 0
+    assert "Netzausfall" in c.logs[-1]
+
+
+def test_outage_block_leaves_wallbox_alone_in_mode_off():
+    c = _Fake({"binary_sensor.wb_canceled": "off"})
+    c._params = _params(wallbox_mode="off")
+    c._last_wallbox_current = 16
+    _run(c, _state(6000), E3DC, outage_block=True)
+    assert c.calls == []
 
 
 def test_e3dc_resumes_canceled_charging():

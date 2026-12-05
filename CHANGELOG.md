@@ -9,7 +9,9 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
-_(nichts offen)_
+### Geändert
+- **Notstrom hat Vorrang vor der Regelung.** Läuft das E3DC im Notstrom, hebt Maestro alle Lade- und Entladelimits auf und lässt das Gerät den Inselbetrieb allein regeln. Das gilt schon ab dem ersten Takt und auch bei Entladesperre, Notstromreserve oder Preisplan. Nach der Rückkehr ins Netz regelt Maestro wieder wie vorher.
+- **Wallbox und Wärmepumpe im Notstrom aus.** Im Notstrom hält Maestro beide an, damit der Akku das Haus möglichst lange trägt. Der neue Schalter *Großverbraucher im Notstrom* unter Sicherheit erlaubt sie wieder, aber erst nach der *Notstrom Startverzögerung* ab Beginn des Ausfalls (Standard 15 Minuten). Eine Wallbox im Modus Aus fasst Maestro auch im Notstrom nicht an.
 
 ---
 

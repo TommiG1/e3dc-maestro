@@ -513,6 +513,10 @@ TERM_TEXT: dict[str, dict[str, tuple[str, str]]] = {
         "de": ("Regelung ist aus", "Regelung ist aktiv"),
         "en": ("Control is off", "Control is active"),
     },
+    "grid_outage": {
+        "de": ("Das Netz ist da", "Netzausfall, das E3DC läuft im Notstrom"),
+        "en": ("The grid is up", "Grid outage, the E3DC runs on backup power"),
+    },
     "morning_cap_soc": {
         "de": ("SoC {a} liegt über der Morgengrenze von {e}", "SoC {a} liegt unter der Morgengrenze von {e}"),
         "en": ("SoC {a} is above the morning cap of {e}", "SoC {a} is below the morning cap of {e}"),
@@ -1537,6 +1541,7 @@ def decide_kwargs_from_coordinator(coord: Any) -> dict[str, Any]:
             price_plan = None
     return {
         "regelung_aktiv": getattr(coord, "regelung_aktiv", True),
+        "grid_outage": getattr(coord, "grid_outage_active", False),
         "curtailment_guard_active": getattr(coord, "_curtailment_guard_active", False),
         "current_price": getattr(coord, "_last_current_price", None),
         "grid_charged_today_kwh": float(

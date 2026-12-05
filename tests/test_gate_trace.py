@@ -91,7 +91,7 @@ def test_force_discharge_active_and_pause_traces():
     assert active.phase == PHASE_FORCE_DISCHARGE
     assert active.trace.winning_gate == "1.5.force_discharge.active"
     assert [g.name for g in active.trace.gates] == [
-        "1.off", "1.5.force_discharge", "1.5.force_discharge.active",
+        "1.off", "1.1.grid_outage", "1.5.force_discharge", "1.5.force_discharge.active",
     ]
     paused = decide(_state(0.0), PARAMS_15, NOW, force_discharge=True)
     assert paused.phase == PHASE_FORCE_DISCHARGE

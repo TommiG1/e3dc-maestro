@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import re
+from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -48,6 +49,24 @@ def emergency_power_active(hass: HomeAssistant) -> bool | None:
     if value in _FALSE:
         return False
     return None
+
+
+def outage_since(previous: datetime | None, outage: bool, now: datetime) -> datetime | None:
+    """Beginn des laufenden Netzausfalls; None, solange das Netz da ist."""
+    if not outage:
+        return None
+    return previous if previous is not None else now
+
+
+def outage_loads_blocked(
+    since: datetime | None, now: datetime, *, allowed: bool, delay_min: float
+) -> bool:
+    """True, solange Wallbox und Wärmepumpe im Notstrom aus bleiben müssen."""
+    if since is None:
+        return False
+    if not allowed:
+        return True
+    return now - since < timedelta(minutes=max(0.0, float(delay_min)))
 
 
 def outage_message(active: bool, soc: float | None) -> tuple[str, str]:
