@@ -150,7 +150,7 @@ import type { OptionCtx } from "./options-view";
 import { CLASSIC_DASHBOARD, ENERGY_DASHBOARD, loadExpert, loadPlanTuneOpen, loadPvOpen, resolveSettingsArea, saveExpert, savePlanTuneOpen, savePvOpen, settingsHeading, settingsView } from "./settings";
 import { isPlantRoom, plantHeading, plantView } from "./plant";
 import { surplusPoints, WALLBOX_ICON, wallboxView, type WallboxData } from "./wallbox";
-import { downloadUrl } from "./csv";
+import { debugDumpFilename, downloadJson, downloadUrl, inCompanionApp } from "./csv";
 import { batteryControlOverlay, decisionView, forecastView, liveView, planView, type Ctx } from "./views";
 import { helpAnchor, type HelpAction } from "./help-content";
 import { helpOverlay } from "./help-view";
@@ -1415,11 +1415,16 @@ class MaestroPanel extends LitElement {
     this._debugDownloadError = undefined;
     this.requestUpdate();
     try {
-      const { path } = await hass.callWS<{ path: string }>({
-        type: "auth/sign_path",
-        path: "/api/e3dc_maestro/debug_dump",
-      });
-      downloadUrl(path);
+      if (inCompanionApp()) {
+        const { path } = await hass.callWS<{ path: string }>({
+          type: "auth/sign_path",
+          path: "/api/e3dc_maestro/debug_dump",
+        });
+        downloadUrl(path);
+      } else {
+        const dump = await hass.callWS<unknown>({ type: "e3dc_maestro/debug_dump" });
+        downloadJson(debugDumpFilename(), dump);
+      }
     } catch {
       this._debugDownloadError = makeI18n(hass.language).t("debugDownloadFailed");
     } finally {
