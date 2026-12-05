@@ -13,6 +13,24 @@ _(nichts offen)_
 
 ---
 
+## [0.6.1-beta.5] – Schnee, Unwetter und bessere Prognosen (2026-12-05)
+
+Beta nach 0.6.1-beta.4. Ausführlich: [docs/release-notes/v0.6.1-beta.5.md](docs/release-notes/v0.6.1-beta.5.md).
+
+### Neu
+- **Schnee auf den Modulen.** Schalter im Steuerungsmenü: Maestro plant heute und morgen mit 0 kWh PV. Geht von selbst aus, sobald die PV 20 Minuten lang mindestens die Hälfte der Prognose erreicht, spätestens nach sieben Tagen.
+- **PV-Prognose-Korrektur.** Lernt die Abweichung von Solcast, Forecast.Solar oder Helios. Zuerst nur als Diagnose-Sensor, einschalten erst, wenn die korrigierte Trefferquote klar besser ist.
+- **DWD-Unwetterreserve.** Ab Warnstufe 3 hebt Maestro die Notstromreserve vor dem Unwetter an. Netzladung dafür nur mit eigenem Schalter. Auch im Dialog Akku-Steuerung der Live-Ansicht.
+
+### Verbessert
+- **Debug-Log auch in der App.** Der Download läuft über Home Assistant statt über den Browser und klappt damit auch in der Companion-App (Discussion #50).
+- **Preisplan nennt den Verschleiß** in der Meldung, wenn keine Netzladung geplant ist (Discussion #50).
+- **Preise feiner einstellbar.** €/kWh-Eingaben mit vier Nachkommastellen (Discussion #48).
+- **Schutz-Einstellungen aufgeräumt.** Unwetterreserve als eigener Abschnitt, adaptive Reserve als eine Karte.
+- **Schnee in Entscheidung, Fluss und Tagesprognose.** Hinweis auf der Seite Entscheidung, Schneeflocke am PV-Knoten, Tagesprognose und Restprognose zeigen 0 kWh.
+
+---
+
 ## [0.6.1-beta.4] – Akku hält im günstigen Fenster (2026-12-03)
 
 Beta nach 0.6.1-beta.3. Ausführlich: [docs/release-notes/v0.6.1-beta.4.md](docs/release-notes/v0.6.1-beta.4.md).
