@@ -13,6 +13,16 @@ _(nichts offen)_
 
 ---
 
+## [0.6.1-beta.6] – Debug-Download repariert (2026-12-05)
+
+Beta nach 0.6.1-beta.5. Ausführlich: [docs/release-notes/v0.6.1-beta.6.md](docs/release-notes/v0.6.1-beta.6.md).
+
+### Behoben
+- **Debug herunterladen klappt wieder.** Am Rechner wieder über den Weg aus beta.4, in der Companion-App über einen signierten Link von Home Assistant. Eine nach dem Update noch offene alte Seite findet ihren Weg wieder (Discussion #50).
+- **Fehlermeldung beim Download** rät zum Neuladen der Seite statt der Integration.
+
+---
+
 ## [0.6.1-beta.5] – Schnee, Unwetter und bessere Prognosen (2026-12-05)
 
 Beta nach 0.6.1-beta.4. Ausführlich: [docs/release-notes/v0.6.1-beta.5.md](docs/release-notes/v0.6.1-beta.5.md).
