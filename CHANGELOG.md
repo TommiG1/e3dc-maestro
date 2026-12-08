@@ -9,9 +9,41 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
+---
+
+## [0.7.0] – Netzausfall, Winter und Prognosen (2026-12-08)
+
+Stabiles Release nach 0.6.0. Enthält 0.6.1-beta.1 bis beta.6 und die Notstrom-Änderungen danach. Ausführlich: [docs/release-notes/v0.7.0.md](docs/release-notes/v0.7.0.md).
+
+### Neu
+- **Netzausfall und Notstrom.** Rotes Band und Chip auf Live, Sensor `binary_sensor.e3dc_maestro_netzausfall_erkannt`, Push an gewählte Companion-Apps beim Ausfall und bei Rückkehr des Netzes.
+- **Schnee auf den Modulen.** Schalter im Steuerungsmenü: Maestro plant heute und morgen mit 0 kWh PV. Geht von selbst aus, sobald die PV 20 Minuten lang mindestens die Hälfte der Prognose erreicht, spätestens nach sieben Tagen.
+- **DWD-Unwetterreserve.** Ab Warnstufe 3 hebt Maestro die Notstromreserve vor dem Unwetter an. Netzladung dafür nur mit eigenem Schalter.
+- **PV-Prognose-Korrektur.** Lernt die Abweichung von Solcast, Forecast.Solar oder Helios, zuerst nur als Diagnose-Sensor.
+- **Netzladung gleichmäßig verteilen** (Expertenansicht, nur wenn Just-in-Time aus ist).
+- **Warnung bei falscher Akkukapazität** unter Einstellungen → System → Reparaturen.
+- **Hinweis auf der Preisplan-Seite**, wenn ein PV-Prognose-Sensor eingetragen ist, der Plan aber mit der Historie rechnet.
+
 ### Geändert
-- **Notstrom hat Vorrang vor der Regelung.** Läuft das E3DC im Notstrom, hebt Maestro alle Lade- und Entladelimits auf und lässt das Gerät den Inselbetrieb allein regeln. Das gilt schon ab dem ersten Takt und auch bei Entladesperre, Notstromreserve oder Preisplan. Nach der Rückkehr ins Netz regelt Maestro wieder wie vorher.
-- **Wallbox und Wärmepumpe im Notstrom aus.** Im Notstrom hält Maestro beide an, damit der Akku das Haus möglichst lange trägt. Der neue Schalter *Großverbraucher im Notstrom* unter Sicherheit erlaubt sie wieder, aber erst nach der *Notstrom Startverzögerung* ab Beginn des Ausfalls (Standard 15 Minuten). Eine Wallbox im Modus Aus fasst Maestro auch im Notstrom nicht an.
+- **Notstrom hat Vorrang vor der Regelung.** Maestro hebt alle Lade- und Entladelimits auf, schon ab dem ersten Takt und auch bei Entladesperre, Notstromreserve oder Preisplan.
+- **Wallbox und Wärmepumpe im Notstrom aus.** Der Schalter *Großverbraucher im Notstrom* erlaubt sie wieder, nach der *Notstrom Startverzögerung* (Standard 15 Minuten). Eine Wallbox im Modus Aus bleibt unberührt.
+- **Akku hält, solange Just-in-Time wartet.** Die Entladung im günstigen Fenster ist schon vor dem Start der Netzladung gesperrt (Schalter „Entladung im low-Slot nach Ziel sperren“, Standard an).
+- **Just-in-Time startet früher und lädt durch.** Die Startzeit rechnet mit 80 % der maximalen Ladeleistung.
+- **Prognosebasierte Netzladung nutzt P10**, wenn der Sensor sie liefert.
+- **Debug-Download** klappt am Rechner und in der Companion-App (Discussion #50).
+- **Preisplan nennt den Verschleiß**, Preise mit vier Nachkommastellen, Schutz-Einstellungen aufgeräumt, Schnee in Entscheidung, Fluss und Tagesprognose.
+
+### Behoben
+- **Open-Meteo Solar Forecast** wird vom Preisplan gelesen (Attribut `watts`, Discussion #56).
+- **Helios Forecast** liefert Stundenprofile über `watts`.
+- **PV-Prognose-Sensoren** speichern ohne Neuladen der Integration.
+- **Preise für morgen vor 12:45 Uhr** erscheinen blass als Prognose.
+- **Entity-Felder** speichern keinen halb getippten Suchtext mehr, Meldungen „Gespeichert“ und Fehler stehen nicht mehr gleichzeitig da.
+- **Wallbox-Hinweis** nennt den E3DC-Schalter „Ladepriorität“.
+
+### Hinweise
+- Wer das alte Verhalten im günstigen Fenster will, schaltet „Entladung im low-Slot nach Ziel sperren“ aus.
+- Der Netzausfall-Push ist aus; Empfänger unter Einstellungen → Sicherheit wählen.
 
 ---
 
