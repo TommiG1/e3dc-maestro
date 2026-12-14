@@ -51,7 +51,7 @@
           "charge_ramp_w_per_cycle": "Charge power ramp-up (W/cycle)"
         },
         "data_description": {
-          "battery_capacity_kwh": "Enter the usable (net) capacity. The auto-detected value above is the gross capacity from the RSCP diagnostics and should NOT be copied 1:1."
+          "battery_capacity_kwh": "The energy the battery actually delivers between 0 and 100 % state of charge. It is below the net capacity from the datasheet because aging and conversion losses come off. The gross capacity from the RSCP diagnostics fits even less. After a few large SoC swings Maestro measures the value itself and tells you if it differs clearly."
         }
       },
       "season": {
@@ -358,7 +358,7 @@
           "charge_ramp_w_per_cycle": "Charge power ramp-up (W/cycle)"
         },
         "data_description": {
-          "battery_capacity_kwh": "Enter the usable (net) capacity. The auto-detected value above is the gross capacity from the RSCP diagnostics and should NOT be copied 1:1.",
+          "battery_capacity_kwh": "The energy the battery actually delivers between 0 and 100 % state of charge. It is below the net capacity from the datasheet because aging and conversion losses come off. The gross capacity from the RSCP diagnostics fits even less. After a few large SoC swings Maestro measures the value itself and tells you if it differs clearly.",
           "advanced_corridor": "The gap to the target SoC is turned into a charge power between the lower and upper corridor (watts). Off: power follows the energy still needed and the time left.",
           "lower_corridor": "Lower charge power in watts. With the advanced corridor this is the smallest requested power. With the pause, corridor charging stops below it.",
           "upper_corridor": "Upper charge power in watts. Applies only with the advanced corridor.",
@@ -1050,7 +1050,7 @@
     },
     "battery_capacity_mismatch": {
       "title": "Battery capacity looks wrong",
-      "description": "Maestro measured the usable battery capacity from {samples} large SoC swings: about **{measured} kWh**. The setting \"Usable battery capacity\" is **{configured} kWh**.\n\nGrid-charge targets and forecasts are calculated from this value. If it is too high, the battery charges faster than planned and targets come out too low. Enter the measured value in the Maestro panel under \"Usable battery capacity\". The notice disappears once the values match."
+      "description": "Maestro measured the usable battery capacity from {samples} large SoC swings: about **{measured} kWh**. The setting \"Usable battery capacity\" is **{configured} kWh**.\n\nThe measurement is the energy that actually flows into or out of the battery between 0 and 100 % state of charge. It is normal for it to be below the net capacity from the datasheet. Conversion losses come off, and over time aging, which you can see in the device-reported state of health of the modules.\n\nGrid-charge targets and forecasts are calculated from this value. If it is too high, the battery charges faster than planned and targets come out too low. Enter the measured value in the Maestro panel under \"Usable battery capacity\". The notice disappears once the values match."
     }
   }
 }

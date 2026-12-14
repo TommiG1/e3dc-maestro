@@ -545,6 +545,55 @@ class TestChargeThresholdFloor:
         assert max(r.trajectory_soc) <= 10.1
 
 
+class TestReserveFloor:
+    """Discussion #56: die Prognose entlädt nur bis zur Reserve der Live-Regelung."""
+
+    def _run(self, **kw):
+        params = MaestroParams(**{
+            **_PARAMS.__dict__,
+            "charge_threshold": 5.0,
+            "seasonal_reserve_enabled": True,
+            "reserve_winter_percent": 15.0,
+            "reserve_equinox_percent": 15.0,
+            "adaptive_reserve_enabled": True,
+            "adaptive_reserve_min_soc": 25.0,
+            "adaptive_reserve_max_soc": 25.0,
+        })
+        return simulate_next_24h(
+            soc=60.0, consumption_h=[800.0] * 24, pv_h=[0.0] * 24,
+            params=params, now=_NOW, battery_capacity_kwh=15.0, **kw,
+        )
+
+    def test_without_live_state_uses_seasonal_reserve(self):
+        assert self._run().min_soc == pytest.approx(15.0, abs=0.5)
+
+    def test_adaptive_reserve_from_live_state(self):
+        from custom_components.e3dc_maestro.control_engine import MaestroState
+
+        live = MaestroState(
+            soc=60.0, pv_power=0.0, house_power=800.0, grid_power=-800.0,
+            battery_power=-800.0, consumption_avg_w_24h=800.0, consumption_data_days=14,
+        )
+        assert self._run(live_state=live).min_soc == pytest.approx(25.0, abs=0.5)
+
+    def test_storm_reserve_from_live_state(self):
+        from custom_components.e3dc_maestro.control_engine import MaestroState
+
+        params_kw = {"storm_reserve_enabled": True, "storm_reserve_soc": 40.0}
+        live = MaestroState(
+            soc=60.0, pv_power=0.0, house_power=800.0, grid_power=-800.0,
+            battery_power=-800.0, storm_warning="Sturmböen",
+        )
+        params = MaestroParams(**{
+            **_PARAMS.__dict__, "charge_threshold": 5.0, **params_kw,
+        })
+        r = simulate_next_24h(
+            soc=60.0, consumption_h=[800.0] * 24, pv_h=[0.0] * 24,
+            params=params, now=_NOW, battery_capacity_kwh=15.0, live_state=live,
+        )
+        assert r.min_soc >= 39.5
+
+
 class TestSensorFirstDay:
     def test_48h_forecast_summarised_over_first_24h(self):
         from custom_components.e3dc_maestro.sensor import _first_day

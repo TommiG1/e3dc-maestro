@@ -51,7 +51,7 @@
           "charge_ramp_w_per_cycle": "Ladeleistungs-Anlauf (W/Zyklus)"
         },
         "data_description": {
-          "battery_capacity_kwh": "Nutzbare (Netto-)Kapazität eintragen. Der Auto-Detect-Wert oben ist die Brutto-Kapazität aus der RSCP-Diagnose und sollte NICHT 1:1 übernommen werden."
+          "battery_capacity_kwh": "Die Energie, die zwischen 0 und 100 % SoC tatsächlich aus dem Akku kommt. Sie liegt unter der Netto-Kapazität aus dem Datenblatt, weil Alterung und Wandlungsverluste abgehen. Die Brutto-Kapazität aus der RSCP-Diagnose passt erst recht nicht. Nach einigen großen SoC-Hüben misst Maestro den Wert selbst und meldet sich, wenn er deutlich abweicht."
         }
       },
       "season": {
@@ -358,7 +358,7 @@
           "charge_ramp_w_per_cycle": "Ladeleistungs-Anlauf (W/Zyklus)"
         },
         "data_description": {
-          "battery_capacity_kwh": "Nutzbare (Netto-)Kapazität eintragen. Der Auto-Detect-Wert oben ist die Brutto-Kapazität aus der RSCP-Diagnose und sollte NICHT 1:1 übernommen werden.",
+          "battery_capacity_kwh": "Die Energie, die zwischen 0 und 100 % SoC tatsächlich aus dem Akku kommt. Sie liegt unter der Netto-Kapazität aus dem Datenblatt, weil Alterung und Wandlungsverluste abgehen. Die Brutto-Kapazität aus der RSCP-Diagnose passt erst recht nicht. Nach einigen großen SoC-Hüben misst Maestro den Wert selbst und meldet sich, wenn er deutlich abweicht.",
           "advanced_corridor": "Die fehlende Strecke zum Ziel-SoC wird in eine Ladeleistung zwischen unterem und oberem Korridor (Watt) übersetzt. Aus: die Leistung folgt der noch nötigen Energie und der Restzeit.",
           "lower_corridor": "Untere Ladeleistung in Watt. Mit erweitertem Korridor ist das die kleinste angeforderte Leistung. Mit Pause stoppt die Korridorladung darunter.",
           "upper_corridor": "Obere Ladeleistung in Watt. Gilt nur mit erweitertem Korridor.",
@@ -1038,7 +1038,7 @@
     },
     "battery_capacity_mismatch": {
       "title": "Akkukapazität passt nicht",
-      "description": "Maestro hat die nutzbare Akkukapazität aus {samples} großen SoC-Hüben gemessen: etwa **{measured} kWh**. Eingestellt ist unter „Nutzbare Akkukapazität“ **{configured} kWh**.\n\nNetzlade-Ziele und Prognosen rechnen mit diesem Wert. Ist er zu hoch, lädt der Akku schneller als geplant und die Ziele fallen zu niedrig aus. Trag den gemessenen Wert im Maestro-Panel unter „Nutzbare Akkukapazität“ ein. Der Hinweis verschwindet, sobald die Werte zusammenpassen."
+      "description": "Maestro hat die nutzbare Akkukapazität aus {samples} großen SoC-Hüben gemessen: etwa **{measured} kWh**. Eingestellt ist unter „Nutzbare Akkukapazität“ **{configured} kWh**.\n\nGemessen wird die Energie, die zwischen 0 und 100 % SoC tatsächlich in den Akku fließt oder aus ihm kommt. Dass sie unter der Netto-Kapazität aus dem Datenblatt liegt, ist normal. Es gehen Wandlungsverluste ab und mit der Zeit die Alterung, die du am vom Gerät gemeldeten Gesundheitszustand der Module siehst.\n\nNetzlade-Ziele und Prognosen rechnen mit diesem Wert. Ist er zu hoch, lädt der Akku schneller als geplant und die Ziele fallen zu niedrig aus. Trag den gemessenen Wert im Maestro-Panel unter „Nutzbare Akkukapazität“ ein. Der Hinweis verschwindet, sobald die Werte zusammenpassen."
     }
   }
 }

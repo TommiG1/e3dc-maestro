@@ -235,6 +235,7 @@ class CoordinatorForecastMixin:
                     _need=need_fn,
                     _price=price_fn,
                     _charged=float(self.stats.get("grid_to_battery_today_kwh", 0.0)),
+                    _live=state,
                 ):
                     return simulate_next_24h(
                         soc=_soc,
@@ -254,6 +255,7 @@ class CoordinatorForecastMixin:
                         bridge_need_fn=_need,
                         price_fn=_price,
                         grid_charged_today_kwh=_charged,
+                        live_state=_live,
                     )
 
                 result = await self.hass.async_add_executor_job(_run_sim)

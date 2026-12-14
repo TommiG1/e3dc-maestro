@@ -30,7 +30,7 @@ from .control_engine import (
     MaestroParams,
     MaestroState,
     decide,
-    manual_reserve_soc,
+    effective_reserve,
 )
 
 if TYPE_CHECKING:
@@ -97,6 +97,7 @@ def simulate_next_24h(
     bridge_need_fn: Callable[[datetime], float] | None = None,
     price_fn: Callable[[datetime], float | None] | None = None,
     grid_charged_today_kwh: float = 0.0,
+    live_state: MaestroState | None = None,
 ) -> ForecastResult:
     """Simulate the next 24 hours in 15-minute steps (96 quarters) starting from *soc* %.
 
@@ -146,6 +147,10 @@ def simulate_next_24h(
         Same inputs the live loop hands to ``decide()``: grid-charge need until
         the next cheap window, the buy price per step (dynamic tariff), and
         today's grid-to-battery energy (reset at each local midnight).
+    live_state:
+        Current measured state. Its consumption statistics and storm warning are
+        carried into every simulated step, so the adaptive and storm reserves
+        match the live control.
     """
     _STEP_MINUTES = 15
     _STEP_H = _STEP_MINUTES / 60.0  # 0.25 h per step
@@ -195,7 +200,6 @@ def simulate_next_24h(
     )
 
     current_soc = float(soc)
-    fixed_reserve = manual_reserve_soc(params)
     anchor_delta_w = 0.0  # set after _cons_lookup is defined
     battery_anchor_delta_w = 0.0  # set on the first step
     charged_kwh = float(grid_charged_today_kwh)
@@ -312,6 +316,11 @@ def simulate_next_24h(
             battery_power=0.0,
             low_slot_need_kwh=bridge_need_fn(sim_now) if bridge_need_fn else None,
         )
+        if live_state is not None:
+            state.consumption_avg_w_24h = live_state.consumption_avg_w_24h
+            state.consumption_avg_w_ht_window = live_state.consumption_avg_w_ht_window
+            state.consumption_data_days = live_state.consumption_data_days
+            state.storm_warning = live_state.storm_warning
 
         decision: MaestroDecision = decide(
             state,
@@ -377,7 +386,7 @@ def simulate_next_24h(
         # The real loop runs every ~30 s and stops grid charging exactly at the
         # reserve; one 15-min step at full power would overshoot it by several
         # percent and the forecast would saw up and down around the reserve.
-        # Likewise discharge stops at the fixed reserve instead of dipping below.
+        # Likewise discharge stops at the reserve instead of dipping below.
         # Grid charging in a cheap slot stops at its target the same way.
         if phase == PHASE_RESERVE_PROTECTION and decision.discharge_power_limit is not None:
             bat_net_w = max(-float(decision.discharge_power_limit), bat_net_w)
@@ -392,8 +401,9 @@ def simulate_next_24h(
         if phase == PHASE_EMERGENCY and bat_net_w > 0:
             headroom_wh = (params.charge_threshold - current_soc) / 100.0 * capacity_wh
             bat_net_w = min(bat_net_w, max(0.0, headroom_wh / _STEP_H))
-        if fixed_reserve is not None and bat_net_w < 0 and current_soc >= fixed_reserve:
-            floor_wh = (current_soc - fixed_reserve) / 100.0 * capacity_wh
+        reserve, _ = effective_reserve(state, params, sim_now)
+        if reserve is not None and bat_net_w < 0 and current_soc >= reserve:
+            floor_wh = (current_soc - reserve) / 100.0 * capacity_wh
             bat_net_w = max(bat_net_w, -floor_wh / _STEP_H)
         # Below the charge threshold emergency charging kicks in within one live
         # cycle, so the battery effectively stops discharging there.
