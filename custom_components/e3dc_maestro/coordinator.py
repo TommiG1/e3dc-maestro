@@ -60,6 +60,8 @@ from .const import (
     PHASE_FEED_IN_LIMIT,
     PHASE_IDLE,
     PHASE_OFF,
+    PHASE_RESERVE_PROTECTION,
+    POWER_MODE_CHARGE,
     STAT_BATTERY_THROUGHPUT_TODAY,
     STAT_BATTERY_WEAR_TODAY_EUR,
     STAT_CHARGED_TODAY,
@@ -1086,6 +1088,15 @@ class E3DCMaestroCoordinator(
                 self.last_decision.battery_priority
                 if self.last_decision is not None
                 else False
+            ),
+            "previous_reserve_charging": (
+                self.last_decision is not None
+                and self.last_decision.phase == PHASE_RESERVE_PROTECTION
+                and self.last_decision.power_mode == POWER_MODE_CHARGE
+            ),
+            "previous_reserve_holding": (
+                self.last_decision is not None
+                and self.last_decision.phase == PHASE_RESERVE_PROTECTION
             ),
             "price_plan": self._price_plan_action(now),
         }

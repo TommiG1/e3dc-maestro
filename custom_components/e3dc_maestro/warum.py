@@ -9,7 +9,7 @@ from dataclasses import fields, replace
 from datetime import UTC, datetime
 from typing import Any
 
-from .const import ALL_PHASES
+from .const import ALL_PHASES, PHASE_RESERVE_PROTECTION, POWER_MODE_CHARGE
 from .control_engine import MaestroDecision, MaestroParams, MaestroState, decide
 from .explanation import _one_limit
 from .gate_trace import Gate, GateTrace, Term
@@ -1554,5 +1554,14 @@ def decide_kwargs_from_coordinator(coord: Any) -> dict[str, Any]:
         "previous_phase": getattr(coord, "last_phase", None),
         "previous_phase_since": getattr(coord, "_last_phase_changed_at", None),
         "previous_battery_priority": previous_battery_priority,
+        "previous_reserve_charging": (
+            getattr(coord, "last_decision", None) is not None
+            and coord.last_decision.phase == PHASE_RESERVE_PROTECTION
+            and coord.last_decision.power_mode == POWER_MODE_CHARGE
+        ),
+        "previous_reserve_holding": (
+            getattr(coord, "last_decision", None) is not None
+            and coord.last_decision.phase == PHASE_RESERVE_PROTECTION
+        ),
         "price_plan": price_plan,
     }
