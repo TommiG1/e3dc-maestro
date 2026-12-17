@@ -11,6 +11,15 @@ einen eigenen Versionsabschnitt verschieben.
 
 ---
 
+## [0.7.1] – Weihnachten auf Live (2026-12-17)
+
+Kleines Release nach 0.7.0. Ausführlich: [docs/release-notes/v0.7.1.md](docs/release-notes/v0.7.1.md).
+
+### Neu
+- **Weihnachtliche Live-Ansicht.** Rund um die Feiertage zeigt Maestro auf Live eine kleine Überraschung. Ein Schalter oben neben Hell/Dunkel schaltet sie bei Bedarf aus.
+
+---
+
 ## [0.7.0] – Netzausfall, Winter und Prognosen (2026-12-08)
 
 Stabiles Release nach 0.6.0. Enthält 0.6.1-beta.1 bis beta.6 und die Notstrom-Änderungen danach. Ausführlich: [docs/release-notes/v0.7.0.md](docs/release-notes/v0.7.0.md).
