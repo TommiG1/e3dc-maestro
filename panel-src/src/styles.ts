@@ -601,9 +601,19 @@ export const styles = css`
     fill: currentColor;
   }
   .help-menu svg,
-  .help-menu svg * {
+  .help-menu svg *,
+  .xmas-toggle svg,
+  .xmas-toggle svg * {
     fill: none;
     stroke: currentColor;
+  }
+  .xmas-toggle:not(.on) {
+    color: var(--muted);
+  }
+  .xmas-toggle.on {
+    color: var(--accent);
+    border-color: var(--accent-line);
+    background: var(--accent-wash);
   }
   .pill {
     display: inline-flex;
@@ -5640,19 +5650,37 @@ export const styles = css`
       grid-column: 2;
       grid-row: 1;
     }
+    .topbar-corner.has-xmas {
+      grid-template-columns: 40px 40px 40px;
+    }
+    .topbar-corner.has-xmas .xmas-toggle {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .topbar-corner.has-xmas .theme-toggle {
+      grid-column: 2;
+    }
+    .topbar-corner.has-xmas .help-menu {
+      grid-column: 3;
+    }
     .topbar-corner.has-news {
       grid-template-rows: 40px 40px;
     }
     .topbar-corner.has-news .theme-toggle,
-    .topbar-corner.has-news .help-menu {
+    .topbar-corner.has-news .help-menu,
+    .topbar-corner.has-news .xmas-toggle {
       grid-row: 2;
     }
     .topbar-corner.has-news .news-menu {
       grid-column: 2;
       grid-row: 1;
     }
+    .topbar-corner.has-news.has-xmas .news-menu {
+      grid-column: 3;
+    }
     .help-menu,
-    .news-menu {
+    .news-menu,
+    .xmas-toggle {
       display: grid;
     }
     .help-fold {
@@ -5667,6 +5695,186 @@ export const styles = css`
     .help,
     .help-scrim {
       transition: none;
+    }
+  }
+
+  /* Christmas on Live (23 to 26 December) */
+  .app.xmas {
+    position: relative;
+    --xmas-snow: rgba(255, 255, 255, 0.9);
+  }
+  :host([theme="classic"]) .app.xmas,
+  :host([theme="e3dc"]) .app.xmas {
+    --xmas-snow: #93c5fd;
+  }
+  .app.xmas main .card::before {
+    content: "";
+    position: absolute;
+    top: -18px;
+    left: -12px;
+    width: 44px;
+    height: 36px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 52'%3E%3Cpath d='M8 40C10 20 24 6 42 6c10 0 16 7 16 18l-4 2c-2-7-6-10-11-9-3 9-1 17 5 23z' fill='%23dc2626'/%3E%3Cpath d='M30 40c4-10 8-18 13-23-3 9-1 17 5 23z' fill='%23b91c1c'/%3E%3Ccircle cx='56' cy='27' r='6' fill='%23fff'/%3E%3Crect x='3' y='36' width='50' height='13' rx='6.5' fill='%23fff'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    transform: rotate(-24deg);
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3));
+    pointer-events: none;
+    z-index: 3;
+  }
+  .app.xmas main .card:nth-child(even)::before {
+    left: auto;
+    right: -12px;
+    transform: scaleX(-1) rotate(-24deg);
+  }
+  .xmas-snow {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 25;
+  }
+  .xmas-snow i {
+    position: absolute;
+    top: -16px;
+    left: var(--x);
+    width: var(--s);
+    height: var(--s);
+    border-radius: 50%;
+    background: var(--xmas-snow);
+    opacity: 0.85;
+    animation: xmas-fall var(--d) linear var(--delay) infinite;
+  }
+  .xmas-snow i.glyph {
+    width: auto;
+    height: auto;
+    background: none;
+    color: var(--xmas-snow);
+    font-size: calc(var(--s) * 3);
+    font-style: normal;
+    line-height: 1;
+  }
+  @keyframes xmas-fall {
+    to {
+      transform: translate3d(var(--drift), 110vh, 0) rotate(240deg);
+    }
+  }
+  .xmas-lights {
+    position: absolute;
+    top: -3px;
+    left: 44px;
+    right: 44px;
+    height: 18px;
+    display: flex;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .xmas-lights i {
+    flex: 1;
+    position: relative;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M0 1Q50 15 100 1' fill='none' stroke='%2364748b' stroke-width='1.4' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")
+      center top / 100% 10px no-repeat;
+    --c: #38bdf8;
+  }
+  .xmas-lights i:nth-child(4n + 1) {
+    --c: #ef4444;
+  }
+  .xmas-lights i:nth-child(4n + 2) {
+    --c: #fbbf24;
+  }
+  .xmas-lights i:nth-child(4n + 3) {
+    --c: #22c55e;
+  }
+  .xmas-lights i::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 6px;
+    width: 7px;
+    height: 10px;
+    margin-left: -3.5px;
+    border-radius: 50% 50% 45% 45%;
+    background: var(--c);
+    box-shadow: 0 0 8px 2px var(--c);
+    animation: xmas-twinkle 1.8s ease-in-out infinite;
+  }
+  .xmas-lights i:nth-child(odd)::after {
+    animation-delay: -0.9s;
+  }
+  .xmas-lights i:nth-child(3n)::after {
+    animation-duration: 2.4s;
+  }
+  @keyframes xmas-twinkle {
+    50% {
+      opacity: 0.35;
+      box-shadow: 0 0 2px 0 var(--c);
+    }
+  }
+  .xmas-card {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-bottom: 18px;
+    padding-right: 56px;
+    background:
+      linear-gradient(120deg, rgba(220, 38, 38, 0.16), rgba(22, 163, 74, 0.12)),
+      var(--card-bg);
+  }
+  .xmas-tree {
+    flex: none;
+    width: 56px;
+    height: 70px;
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.25));
+  }
+  .xmas-tree .bauble {
+    animation: xmas-glow 2.6s ease-in-out infinite;
+  }
+  .xmas-tree .star {
+    transform-box: view-box;
+    transform-origin: 32px 9px;
+    animation: xmas-star 3s ease-in-out infinite;
+  }
+  @keyframes xmas-glow {
+    50% {
+      opacity: 0.45;
+    }
+  }
+  @keyframes xmas-star {
+    50% {
+      transform: scale(1.18) rotate(12deg);
+    }
+  }
+  .xmas-copy h2 {
+    margin: 0 0 4px;
+    font: 700 20px/1.2 Inter, system-ui, sans-serif;
+    color: var(--text);
+  }
+  .xmas-copy p {
+    margin: 0;
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .xmas-copy .sub {
+    margin-top: 6px;
+    color: var(--muted);
+    font-style: italic;
+  }
+  .xmas-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+  }
+  .app.xmas-still .xmas-lights i::after,
+  .app.xmas-still .xmas-tree * {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .xmas-snow {
+      display: none;
+    }
+    .xmas-lights i::after,
+    .xmas-tree * {
+      animation: none;
     }
   }
 `;

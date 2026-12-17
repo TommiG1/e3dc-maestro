@@ -57,6 +57,7 @@ import {
 } from "./history";
 import { downloadCsv } from "./csv";
 import { setupBanner } from "./onboarding-view";
+import { xmasLights } from "./xmas";
 import type { OptionCtx } from "./options-view";
 import { planControls, strategyOf } from "./settings";
 import {
@@ -141,6 +142,10 @@ export interface Ctx {
   onPlaceConsumer: (id: string, place: ConsumerPlace) => void;
   onFlowNode: (key: string) => void;
   motion: boolean;
+  /** Christmas season running; the off switch only exists then. */
+  xmasSeason: boolean;
+  xmasOn: boolean;
+  onXmas: (on: boolean) => void;
   collapsed: ReadonlySet<string>;
   onToggleGroup: (id: string) => void;
   /** Seasonal / adaptive reserve switches (entry options, not entities). */
@@ -679,10 +684,14 @@ export function liveView(c: Ctx): TemplateResult {
     </section>`;
   };
 
+  const xmas = c.xmasSeason && c.xmasOn;
+
   return html`
     ${setupBanner(c)}
+    ${xmas ? html`<maestro-xmas-greeting .i18n=${c.i18n}></maestro-xmas-greeting>` : nothing}
     <div class="grid live-top">
       <div class="card">
+        ${xmas ? xmasLights() : nothing}
         <div class="card-head">
           <div>
             <h3>${t("flowTitle")}</h3>

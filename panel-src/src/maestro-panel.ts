@@ -152,6 +152,7 @@ import { isPlantRoom, plantHeading, plantView } from "./plant";
 import { surplusPoints, WALLBOX_ICON, wallboxView, type WallboxData } from "./wallbox";
 import { debugDumpFilename, downloadJson, downloadUrl, inCompanionApp } from "./csv";
 import { batteryControlOverlay, decisionView, forecastView, liveView, planView, type Ctx } from "./views";
+import { loadXmasOff, saveXmasOff, xmasSeason, xmasSnow } from "./xmas";
 import { helpAnchor, type HelpAction } from "./help-content";
 import { helpOverlay } from "./help-view";
 import {
@@ -182,6 +183,9 @@ const SUN_ICON =
   '<circle cx="12" cy="12" r="4"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.8 5.8l1.6 1.6M16.6 16.6l1.6 1.6M18.2 5.8l-1.6 1.6M7.4 16.6l-1.6 1.6"/>';
 /** Shown while light — tap switches to dark. */
 const MOON_ICON = '<path d="M20.2 14.2A7.5 7.5 0 0 1 9.8 3.8 8.5 8.5 0 1 0 20.2 14.2z"/>';
+/** Christmas decoration on/off in the topbar (same flake as snow-on-panels). */
+const SNOWFLAKE_ICON =
+  '<path d="M12 2v20M4 7l16 10M20 7 4 17M9 4l3 2.4L15 4M9 20l3-2.4 3 2.4M2.5 10.5l3.6.4-1.2-3.4M21.5 13.5l-3.6-.4 1.2 3.4"/>';
 const MOBILE = "(max-width: 960px)";
 const HISTORY_TTL = 5 * 60e3;
 const HISTORY_RETRY = 60e3;
@@ -272,6 +276,7 @@ class MaestroPanel extends LitElement {
   private _flowRaf = 0;
   private _lookPrefs: LookPrefs = loadLookPrefs();
   private _motion = this._lookPrefs.motion;
+  private _xmasOff = loadXmasOff();
   private _hist?: { name: string; color: string; entityId: string };
   private _histPoints?: Point[];
   private _histState: "loading" | "ready" | "empty" | "error" = "loading";
@@ -2086,6 +2091,13 @@ class MaestroPanel extends LitElement {
       onFlowNode: (key) => this._openFlow(key),
       motion: this._motion,
       onMotion: (on) => this._setMotion(on),
+      xmasSeason: xmasSeason(),
+      xmasOn: !this._xmasOff,
+      onXmas: (on) => {
+        this._xmasOff = !on;
+        saveXmasOff(!on);
+        this.requestUpdate();
+      },
       collapsed: this._collapsed,
       onToggleGroup: (id) => {
         const next = new Set(this._collapsed);
@@ -2293,6 +2305,7 @@ class MaestroPanel extends LitElement {
     const pauseText = pauseStatus(t, hass.states[E.ctrlActive]);
     const phase = hass.states[E.phase]?.state;
     const view = { live: liveView, forecast: forecastView, plan: planView, decision: decisionView, wallbox: wallboxView, plant: plantView, settings: settingsView }[current.id](ctx);
+    const xmas = current.id === "live" && !area && ctx.xmasSeason && ctx.xmasOn;
 
     const navButton = (s: (typeof SCREENS)[number]) => html`<button
       class="nav-btn ${s.id === current.id ? "active" : ""}"
@@ -2303,7 +2316,8 @@ class MaestroPanel extends LitElement {
     </button>`;
 
     return html`
-      <div class="app">
+      <div class="app ${xmas ? "xmas" : ""} ${xmas && !this._motion ? "xmas-still" : ""}">
+        ${xmas && this._motion ? xmasSnow() : nothing}
         <nav class="rail" aria-label="Maestro">
           ${this._logoBlock(t)}
           ${SCREENS.map(navButton)}
@@ -2329,8 +2343,19 @@ class MaestroPanel extends LitElement {
               ${pauseText ? html`<p class="sub">${pauseText}</p>` : nothing}
               ${area ? nothing : this._liveFacts(hass, fmt, t)}
             </div>
-            <div class="topbar-corner has-news">
+            <div class="topbar-corner has-news ${ctx.xmasSeason ? "has-xmas" : ""}">
               ${this._newsMenuButton(t)}
+              ${ctx.xmasSeason
+                ? html`<button
+                    type="button"
+                    class="menu xmas-toggle ${ctx.xmasOn ? "on" : ""}"
+                    role="switch"
+                    aria-checked=${ctx.xmasOn}
+                    aria-label=${t("xmasToggle")}
+                    title=${t("xmasToggleHint")}
+                    @click=${() => ctx.onXmas(!ctx.xmasOn)}
+                  >${icon(SNOWFLAKE_ICON)}</button>`
+                : nothing}
               <button
                 type="button"
                 class="menu theme-toggle"
