@@ -21,6 +21,7 @@ from custom_components.e3dc_maestro.tariff_replay import (
     BatterySpec,
     TariffSpec,
     bill,
+    bill_parts,
     calibration_pct,
     hourly_prices,
     run_comparison,
@@ -217,6 +218,11 @@ def test_all_spot_missing_fills_zero():
 def test_bill_includes_base_fee_and_feed_in():
     cost = bill([2.0, 1.0], [1.0, 0.0], [0.30, 0.40], FIXED, months_covered=2.0)
     assert cost == pytest.approx(2 * 0.30 + 1 * 0.40 - 1.0 * 0.08 + 20.0)
+    imported, credited, base = bill_parts([2.0, 1.0], [1.0, 0.0], [0.30, 0.40], FIXED, 2.0)
+    assert imported == pytest.approx(1.0)
+    assert credited == pytest.approx(0.08)
+    assert base == pytest.approx(20.0)
+    assert imported - credited + base == pytest.approx(cost)
 
 
 def test_bill_empty_only_base_fee():
@@ -449,6 +455,11 @@ def test_comparison_scales_to_year_and_savings_vs_current():
     months = 73 * 24 * 12.0 / (365.25 * 24.0)
     raw = in_ * 0.30 - out_ * 0.08 + 10.0 * months
     assert cur.cost_real_flows_eur == pytest.approx(raw * 365 / 73)
+    assert cur.import_real_eur - cur.feed_in_real_eur + cur.base_fee_eur == pytest.approx(
+        cur.cost_real_flows_eur
+    )
+    assert cur.feed_in_real_eur == pytest.approx(out_ * 0.08 * 365 / 73)
+    assert sum(cur.monthly_import_real_eur) - sum(cur.monthly_feed_in_real_eur) + 10.0 * months == pytest.approx(raw)
     # Flache Festpreise: Maestro ändert nichts
     assert cur.cost_maestro_eur == pytest.approx(cur.cost_real_flows_eur)
     assert cur.grid_charge_kwh == 0.0 and cur.extra_cycles == pytest.approx(0.0)

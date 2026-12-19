@@ -23,7 +23,9 @@ describe("SETTINGS_GROUPS", () => {
     expect(resolveSettingsArea("hardware")).toBe("plant");
     expect(resolveSettingsArea("flex")).toBe("loads");
     expect(resolveSettingsArea("classic")).toBe("classic");
-    expect(resolveSettingsArea("sizing")).toBe("sizing");
+    expect(resolveSettingsArea("simulation")).toBeUndefined();
+    expect(resolveSettingsArea("sizing")).toBeUndefined();
+    expect(resolveSettingsArea("tariff-replay")).toBeUndefined();
     expect(resolveSettingsArea("setup")).toBe("setup");
     expect(resolveSettingsArea("nope")).toBeUndefined();
   });

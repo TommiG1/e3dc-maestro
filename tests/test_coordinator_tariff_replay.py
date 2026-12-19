@@ -65,6 +65,19 @@ def test_validate_candidates_max_three_and_ranges():
                 ]
             }
         )
+    filled = validate_tariff_replay_run(
+        {
+            "candidates": [
+                {
+                    "key": "c1",
+                    "name": "  ",
+                    "kind": "fixed",
+                    "energy_price_eur_kwh": 0.3,
+                }
+            ]
+        }
+    )
+    assert filled["candidates"][0]["name"] == "c1"
 
 
 def test_spot_needed_helpers():

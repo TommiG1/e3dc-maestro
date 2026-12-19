@@ -1,7 +1,7 @@
 import type { Key, Translate } from "./i18n";
 import { LADDER } from "./ladder";
 
-export type HelpScreen = "live" | "forecast" | "plan" | "decision" | "wallbox" | "plant" | "settings";
+export type HelpScreen = "live" | "forecast" | "plan" | "decision" | "wallbox" | "plant" | "tools" | "settings";
 
 export type HelpAction =
   | { kind: "screen"; screen: HelpScreen; group?: string }
@@ -117,6 +117,21 @@ export const HELP: readonly HelpChapter[] = [
     sections: [section("plant-page", "helpChPlant", "helpPlantBody")],
   },
   {
+    id: "tools",
+    title: "helpChTools",
+    sections: [
+      section("tools-page", "helpChTools", "helpToolsBody", {
+        actions: [{ label: "helpOpenTools", action: { kind: "screen", screen: "tools" } }],
+      }),
+      section("tools-sizing", "helpSetSizing", "helpSetSizingBody", {
+        actions: [{ label: "helpOpenTools", action: { kind: "screen", screen: "tools", group: "sizing" } }],
+      }),
+      section("tools-tariff-replay", "helpSetTariffReplay", "helpSetTariffReplayBody", {
+        actions: [{ label: "helpOpenTools", action: { kind: "screen", screen: "tools", group: "tariff-replay" } }],
+      }),
+    ],
+  },
+  {
     id: "settings",
     title: "helpChSettings",
     sections: [
@@ -132,8 +147,6 @@ export const HELP: readonly HelpChapter[] = [
       section("set-look", "helpSetLook", "helpSetLookBody"),
       section("set-classic", "helpSetClassic", "helpSetClassicBody"),
       section("set-energy", "helpSetEnergy", "helpSetEnergyBody"),
-      section("set-sizing", "helpSetSizing", "helpSetSizingBody"),
-      section("set-tariff-replay", "helpSetTariffReplay", "helpSetTariffReplayBody"),
       section("set-assist", "helpSetAssist", "helpSetAssistBody"),
     ],
   },
@@ -253,6 +266,11 @@ export function helpAnchor(screen: string, settingsGroup?: string): string {
   if (screen === "settings") {
     if (settingsGroup && sectionIds.has(`set-${settingsGroup}`)) return `set-${settingsGroup}`;
     return "ch-settings";
+  }
+  if (screen === "tools") {
+    if (settingsGroup === "sizing") return "tools-sizing";
+    if (settingsGroup === "tariff-replay") return "tools-tariff-replay";
+    return "ch-tools";
   }
   if (chapterIds.has(screen)) return `ch-${screen}`;
   return "ch-start";

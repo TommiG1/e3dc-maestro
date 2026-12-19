@@ -1,22 +1,24 @@
 import { html, nothing, type TemplateResult } from "lit";
 
-import { tariffReplayMonthOptions } from "./charts";
-import { memo } from "./memo";
+import { replayResults } from "./tariff-replay-results";
 import type { OptionCtx } from "./options-view";
 import {
   ctToEurKwh,
+  defaultCandidate,
   eurKwhToCt,
   needsSpotConfirm,
   newCandidateKey,
   normalizeCandidate,
   runBodyFromEditor,
-  savingsClass,
+  tariffReplayErrorText,
+  type ReplaySelection,
   type TariffReplayCandidate,
   type TariffReplayPayload,
-  type TariffReplayTariffResult,
 } from "./tariff-replay";
 
 export interface TariffReplayUiCtx extends OptionCtx {
+  replaySelection: ReplaySelection;
+  onReplaySelection: (value: ReplaySelection) => void;
   tariffReplay?: TariffReplayPayload;
   tariffReplayCandidates: TariffReplayCandidate[];
   tariffReplayBaseFee: number;
@@ -30,22 +32,29 @@ export interface TariffReplayUiCtx extends OptionCtx {
   onTariffReplaySpotAsk: (open: boolean) => void;
 }
 
-const num = (value: unknown, digits = 1): string =>
-  typeof value === "number" && Number.isFinite(value) ? value.toFixed(digits) : "–";
-
-function currentRows(c: TariffReplayUiCtx): TemplateResult | typeof nothing {
+function currentEditor(c: TariffReplayUiCtx) {
   const { t } = c.i18n;
   const cur = c.tariffReplay?.current;
   if (!cur) return nothing;
-  const priceRow =
-    cur.kind === "fixed"
-      ? html`<div class="row"><span>${t("tariffReplayWorkPrice")}</span><b>${num((cur.energy_price_eur_kwh ?? 0) * 100, 2)} ct/kWh</b></div>`
-      : html`<div class="row"><span>${t("tariffReplayMarkup")}</span><b>${num(eurKwhToCt(c.tariffReplayMarkupCt), 1)} ct/kWh</b></div>`;
-  return html`<div class="rows">
-    <div class="row"><span>${t("tariffReplayKind")}</span><b>${cur.kind === "dynamic" ? t("tariffReplayDynamic") : t("tariffReplayFixed")}</b></div>
-    ${priceRow}
-    <div class="row"><span>${t("tariffReplayFeedIn")}</span><b>${num((cur.feed_in_price_eur_kwh ?? 0) * 100, 2)} ct/kWh</b></div>
-    ${cur.modul3 ? html`<div class="row"><span>Modul 3</span><b>${t("tariffReplayOn")}</b></div>` : nothing}
+  const price = (value?: number) => ((value ?? 0) * 100).toLocaleString(c.hass.language || "de", {
+    minimumFractionDigits: 2, maximumFractionDigits: 3,
+  });
+  return html`<div class="tr-current">
+    <h4>${t("tariffReplayCurrent")}</h4>
+    <div class="tr-fields">
+      <div><span>${t("tariffReplayKind")}</span><b>${t(cur.kind === "dynamic" ? "tariffReplayDynamic" : "tariffReplayFixed")}
+        ${cur.modul3 ? " · Modul 3" : ""}</b></div>
+      ${cur.kind === "fixed"
+        ? html`<div><span>${t("tariffReplayWorkPrice")}</span><b>${price(cur.energy_price_eur_kwh)}</b></div>`
+        : html`<label><span>${t("tariffReplayMarkupFallback")}</span>
+            <input type="number" min="0" max="200" step="any" .value=${String(c.tariffReplayMarkupCt)}
+              @input=${(e: Event) => c.onTariffReplayMarkupCt(Number((e.target as HTMLInputElement).value))} /></label>`}
+      <div><span>${t("tariffReplayFeedIn")}</span><b>${price(cur.feed_in_price_eur_kwh)} ct/kWh</b></div>
+      <label><span>${t("tariffReplayBaseFee")}</span>
+        <input type="number" min="0" max="100" step="any" .value=${String(c.tariffReplayBaseFee)}
+          @input=${(e: Event) => c.onTariffReplayBaseFee(Number((e.target as HTMLInputElement).value))} /></label>
+    </div>
+    ${cur.kind === "dynamic" ? html`<p>${t("tariffReplayMarkupFallbackHint")}</p>` : nothing}
   </div>`;
 }
 
@@ -57,22 +66,13 @@ function candidateEditor(c: TariffReplayUiCtx, item: TariffReplayCandidate, inde
     c.onTariffReplayCandidates(list);
   };
   const modul3Disabled = !c.tariffReplay?.modul3_configured;
-  return html`<div class="tariff-replay-card">
-    <div class="tariff-replay-card-head">
-      <label class="field grow">
+  return html`<div class="tr-offer">
+    <div class="tr-fields">
+      <label>
         <span>${t("tariffReplayName")}</span>
         <input type="text" maxlength="40" .value=${item.name} @input=${(e: Event) => patch({ name: (e.target as HTMLInputElement).value })} />
       </label>
-      <button
-        type="button"
-        class="btn ghost"
-        aria-label=${t("tariffReplayRemove")}
-        ?disabled=${c.tariffReplay?.running}
-        @click=${() => c.onTariffReplayCandidates(c.tariffReplayCandidates.filter((_, i) => i !== index))}
-      >×</button>
-    </div>
-    <div class="tariff-replay-row">
-      <label class="field">
+      <label>
         <span>${t("tariffReplayKind")}</span>
         <select .value=${item.kind} @change=${(e: Event) => patch({ kind: (e.target as HTMLSelectElement).value as "fixed" | "dynamic" })}>
           <option value="fixed">${t("tariffReplayFixed")}</option>
@@ -80,198 +80,127 @@ function candidateEditor(c: TariffReplayUiCtx, item: TariffReplayCandidate, inde
         </select>
       </label>
       ${item.kind === "fixed"
-        ? html`<label class="field">
+        ? html`<label>
             <span>${t("tariffReplayWorkPrice")}</span>
             <input
               type="number"
               min="0"
               max="200"
-              step="0.1"
+              step="any"
               .value=${String(eurKwhToCt(item.energy_price_eur_kwh ?? 0))}
               @input=${(e: Event) => patch({ energy_price_eur_kwh: ctToEurKwh(Number((e.target as HTMLInputElement).value)) })}
             />
           </label>`
-        : html`<label class="field">
+        : html`<label>
             <span>${t("tariffReplayMarkup")}</span>
             <input
               type="number"
               min="0"
               max="200"
-              step="0.1"
+              step="any"
               .value=${String(eurKwhToCt(item.markup_eur_kwh ?? 0))}
               @input=${(e: Event) => patch({ markup_eur_kwh: ctToEurKwh(Number((e.target as HTMLInputElement).value)) })}
             />
           </label>`}
-      <label class="field">
+      <label>
         <span>${t("tariffReplayBaseFee")}</span>
         <input
           type="number"
           min="0"
           max="100"
-          step="0.5"
+          step="any"
           .value=${String(item.base_fee_eur_month ?? 0)}
           @input=${(e: Event) => patch({ base_fee_eur_month: Number((e.target as HTMLInputElement).value) })}
         />
       </label>
     </div>
-  <label class="check">
-      <input
-        type="checkbox"
-        .checked=${item.modul3}
-        ?disabled=${modul3Disabled}
-        @change=${(e: Event) => patch({ modul3: (e.target as HTMLInputElement).checked })}
-      />
-      <span>${t("tariffReplayModul3")}</span>
-    </label>
-  </div>`;
-}
-
-function resultBlock(c: TariffReplayUiCtx, item: TariffReplayTariffResult, currentKey: string): TemplateResult {
-  const { t } = c.i18n;
-  const isCurrent = item.key === currentKey;
-  const saveReal = item.savings_real_flows_vs_current_eur;
-  const saveMaestro = item.savings_maestro_vs_current_eur;
-  return html`<div class="tariff-replay-result">
-    <h4>${item.name}${isCurrent ? ` (${t("tariffReplayCurrent")})` : ""}</h4>
-    <div class="rows">
-      <div class="row"><span>${t("tariffReplayCostReal")}</span><b>${num(item.cost_real_flows_eur, 0)} €/a</b></div>
-      <div class="row"><span>${t("tariffReplayCostMaestro")}</span><b>${num(item.cost_maestro_eur, 0)} €/a</b></div>
-      ${isCurrent
-        ? nothing
-        : html`<div class="row"><span>${t("tariffReplaySavingReal")}</span><b class="${savingsClass(saveReal)}">${num(saveReal, 0)} €</b></div>
-            <div class="row"><span>${t("tariffReplaySavingMaestro")}</span><b class="${savingsClass(saveMaestro)}">${num(saveMaestro, 0)} €</b></div>`}
-      <div class="row"><span>${t("tariffReplayGridCharge")}</span><b>${num(item.grid_charge_kwh, 0)} kWh</b></div>
-      <div class="row"><span>${t("tariffReplayExtraCycles")}</span><b>${num(item.extra_cycles, 1)}</b></div>
+    <div class="tr-head">
+      <label class="tr-check">
+        <input type="checkbox" .checked=${item.modul3} ?disabled=${modul3Disabled}
+          @change=${(e: Event) => patch({ modul3: (e.target as HTMLInputElement).checked })} />
+        ${t("tariffReplayModul3")}
+      </label>
+      <button type="button" class="tr-remove" aria-label=${`${t("tariffReplayRemove")}: ${item.name}`}
+        @click=${() => c.onTariffReplayCandidates(c.tariffReplayCandidates.filter((_, i) => i !== index))}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" /></svg>
+        ${t("tariffReplayRemove")}
+      </button>
     </div>
+    ${item.kind === "dynamic" && !item.markup_eur_kwh ? html`<p class="tr-warning">${t("tariffReplayZero")}</p>` : nothing}
   </div>`;
 }
 
 export function tariffReplaySection(c: TariffReplayUiCtx): TemplateResult {
   const { t } = c.i18n;
   const payload = c.tariffReplay;
-  const running = payload?.running;
-  const progress = payload?.progress;
-  const result = payload?.result;
-  const compareDisabled = !c.isAdmin || running;
+  if (!payload) return html`<p role="status">${c.tariffReplayNotice ?? t("tariffReplayLoading")}</p>`;
+  const { running, progress, result } = payload;
+  if (running) return html`<section class="tariff-replay">
+    <div class="card tr-progress" role="status">
+      ${t(progress?.phase === "fetching_spot" ? "tariffReplayDownloading"
+        : progress?.phase === "loading_data" ? "tariffReplayHistory" : "tariffReplayRunning")}
+      ${progress ? html`${progress.percent} %<progress max="100" value=${progress.percent}></progress>` : nothing}
+    </div>
+  </section>`;
+  const candidates = c.tariffReplayCandidates;
+  const error = c.tariffReplayNotice || (payload.error && tariffReplayErrorText(payload.error, t));
+  const showResults = !error && result?.status === "ok" && (result.tariffs?.length ?? 0) > 1;
+  const dirty = showResults && JSON.stringify(bodyForCompare(c, false)) !== JSON.stringify(
+    runBodyFromEditor(payload.candidates, payload.base_fee_current, payload.markup_current_eur_kwh, false),
+  );
   const startCompare = () => {
-    if (needsSpotConfirm(payload, c.tariffReplayCandidates)) {
+    if (needsSpotConfirm(payload, candidates)) {
       c.onTariffReplaySpotAsk(true);
       return;
     }
     c.onTariffReplayCompare(false);
   };
-  return html`<section class="settings-section tariff-replay">
-    <h3>${t("tariffReplayTitle")}</h3>
-    <p class="sub">${t("tariffReplayLead")}</p>
-    <h4>${t("tariffReplayCurrent")}</h4>
-  ${currentRows(c)}
-    <label class="field">
-      <span>${t("tariffReplayBaseFee")}</span>
-      <input
-        type="number"
-        min="0"
-        max="100"
-        step="0.5"
-        ?disabled=${running}
-        .value=${String(c.tariffReplayBaseFee)}
-        @input=${(e: Event) => c.onTariffReplayBaseFee(Number((e.target as HTMLInputElement).value))}
-      />
-    </label>
-    ${payload?.current.kind === "dynamic"
-      ? html`<label class="field">
-          <span>${t("tariffReplayMarkupFallback")}</span>
-          <input
-            type="number"
-            min="0"
-            max="200"
-            step="0.1"
-            ?disabled=${running}
-            .value=${String(c.tariffReplayMarkupCt)}
-            @input=${(e: Event) => c.onTariffReplayMarkupCt(Number((e.target as HTMLInputElement).value))}
-          />
-          <span class="hint">${t("tariffReplayMarkupFallbackHint")}</span>
-        </label>`
-      : nothing}
-    <h4>${t("tariffReplayCompareTariffs")}</h4>
-    <p class="sub">${t("tariffReplayCompareHint")}</p>
-    ${c.tariffReplayCandidates.map((item, index) => candidateEditor(c, item, index))}
-    <div class="opt-actions">
-      <button
-        type="button"
-        class="btn ghost"
-        ?disabled=${compareDisabled || c.tariffReplayCandidates.length >= 3}
-        @click=${() => {
-          const feed = payload?.current.feed_in_price_eur_kwh ?? 0.08;
-          c.onTariffReplayCandidates([
-            ...c.tariffReplayCandidates,
-            normalizeCandidate({
-              ...{
-                key: newCandidateKey(c.tariffReplayCandidates),
-                name: "",
-                kind: "fixed",
-                energy_price_eur_kwh: 0.3,
-                base_fee_eur_month: 0,
-                modul3: false,
-                feed_in_price_eur_kwh: feed,
-              },
-            }),
-          ]);
-        }}
-      >${t("tariffReplayAdd")}</button>
-      <button type="button" class="btn" ?disabled=${compareDisabled} @click=${startCompare}>${t("tariffReplayRun")}</button>
-      ${running
-        ? html`<span class="hint">${t("tariffReplayRunning")} ${progress ? `${progress.percent} %` : ""}</span>`
-        : payload?.spot_cache_days !== undefined
-          ? html`<span class="hint">${t("tariffReplaySpotDays", { n: String(Math.round(payload.spot_cache_days)) })}</span>`
-          : nothing}
-    </div>
-    ${c.tariffReplaySpotAsk
-      ? html`<div class="tariff-replay-spot card">
+  const add = () => {
+    const key = newCandidateKey(candidates);
+    c.onTariffReplayCandidates([...candidates, {
+      ...defaultCandidate(payload.current.feed_in_price_eur_kwh ?? 0.08, false),
+      key, name: `${t("tariffReplayNameFallback")} ${key.slice(1)}`,
+    }]);
+  };
+  return html`<section class="tariff-replay">
+    <details class="card tr-editor" ?open=${!showResults}>
+      <summary>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m6 0h8M3 17h9m6 0h3"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>
+        ${t("tariffReplayEdit")}
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </summary>
+      <fieldset ?disabled=${!c.isAdmin}>
+        <p>${t("tariffReplayLead")}</p>
+        ${currentEditor(c)}
+        <h4>${t("tariffReplayCompareTariffs")} <span>${candidates.length} / 3</span></h4>
+        ${candidates.length ? candidates.map((item, index) => candidateEditor(c, item, index))
+          : html`<p>${t("tariffReplayCompareHint")}</p>`}
+        <div class="tr-actions">
+          <button type="button" class="btn" ?disabled=${candidates.length >= 3 || c.tariffReplaySpotAsk} @click=${add}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>${t("tariffReplayAdd")}
+          </button>
+          <button type="button" class="btn primary" ?disabled=${!candidates.length || c.tariffReplaySpotAsk} @click=${startCompare}>
+            ${t("tariffReplayRun")}
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
+          </button>
+        </div>
+        ${payload.spot_cache_days > 0 ? html`<p>${t("tariffReplaySpotDays", { n: Math.round(payload.spot_cache_days) })}</p>` : nothing}
+        ${c.tariffReplaySpotAsk ? html`<div class="tr-current">
           <p>${t("tariffReplaySpotConfirm")}</p>
-          <div class="opt-actions">
-            <button type="button" class="btn" @click=${() => {
+          <div class="tr-actions">
+            <button type="button" class="btn" @click=${() => c.onTariffReplaySpotAsk(false)}>${t("tariffReplaySpotCancel")}</button>
+            <button type="button" class="btn primary" ?disabled=${!candidates.length} @click=${() => {
               c.onTariffReplaySpotAsk(false);
               c.onTariffReplayCompare(true);
             }}>${t("tariffReplaySpotLoad")}</button>
-            <button type="button" class="btn ghost" @click=${() => c.onTariffReplaySpotAsk(false)}>${t("tariffReplaySpotCancel")}</button>
           </div>
-        </div>`
-      : nothing}
-    ${c.tariffReplayNotice ? html`<p class="hint warn">${c.tariffReplayNotice}</p>` : nothing}
-    ${payload?.error ? html`<p class="hint warn">${payload.error}</p>` : nothing}
-    ${result?.status === "too_little_data"
-      ? html`<p class="hint">${t("tariffReplayTooLittle")}</p>`
-      : result?.status === "spot_needed"
-        ? html`<p class="hint">${t("tariffReplaySpotNeeded")}</p>`
-        : nothing}
-    ${result?.status === "ok" && result.tariffs?.length
-      ? html`<section class="tariff-replay-results">
-          ${result.scaled_to_year ? html`<p class="hint">${t("tariffReplayScaled")}</p>` : nothing}
-          <p class="hint">${t("tariffReplayHourlyNote")}</p>
-          <p class="hint">${t("tariffReplayOptimistic")}</p>
-          ${result.calibration_pct !== undefined && result.calibration_pct !== null
-            ? html`<p class="hint ${Math.abs(result.calibration_pct) > 10 ? "warn" : ""}">${t("tariffReplayCalibration", {
-                pct: num(result.calibration_pct, 1),
-              })}</p>`
-            : nothing}
-          <div class="grid">${result.tariffs.map((row) => resultBlock(c, row, "current"))}</div>
-          ${(() => {
-            const tariffs = result.tariffs ?? [];
-            const chartSeries = tariffs.flatMap((row) => [
-              { name: `${row.name} (${t("tariffReplayCostRealShort")})`, data: row.monthly_real_flows_eur },
-              { name: `${row.name} (${t("tariffReplayCostMaestroShort")})`, data: row.monthly_maestro_eur },
-            ]);
-            if (!chartSeries.length || !chartSeries[0].data?.length) return nothing;
-            return html`<maestro-chart
-              .options=${memo(
-                "tariff-replay-months",
-                [c.hass.language, JSON.stringify(chartSeries)],
-                () => tariffReplayMonthOptions(c.hass.language, chartSeries),
-              )}
-            ></maestro-chart>`;
-          })()}
-        </section>`
-      : nothing}
+        </div>` : nothing}
+      </fieldset>
+    </details>
+    ${error || result?.status === "too_little_data" || result?.status === "spot_needed"
+      ? html`<p role="alert" class="tr-warning">${error || t(result?.status === "spot_needed" ? "tariffReplaySpotNeeded" : "tariffReplayTooLittle")}</p>` : nothing}
+    ${dirty ? html`<p role="status" class="tr-warning">${t("tariffReplayDirty")}</p>` : nothing}
+    ${showResults ? replayResults(c, result) : nothing}
   </section>`;
 }
 

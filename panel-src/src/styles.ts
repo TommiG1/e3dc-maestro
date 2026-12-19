@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { tariffReplayStyles } from "./tariff-replay-styles";
 
 export const styles = css`
   :host {
@@ -4149,49 +4150,7 @@ export const styles = css`
     outline-offset: 4px;
     border-radius: 12px;
   }
-  .tariff-replay h4 {
-    margin: 16px 0 6px;
-    font-size: 14px;
-  }
-  .tariff-replay-card {
-    margin: 10px 0 14px;
-    padding: 12px;
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--card, #111) 92%, transparent);
-    border: 1px solid color-mix(in srgb, var(--muted) 18%, transparent);
-  }
-  .tariff-replay-card-head {
-    display: flex;
-    gap: 8px;
-    align-items: flex-start;
-  }
-  .tariff-replay-row {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    gap: 8px;
-    margin-top: 8px;
-  }
-  .tariff-replay-spot {
-    margin-top: 12px;
-    padding: 12px;
-    border-radius: 12px;
-  }
-  .tariff-replay-result h4 {
-    margin: 0 0 8px;
-    font-size: 13px;
-  }
-  .tariff-replay .field.grow {
-    flex: 1;
-  }
-  .tariff-replay-results .grid {
-    margin-top: 12px;
-  }
-  .tariff-replay b.pos {
-    color: var(--ok, #22c55e);
-  }
-  .tariff-replay b.neg {
-    color: var(--warn, #f97316);
-  }
+  ${tariffReplayStyles}
   p.hint.warn {
     color: var(--warn, #f97316);
   }
@@ -5228,11 +5187,17 @@ export const styles = css`
       height: auto;
       z-index: 10;
       flex-direction: row;
-      justify-content: space-around;
+      justify-content: flex-start;
+      gap: 2px;
+      overflow-x: auto;
+      scrollbar-width: none;
       padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
       border-right: 0;
       border-top: 1px solid var(--stroke);
       background: var(--rail-solid);
+    }
+    .rail::-webkit-scrollbar {
+      display: none;
     }
     .rail .logo-wrap,
     .rail .logo,
@@ -5241,9 +5206,9 @@ export const styles = css`
       display: none;
     }
     .nav-btn {
-      flex: 1;
-      max-width: 84px;
-      width: auto;
+      flex: 0 0 72px;
+      max-width: none;
+      width: 72px;
     }
     main {
       padding: max(16px, env(safe-area-inset-top)) 14px calc(148px + env(safe-area-inset-bottom));

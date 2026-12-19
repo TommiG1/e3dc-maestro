@@ -264,12 +264,44 @@ async def test_async_fetch_range_chunks_and_merges(ha_env, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_async_fetch_range_http_error(ha_env):
-    ha_env.session_holder["session"] = _FakeSession([(503, "busy")])
+async def test_async_fetch_range_http_error(ha_env, monkeypatch):
+    ha_env.session_holder["session"] = _FakeSession([(503, "busy")] * sh.MAX_FETCH_ATTEMPTS)
+    monkeypatch.setattr(sh.asyncio, "sleep", _async_noop)
     with pytest.raises(sh.SpotHistoryError, match="HTTP 503"):
         await sh.async_fetch_range(
             ha_env.hass, "DE-LU", date(2025, 6, 1), date(2025, 6, 1)
         )
+
+
+@pytest.mark.asyncio
+async def test_async_fetch_range_retries_429(ha_env, monkeypatch):
+    body = json.dumps(JUNE_PAYLOAD)
+    sess = _FakeSession([(429, "slow down"), (200, body)])
+    ha_env.session_holder["session"] = sess
+    monkeypatch.setattr(sh.asyncio, "sleep", _async_noop)
+    out = await sh.async_fetch_range(
+        ha_env.hass, "DE-LU", date(2025, 6, 1), date(2025, 6, 1)
+    )
+    assert len(sess.calls) == 2
+    assert len(out) == 24
+
+
+@pytest.mark.asyncio
+async def test_async_ensure_range_keeps_finished_months(ha_env, monkeypatch):
+    june = json.dumps(_payload_for_range(date(2025, 6, 1), date(2025, 6, 1), 0.1))
+    ha_env.session_holder["session"] = _FakeSession(
+        [(200, june), *([(429, "slow")] * sh.MAX_FETCH_ATTEMPTS)]
+    )
+    monkeypatch.setattr(sh.asyncio, "sleep", _async_noop)
+    with pytest.raises(sh.SpotHistoryError, match="HTTP 429"):
+        await sh.async_ensure_range(
+            ha_env.hass,
+            "DE-LU",
+            date(2025, 6, 1),
+            date(2025, 7, 1),
+        )
+    assert _FakeStore.disk is not None
+    assert len(_FakeStore.disk["DE-LU"]) == 24
 
 
 @pytest.mark.asyncio

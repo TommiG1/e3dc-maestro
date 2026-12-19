@@ -10,8 +10,11 @@ einen eigenen Versionsabschnitt verschieben.
 ## [Unreleased]
 
 ### Neu
-- **Tarif-Zeitmaschine.** Unter Einstellungen → „Mehr Akku oder PV?“ rechnest du deine letzten zwölf Monate gegen bis zu drei andere Tarife, fest, dynamisch oder mit Modul 3. Maestro zeigt zwei Werte: was du mit deinem echten Verbrauch bezahlt hättest und was mit einem Akku, den Maestro nach dem Preisplan gesteuert hätte. Dazu kommen Monatsbalken, Netzladung, zusätzliche Zyklen und eine Modellgenauigkeit. Für dynamische Tarife lädt Maestro die Börsenpreise einmalig nach Rückfrage von Energy-Charts (Fraunhofer ISE) und speichert sie lokal.
+- **Tools.** In der Seitenleiste liegt Tools neben den Einstellungen. Darin rechnest du Mehr Akku oder PV und die Tarif-Zeitmaschine. Die Zeitmaschine rechnet deine letzten zwölf Monate gegen bis zu drei andere Tarife, fest, dynamisch oder mit Modul 3. Maestro zeigt zwei Werte: was du mit deinem echten Verbrauch bezahlt hättest und was mit einem Akku, den Maestro nach dem Preisplan gesteuert hätte. Dazu kommen Monatsbalken, Netzladung, zusätzliche Zyklen und eine Modellgenauigkeit. Für dynamische Tarife lädt Maestro die Börsenpreise einmalig nach Rückfrage von Energy-Charts (Fraunhofer ISE) und speichert sie lokal.
 - **Warum per Sprachassistent.** Unter Einstellungen → System richtet ein Knopf fertige Sätze für Assist ein. Danach beantwortet Maestro Fragen wie „Warum lädt der Akku aus dem Netz?“. Die neue Aktion `e3dc_maestro.explain` liefert dieselbe Erklärung für Automationen und Push.
+
+### Behoben
+- **Tarif-Zeitmaschine, Laden.** Wenn Energy-Charts kurz mit 429 antwortet, versucht Maestro den Monat erneut und behält schon geladene Tage. Ein leerer Tarifname blockiert den Vergleich nicht mehr, und die Meldung kommt nicht mehr vom Sprachassistenten.
 
 ---
 

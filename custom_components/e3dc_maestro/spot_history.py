@@ -20,8 +20,11 @@ STORAGE_KEY = "e3dc_maestro.spot_history"
 STORAGE_VERSION = 1
 MAX_CACHED_DAYS = 400
 FETCH_TIMEOUT_S = 30
-CHUNK_PAUSE_S = 0.35
+CHUNK_PAUSE_S = 1.0
 MIN_HOURS_PER_DAY = 20
+RETRY_STATUSES = {429, 503}
+MAX_FETCH_ATTEMPTS = 4
+MAX_RETRY_WAIT_S = 20.0
 UTC = timezone.utc
 
 
@@ -132,6 +135,18 @@ def missing_days(
     return [day for day, n in counts.items() if n < MIN_HOURS_PER_DAY]
 
 
+def _retry_wait_s(response: Any, attempt: int) -> float:
+    """Seconds to wait before the next Energy-Charts attempt."""
+    headers = getattr(response, "headers", None)
+    raw = headers.get("Retry-After") if headers is not None and hasattr(headers, "get") else None
+    if raw:
+        try:
+            return min(max(float(raw), 1.0), MAX_RETRY_WAIT_S)
+        except (TypeError, ValueError):
+            pass
+    return min(2.0 * (2**attempt), MAX_RETRY_WAIT_S)
+
+
 def _month_chunk_ranges(start: date, end: date) -> list[tuple[date, date]]:
     if start > end:
         return []
@@ -228,14 +243,68 @@ def _missing_contiguous_ranges(days: list[date]) -> list[tuple[date, date]]:
     return ranges
 
 
+async def _async_fetch_chunk(
+    session: Any,
+    timeout: Any,
+    url: str,
+    chunk_start: date,
+    chunk_end: date,
+) -> dict[datetime, float]:
+    """Fetch one Energy-Charts month, retrying rate limits and short outages."""
+    from aiohttp import ClientError
+
+    last_error: SpotHistoryError | None = None
+    for attempt in range(MAX_FETCH_ATTEMPTS):
+        wait_s = min(2.0 * (2**attempt), MAX_RETRY_WAIT_S)
+        try:
+            async with session.get(url, timeout=timeout) as response:
+                body = await response.text()
+                status = int(response.status)
+                if status == 200:
+                    try:
+                        payload = json.loads(body)
+                    except json.JSONDecodeError as err:
+                        raise SpotHistoryError("Energy-Charts response is not JSON") from err
+                    parsed = parse_energy_charts(payload)
+                    if not parsed:
+                        raise SpotHistoryError(
+                            f"Energy-Charts returned no usable prices for {chunk_start}..{chunk_end}"
+                        )
+                    return parsed
+                last_error = SpotHistoryError(
+                    f"Energy-Charts HTTP {status} for {chunk_start}..{chunk_end}"
+                )
+                if status not in RETRY_STATUSES or attempt == MAX_FETCH_ATTEMPTS - 1:
+                    raise last_error
+                wait_s = _retry_wait_s(response, attempt)
+        except SpotHistoryError:
+            raise
+        except (ClientError, TimeoutError, OSError) as err:
+            last_error = SpotHistoryError(f"Energy-Charts request failed: {err}")
+            if attempt == MAX_FETCH_ATTEMPTS - 1:
+                raise last_error from err
+        _LOGGER.warning(
+            "Energy-Charts %s..%s Versuch %s fehlgeschlagen, neuer Versuch in %.0f s",
+            chunk_start,
+            chunk_end,
+            attempt + 1,
+            wait_s,
+        )
+        await asyncio.sleep(wait_s)
+    raise last_error or SpotHistoryError(
+        f"Energy-Charts request failed for {chunk_start}..{chunk_end}"
+    )
+
+
 async def async_fetch_range(
     hass: HomeAssistant,
     bzn: str,
     start: date,
     end: date,
+    on_chunk: Callable[[dict[datetime, float]], Any] | None = None,
 ) -> dict[datetime, float]:
     """Fetch day-ahead prices for an inclusive date range (chunked by month)."""
-    from aiohttp import ClientError, ClientTimeout
+    from aiohttp import ClientTimeout
     from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
     if start > end:
@@ -253,27 +322,12 @@ async def async_fetch_range(
             f"{ENERGY_CHARTS_PRICE_URL}?bzn={quote(bzn)}"
             f"&start={chunk_start.isoformat()}&end={chunk_end.isoformat()}"
         )
-        try:
-            async with session.get(url, timeout=timeout) as response:
-                body = await response.text()
-                if response.status != 200:
-                    raise SpotHistoryError(
-                        f"Energy-Charts HTTP {response.status} for {chunk_start}..{chunk_end}"
-                    )
-        except (ClientError, TimeoutError, OSError) as err:
-            raise SpotHistoryError(f"Energy-Charts request failed: {err}") from err
-
-        try:
-            payload = json.loads(body)
-        except json.JSONDecodeError as err:
-            raise SpotHistoryError("Energy-Charts response is not JSON") from err
-
-        parsed = parse_energy_charts(payload)
-        if not parsed:
-            raise SpotHistoryError(
-                f"Energy-Charts returned no usable prices for {chunk_start}..{chunk_end}"
-            )
+        parsed = await _async_fetch_chunk(session, timeout, url, chunk_start, chunk_end)
         merged.update(parsed)
+        if on_chunk is not None:
+            maybe = on_chunk(parsed)
+            if asyncio.iscoroutine(maybe):
+                await maybe
 
     return merged
 
@@ -295,6 +349,19 @@ async def async_load_cached(
     return _storage_to_hours(zone if isinstance(zone, dict) else None)
 
 
+async def _async_save_cached(
+    hass: HomeAssistant,
+    bzn: str,
+    hours: dict[datetime, float],
+) -> None:
+    store = _spot_store(hass)
+    data = await store.async_load() or {}
+    if not isinstance(data, dict):
+        data = {}
+    data[bzn] = _trim_zone_hours(_hours_to_storage(hours))
+    await store.async_save(data)
+
+
 async def async_ensure_range(
     hass: HomeAssistant,
     bzn: str,
@@ -312,21 +379,19 @@ async def async_ensure_range(
     total = len(missing)
     done = 0
 
+    async def _remember(chunk: dict[datetime, float]) -> None:
+        cached.update(chunk)
+        await _async_save_cached(hass, bzn, cached)
+
     for range_start, range_end in _missing_contiguous_ranges(missing):
-        fetched = await async_fetch_range(hass, bzn, range_start, range_end)
+        fetched = await async_fetch_range(
+            hass, bzn, range_start, range_end, on_chunk=_remember
+        )
         cached.update(fetched)
         span_days = (range_end - range_start).days + 1
         done += span_days
         if progress_cb is not None:
             progress_cb(min(done, total), total)
-
-    if missing:
-        store = _spot_store(hass)
-        data = await store.async_load() or {}
-        if not isinstance(data, dict):
-            data = {}
-        data[bzn] = _trim_zone_hours(_hours_to_storage(cached))
-        await store.async_save(data)
 
     return _filter_hours(cached, start, end, tz)
 

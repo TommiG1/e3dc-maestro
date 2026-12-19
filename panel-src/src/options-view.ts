@@ -62,6 +62,8 @@ export interface OptionCtx {
   onSaveModul3Zones: () => void;
   onRunSizing: () => void;
   tariffReplay?: import("./tariff-replay").TariffReplayPayload;
+  replaySelection?: import("./tariff-replay").ReplaySelection;
+  onReplaySelection?: (value: import("./tariff-replay").ReplaySelection) => void;
   tariffReplayCandidates?: import("./tariff-replay").TariffReplayCandidate[];
   tariffReplayBaseFee?: number;
   tariffReplayMarkupCt?: number;

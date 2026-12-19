@@ -99,6 +99,16 @@ class TariffResult:
     grid_charge_kwh: float
     extra_cycles: float
     missing_price_hours: int
+    feed_in_price_eur_kwh: float = 0.0
+    import_real_eur: float = 0.0
+    feed_in_real_eur: float = 0.0
+    base_fee_eur: float = 0.0
+    import_maestro_eur: float = 0.0
+    feed_in_maestro_eur: float = 0.0
+    monthly_import_real_eur: list[float] = field(default_factory=list)
+    monthly_feed_in_real_eur: list[float] = field(default_factory=list)
+    monthly_import_maestro_eur: list[float] = field(default_factory=list)
+    monthly_feed_in_maestro_eur: list[float] = field(default_factory=list)
     # Ersparnis gegenüber den echten Flüssen im ersten (aktuellen) Tarif
     savings_real_flows_vs_current_eur: float = 0.0
     savings_maestro_vs_current_eur: float = 0.0
@@ -115,6 +125,16 @@ class TariffResult:
             "grid_charge_kwh": round(self.grid_charge_kwh, 1),
             "extra_cycles": round(self.extra_cycles, 1),
             "missing_price_hours": self.missing_price_hours,
+            "feed_in_price_eur_kwh": round(self.feed_in_price_eur_kwh, 4),
+            "import_real_eur": round(self.import_real_eur, 2),
+            "feed_in_real_eur": round(self.feed_in_real_eur, 2),
+            "base_fee_eur": round(self.base_fee_eur, 2),
+            "import_maestro_eur": round(self.import_maestro_eur, 2),
+            "feed_in_maestro_eur": round(self.feed_in_maestro_eur, 2),
+            "monthly_import_real_eur": [round(v, 2) for v in self.monthly_import_real_eur],
+            "monthly_feed_in_real_eur": [round(v, 2) for v in self.monthly_feed_in_real_eur],
+            "monthly_import_maestro_eur": [round(v, 2) for v in self.monthly_import_maestro_eur],
+            "monthly_feed_in_maestro_eur": [round(v, 2) for v in self.monthly_feed_in_maestro_eur],
             "savings_real_flows_vs_current_eur": round(self.savings_real_flows_vs_current_eur, 2),
             "savings_maestro_vs_current_eur": round(self.savings_maestro_vs_current_eur, 2),
         }
@@ -226,6 +246,19 @@ def hourly_prices(
 # ---------------------------------------------------------------- Abrechnung
 
 
+def bill_parts(
+    grid_in: Sequence[float],
+    grid_out: Sequence[float],
+    prices: Sequence[float],
+    spec: TariffSpec,
+    months_covered: float,
+) -> tuple[float, float, float]:
+    """Strombezug, Einspeisevergütung und Grundgebühr in €. Die Vergütung ist positiv."""
+    imported = sum(i * p for i, p in zip(grid_in, prices))
+    credited = sum(grid_out) * spec.feed_in_price_eur_kwh
+    return imported, credited, spec.base_fee_eur_month * months_covered
+
+
 def bill(
     grid_in: Sequence[float],
     grid_out: Sequence[float],
@@ -233,10 +266,9 @@ def bill(
     spec: TariffSpec,
     months_covered: float,
 ) -> float:
-    """Kosten in €: Bezug × Preis − Einspeisung × Vergütung + Grundgebühr × Monate."""
-    cost = sum(i * p for i, p in zip(grid_in, prices))
-    cost -= sum(grid_out) * spec.feed_in_price_eur_kwh
-    return cost + spec.base_fee_eur_month * months_covered
+    """Netto in €: Bezug − Einspeisevergütung + Grundgebühr."""
+    imported, credited, base = bill_parts(grid_in, grid_out, prices, spec, months_covered)
+    return imported - credited + base
 
 
 def _monthly(
@@ -246,10 +278,30 @@ def _monthly(
     spec: TariffSpec,
     months: Sequence[int],
 ) -> list[float]:
-    out = [0.0] * 12
+    net, _, _ = _monthly_parts(grid_in, grid_out, prices, spec, months)
+    return net
+
+
+def _monthly_parts(
+    grid_in: Sequence[float],
+    grid_out: Sequence[float],
+    prices: Sequence[float],
+    spec: TariffSpec,
+    months: Sequence[int],
+) -> tuple[list[float], list[float], list[float]]:
+    """Monatswerte unskaliert: Netto, Strombezug, Einspeisevergütung."""
+    net = [0.0] * 12
+    imported = [0.0] * 12
+    credited = [0.0] * 12
+    fee = spec.base_fee_eur_month * _MONTHS_PER_HOUR
+    rate = spec.feed_in_price_eur_kwh
     for i, o, p, m in zip(grid_in, grid_out, prices, months):
-        out[m] += i * p - o * spec.feed_in_price_eur_kwh + spec.base_fee_eur_month * _MONTHS_PER_HOUR
-    return out
+        bought = i * p
+        paid = o * rate
+        imported[m] += bought
+        credited[m] += paid
+        net[m] += bought - paid + fee
+    return net, imported, credited
 
 
 # ---------------------------------------------------------------- Akku-Simulation
@@ -462,19 +514,40 @@ def run_comparison(
             day_ahead_known=spec.kind == KIND_FIXED,
             replan_local_hours=replan_local_hours,
         )
+        real_import, real_credit, base_fee = bill_parts(
+            real_in, real_out, prices, spec, months_covered
+        )
+        sim_import, sim_credit, _ = bill_parts(
+            maestro.grid_in, maestro.grid_out, prices, spec, months_covered
+        )
+        monthly_real, monthly_import_real, monthly_credit_real = _monthly_parts(
+            real_in, real_out, prices, spec, months
+        )
+        monthly_sim, monthly_import_sim, monthly_credit_sim = _monthly_parts(
+            maestro.grid_in, maestro.grid_out, prices, spec, months
+        )
         result.tariffs.append(
             TariffResult(
                 key=spec.key,
                 name=spec.name,
                 kind=spec.kind,
-                cost_real_flows_eur=bill(real_in, real_out, prices, spec, months_covered) * scale,
-                cost_maestro_eur=bill(maestro.grid_in, maestro.grid_out, prices, spec, months_covered)
-                * scale,
-                monthly_real_flows_eur=_monthly(real_in, real_out, prices, spec, months),
-                monthly_maestro_eur=_monthly(maestro.grid_in, maestro.grid_out, prices, spec, months),
+                cost_real_flows_eur=(real_import - real_credit + base_fee) * scale,
+                cost_maestro_eur=(sim_import - sim_credit + base_fee) * scale,
+                monthly_real_flows_eur=monthly_real,
+                monthly_maestro_eur=monthly_sim,
                 grid_charge_kwh=maestro.grid_charge_kwh * scale,
                 extra_cycles=(maestro.cycles - selfcons.cycles) * scale,
                 missing_price_hours=missing,
+                feed_in_price_eur_kwh=spec.feed_in_price_eur_kwh,
+                import_real_eur=real_import * scale,
+                feed_in_real_eur=real_credit * scale,
+                base_fee_eur=base_fee * scale,
+                import_maestro_eur=sim_import * scale,
+                feed_in_maestro_eur=sim_credit * scale,
+                monthly_import_real_eur=monthly_import_real,
+                monthly_feed_in_real_eur=monthly_credit_real,
+                monthly_import_maestro_eur=monthly_import_sim,
+                monthly_feed_in_maestro_eur=monthly_credit_sim,
             )
         )
     if result.tariffs:

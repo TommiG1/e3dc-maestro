@@ -159,7 +159,10 @@ import {
   savePvOpen,
   settingsHeading,
   settingsView,
-  SIZING,
+  toolsHeading,
+  toolsView,
+  isToolPage,
+  TARIFF_REPLAY,
 } from "./settings";
 import {
   fetchAssistStatus,
@@ -169,6 +172,7 @@ import {
 import {
   fetchTariffReplay,
   runTariffReplay,
+  type ReplaySelection,
   type TariffReplayCandidate,
   type TariffReplayPayload,
 } from "./tariff-replay";
@@ -191,7 +195,7 @@ import {
 
 const DEBUG = new URLSearchParams(location.search).has("debug");
 
-type Screen = "live" | "forecast" | "plan" | "decision" | "wallbox" | "plant" | "settings";
+type Screen = "live" | "forecast" | "plan" | "decision" | "wallbox" | "plant" | "tools" | "settings";
 const SCREENS: { id: Screen; label: Key; sub: Key; icon: string }[] = [
   { id: "live", label: "navLive", sub: "subLive", icon: '<circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>' },
   { id: "forecast", label: "navForecast", sub: "subForecast", icon: '<path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-7"/>' },
@@ -199,6 +203,7 @@ const SCREENS: { id: Screen; label: Key; sub: Key; icon: string }[] = [
   { id: "decision", label: "navDecision", sub: "subDecision", icon: '<circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/>' },
   { id: "wallbox", label: "navWallbox", sub: "subWallbox", icon: WALLBOX_ICON },
   { id: "plant", label: "navPlant", sub: "subPlant", icon: '<path d="M4 21V10l8-7 8 7v11"/><path d="M9 21v-6h6v6"/>' },
+  { id: "tools", label: "navTools", sub: "subTools", icon: '<path d="M8 3h8"/><path d="M10 3v5.5L5.6 17.4A2.2 2.2 0 0 0 7.5 21h9a2.2 2.2 0 0 0 1.9-3.6L14 8.5V3"/><path d="M8.4 14.5h7.2"/>' },
   { id: "settings", label: "navSettings", sub: "subSettings", icon: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>' },
 ];
 const SLIDERS_ICON = '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>';
@@ -223,13 +228,17 @@ const MISSING_SHOWN = 6;
 const icon = (paths: string, cls = "") =>
   html`<svg class=${cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" .innerHTML=${paths}></svg>`;
 
-const readLocation = (): { screen: Screen; settingsGroup?: string; plantGroup?: string } => {
+const readLocation = (): { screen: Screen; settingsGroup?: string; plantGroup?: string; toolsGroup?: string } => {
   const [rawScreen, rawGroup] = location.hash.slice(1).split("/");
   if (rawScreen === "plant" && rawGroup === "wallbox") return { screen: "wallbox" };
+  if (rawScreen === "settings" && (rawGroup === "simulation" || isToolPage(rawGroup))) {
+    return { screen: "tools", toolsGroup: isToolPage(rawGroup) ? rawGroup : undefined };
+  }
   const screen = SCREENS.some((s) => s.id === rawScreen) ? (rawScreen as Screen) : "live";
   const settingsGroup = screen === "settings" ? resolveSettingsArea(rawGroup) : undefined;
   const plantGroup = screen === "plant" && isPlantRoom(rawGroup) ? rawGroup : undefined;
-  return { screen, settingsGroup, plantGroup };
+  const toolsGroup = screen === "tools" && isToolPage(rawGroup) ? rawGroup : undefined;
+  return { screen, settingsGroup, plantGroup, toolsGroup };
 };
 
 const initialLocation = readLocation();
@@ -242,6 +251,7 @@ class MaestroPanel extends LitElement {
   private _screen: Screen = initialLocation.screen;
   private _settingsGroup?: string = initialLocation.settingsGroup;
   private _plantGroup?: string = initialLocation.plantGroup;
+  private _toolsGroup?: string = initialLocation.toolsGroup;
   private _theme: ThemeId = loadTheme();
   /** Hover preview on the look page; does not persist until `_setTheme`. */
   private _themePreview?: ThemeId;
@@ -362,12 +372,14 @@ class MaestroPanel extends LitElement {
   private _modul3Dirty = false;
   private _modul3Quarter = 0;
   private _tariffReplay?: TariffReplayPayload;
+  private _replaySelection: ReplaySelection = { simulated: false };
   private _tariffReplayCandidates: TariffReplayCandidate[] = [];
   private _tariffReplayBaseFee = 0;
   private _tariffReplayMarkupCt = 0;
   private _tariffReplaySpotAsk = false;
   private _tariffReplayNotice?: string;
   private _tariffReplayPoll?: number;
+  private _tariffReplayLoading = false;
   private _assistStatus?: AssistSentencesStatus;
   private _assistBusy = false;
   private _assistNotice?: string;
@@ -445,6 +457,9 @@ class MaestroPanel extends LitElement {
     if (this._screen === "settings" && rawGroup && this._settingsGroup && rawGroup !== this._settingsGroup) {
       history.replaceState(null, "", `#settings/${this._settingsGroup}`);
     }
+    if (location.hash.startsWith("#settings/") && this._screen === "tools") {
+      history.replaceState(null, "", this._toolsGroup ? `#tools/${this._toolsGroup}` : "#tools");
+    }
     if (this._motion) this._flowRaf = requestAnimationFrame(this._animateFlows);
   }
 
@@ -477,6 +492,7 @@ class MaestroPanel extends LitElement {
     this._screen = next.screen;
     this._settingsGroup = next.settingsGroup;
     this._plantGroup = next.plantGroup;
+    this._toolsGroup = next.toolsGroup;
     this.requestUpdate();
     void this._loadPhaseHistory();
   };
@@ -515,7 +531,7 @@ class MaestroPanel extends LitElement {
 
   private _openHelp(): void {
     this._help = true;
-    this._helpAnchor = helpAnchor(this._screen, this._settingsGroup);
+    this._helpAnchor = helpAnchor(this._screen, this._screen === "tools" ? this._toolsGroup : this._settingsGroup);
     this._helpCurrent = this._helpAnchor.startsWith("ch-") ? this._helpAnchor.slice(3) : this._helpAnchor;
     this.requestUpdate();
   }
@@ -563,6 +579,7 @@ class MaestroPanel extends LitElement {
     }
     if (action.group && action.screen === "settings") this._openSettingsGroup(action.group);
     else if (action.group && action.screen === "plant") this._openPlantRoom(action.group);
+    else if (action.group && action.screen === "tools") this._openTool(action.group);
     else this._go(action.screen);
   }
 
@@ -1197,6 +1214,7 @@ class MaestroPanel extends LitElement {
     this._screen = screen;
     this._settingsGroup = undefined;
     this._plantGroup = undefined;
+    this._toolsGroup = undefined;
     this._zoomKey = undefined;
     this._planZoom = undefined;
     this._error = undefined;
@@ -1211,7 +1229,6 @@ class MaestroPanel extends LitElement {
     this._settingsQuery = "";
     if (id === CLASSIC_DASHBOARD.id) this._classic = undefined;
     if (id === ENERGY_DASHBOARD.id) this._energy = undefined;
-    if (id === SIZING.id) void this._refreshTariffReplay();
     if (id === "system") void this._loadAssistStatus();
     history.pushState({ maestroGroup: true }, "", `#settings/${id}`);
     this.requestUpdate();
@@ -1228,15 +1245,22 @@ class MaestroPanel extends LitElement {
 
   private async _refreshTariffReplay(): Promise<void> {
     const hass = this._hass;
-    if (!hass) return;
+    if (!hass || this._tariffReplayLoading) return;
+    this._tariffReplayLoading = true;
     try {
       const payload = await fetchTariffReplay(hass);
+      if (!this._tariffReplay) this._tariffReplayNotice = undefined;
       this._tariffReplay = payload;
       this._syncTariffReplayEditor(payload);
       this._tariffReplayPollManage(payload.running);
       this.requestUpdate();
     } catch {
-      /* ignore */
+      if (!this._tariffReplay) {
+        this._tariffReplayNotice = makeI18n(hass.language).t("tariffReplayLoadFailed");
+        this.requestUpdate();
+      }
+    } finally {
+      this._tariffReplayLoading = false;
     }
   }
 
@@ -1262,6 +1286,7 @@ class MaestroPanel extends LitElement {
     } as TariffReplayUiCtx;
     try {
       const payload = await runTariffReplay(hass, bodyForCompare(ctx, fetchSpot));
+      this._replaySelection = { simulated: false };
       this._tariffReplay = payload;
       this._tariffReplaySpotAsk = false;
       this._tariffReplayNotice = undefined;
@@ -1269,7 +1294,7 @@ class MaestroPanel extends LitElement {
       this._tariffReplayPollManage(payload.running);
       this.requestUpdate();
     } catch {
-      this._tariffReplayNotice = this._hass ? makeI18n(this._hass.language).t("assistError") : undefined;
+      this._tariffReplayNotice = this._hass ? makeI18n(this._hass.language).t("tariffReplayFailed") : undefined;
       this.requestUpdate();
     }
   }
@@ -1303,6 +1328,20 @@ class MaestroPanel extends LitElement {
     }
   }
 
+  private _openGroup(id: string): void {
+    if (isToolPage(id)) this._openTool(id);
+    else this._openSettingsGroup(id);
+  }
+
+  private _openTool(id: string): void {
+    this._screen = "tools";
+    this._toolsGroup = id;
+    this._settingsGroup = undefined;
+    if (id === TARIFF_REPLAY.id) void this._refreshTariffReplay();
+    history.pushState({ maestroGroup: true }, "", `#tools/${id}`);
+    this.requestUpdate();
+  }
+
   private _openPlantRoom(id: string): void {
     this._screen = "plant";
     this._plantGroup = id;
@@ -1320,6 +1359,9 @@ class MaestroPanel extends LitElement {
     if (this._screen === "plant") {
       this._plantGroup = undefined;
       history.replaceState(null, "", "#plant");
+    } else if (this._screen === "tools") {
+      this._toolsGroup = undefined;
+      history.replaceState(null, "", "#tools");
     } else {
       this._settingsGroup = undefined;
       history.replaceState(null, "", "#settings");
@@ -2127,6 +2169,11 @@ class MaestroPanel extends LitElement {
       onSaveModul3Zones: () => void this._setOption("modul3_zones", this._modul3Zones),
       onRunSizing: () => this._press(E.btnSizing),
       tariffReplay: this._tariffReplay,
+      replaySelection: this._replaySelection,
+      onReplaySelection: (selection) => {
+        this._replaySelection = selection;
+        this.requestUpdate();
+      },
       tariffReplayCandidates: this._tariffReplayCandidates,
       tariffReplayBaseFee: this._tariffReplayBaseFee,
       tariffReplayMarkupCt: this._tariffReplayMarkupCt,
@@ -2322,8 +2369,8 @@ class MaestroPanel extends LitElement {
       pulseDays: this._pulseDays,
       pulseState: this._pulseState,
       pending: this._pending,
-      groupId: this._screen === "plant" ? this._plantGroup : this._settingsGroup,
-      onOpenGroup: (id) => this._openSettingsGroup(id),
+      groupId: this._screen === "plant" ? this._plantGroup : this._screen === "tools" ? this._toolsGroup : this._settingsGroup,
+      onOpenGroup: (id) => this._openGroup(id),
       setupAck: this._setupAck,
       onAckSetup: () => {
         this._setupAck = true;
@@ -2450,13 +2497,14 @@ class MaestroPanel extends LitElement {
     const current = SCREENS.find((s) => s.id === this._screen) ?? SCREENS[0];
     const settingsGroup = this._screen === "settings" ? settingsHeading(this._settingsGroup) : undefined;
     const plantGroup = this._screen === "plant" ? plantHeading(this._plantGroup) : undefined;
-    const area = settingsGroup ?? plantGroup;
+    const toolsGroup = this._screen === "tools" ? toolsHeading(this._toolsGroup) : undefined;
+    const area = settingsGroup ?? plantGroup ?? toolsGroup;
     const regulation = isOn(hass.states[E.ctrlActive]);
     const pauseEnd = pauseUntil(hass.states[E.ctrlActive]);
     this._syncPauseClock(pauseEnd);
     const pauseText = pauseStatus(t, hass.states[E.ctrlActive]);
     const phase = hass.states[E.phase]?.state;
-    const view = { live: liveView, forecast: forecastView, plan: planView, decision: decisionView, wallbox: wallboxView, plant: plantView, settings: settingsView }[current.id](ctx);
+    const view = { live: liveView, forecast: forecastView, plan: planView, decision: decisionView, wallbox: wallboxView, plant: plantView, tools: toolsView, settings: settingsView }[current.id](ctx);
     const xmas = current.id === "live" && !area && ctx.xmasSeason && ctx.xmasOn;
 
     const navButton = (s: (typeof SCREENS)[number]) => html`<button
@@ -2677,11 +2725,14 @@ class MaestroPanel extends LitElement {
 
   protected updated(): void {
     this._placeNewsTip();
-    const scrollKey = `${this._screen}/${this._settingsGroup ?? ""}/${this._plantGroup ?? ""}`;
+    const scrollKey = `${this._screen}/${this._settingsGroup ?? ""}/${this._plantGroup ?? ""}/${this._toolsGroup ?? ""}`;
     if (scrollKey !== this._scrollKey) {
       this._scrollKey = scrollKey;
       const main = this.renderRoot.querySelector("main");
       if (main && !this._focusConsumers && !this._scrollToLadder) main.scrollTop = 0;
+      if (this._mobile) {
+        this.renderRoot.querySelector(".nav-btn.active")?.scrollIntoView({ inline: "nearest", block: "nearest" });
+      }
     }
     if (this._scrollToLadder) {
       this._scrollToLadder = false;
@@ -2695,6 +2746,9 @@ class MaestroPanel extends LitElement {
       }
     }
     void this._loadOptions();
+    if (this._hass && this._screen === "tools" && this._toolsGroup === TARIFF_REPLAY.id && !this._tariffReplay && !this._tariffReplayNotice) {
+      void this._refreshTariffReplay();
+    }
     if (this._hass && !this._newsFetchedAt) void this._loadNews(false);
     if (this._screen === "settings" && this._settingsGroup === CLASSIC_DASHBOARD.id && !this._classic) {
       void this._checkClassic();

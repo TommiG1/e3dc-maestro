@@ -299,6 +299,23 @@ export const SIZING = {
   icon: '<path d="M4 19V5M4 19h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
 };
 
+/** Compare recent months against other tariffs. Lives under Tools. */
+export const TARIFF_REPLAY = {
+  id: "tariff-replay",
+  title: "tariffReplayTitle" as const,
+  hint: "setTariffReplayTileHint" as const,
+  icon: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/><path d="M8 3.5 6 6M16 3.5 18 6"/>',
+};
+
+/** Pages that sit under the Tools screen. */
+export const isToolPage = (id: string | undefined): boolean => id === SIZING.id || id === TARIFF_REPLAY.id;
+
+export const toolsHeading = (id: string | undefined): { title: Key; hint: Key } | undefined => {
+  if (id === SIZING.id) return SIZING;
+  if (id === TARIFF_REPLAY.id) return TARIFF_REPLAY;
+  return undefined;
+};
+
 const SIZING_EXPANSION = ["sizing_hypothetical_battery_kwh", "sizing_hypothetical_pv_kwp"] as const;
 const SIZING_PRICES = ["sizing_price_battery_kwh", "sizing_price_pv_kwp", "sizing_price_inverter", "sizing_price_extra"] as const;
 
@@ -306,7 +323,6 @@ export const isSettingsArea = (id: string | undefined): boolean =>
   id === CLASSIC_DASHBOARD.id ||
   id === ENERGY_DASHBOARD.id ||
   id === LOOK.id ||
-  id === SIZING.id ||
   id === SETUP.id ||
   SETTINGS_GROUPS.some((group) => group.id === id);
 
@@ -321,7 +337,6 @@ export const settingsHeading = (id: string | undefined): { title: Key; hint: Key
   if (id === CLASSIC_DASHBOARD.id) return CLASSIC_DASHBOARD;
   if (id === ENERGY_DASHBOARD.id) return ENERGY_DASHBOARD;
   if (id === LOOK.id) return LOOK;
-  if (id === SIZING.id) return SIZING;
   if (id === SETUP.id) return SETUP;
   return SETTINGS_GROUPS.find((group) => group.id === id);
 };
@@ -357,13 +372,17 @@ export function matchingSettings(
     { id: SETUP.id, title: SETUP.title, hint: SETUP.hint },
     { id: LOOK.id, title: LOOK.title, hint: LOOK.hint },
     { id: SIZING.id, title: "setSizingTile", hint: "setSizingTileHint" },
+    { id: TARIFF_REPLAY.id, title: TARIFF_REPLAY.title, hint: TARIFF_REPLAY.hint },
     { id: CLASSIC_DASHBOARD.id, title: CLASSIC_DASHBOARD.title, hint: CLASSIC_DASHBOARD.hint },
     { id: ENERGY_DASHBOARD.id, title: ENERGY_DASHBOARD.title, hint: ENERGY_DASHBOARD.hint },
   ];
   for (const extra of extras) {
     const title = t(extra.title);
     const hint = t(extra.hint);
-    if (has(title, hint)) push({ id: `extra:${extra.id}`, groupId: extra.id, title, path: hint });
+    const path = isToolPage(extra.id) ? `${t("navTools")} · ${hint}` : hint;
+    if (has(title, hint, isToolPage(extra.id) ? t("navTools") : undefined)) {
+      push({ id: `extra:${extra.id}`, groupId: extra.id, title, path });
+    }
   }
 
   for (const group of SETTINGS_GROUPS) {
@@ -446,7 +465,7 @@ export function matchingSettings(
         id: `sizing:${key}`,
         groupId: SIZING.id,
         title: label,
-        path: t("setSizing"),
+        path: `${t("navTools")} · ${t("setSizingTile")}`,
       });
     }
   }
@@ -1794,14 +1813,6 @@ export function settingsView(c: SettingsCtx): TemplateResult {
   if (c.groupId === LOOK.id) return lookView(c);
   if (c.groupId === CLASSIC_DASHBOARD.id) return classicGuide(c);
   if (c.groupId === ENERGY_DASHBOARD.id) return energyGuide(c);
-  if (c.groupId === SIZING.id) {
-    const tr = c.options as TariffReplayUiCtx;
-    return html`${sizingPage(
-      c.options,
-      html`${SIZING_EXPANSION.map((key) => settingRow(c, key))}`,
-      html`${SIZING_PRICES.map((key) => settingRow(c, key))}`,
-    )}${tariffReplaySection(tr)}`;
-  }
   const current = SETTINGS_GROUPS.find((group) => group.id === c.groupId);
   if (current?.id === "pv") {
     return html`<div class="settings-detail">
@@ -1908,11 +1919,28 @@ export function settingsView(c: SettingsCtx): TemplateResult {
       : html`<div class="settings-tiles">
     ${tile(c, SETUP.id, SETUP.icon, SETUP.title, SETUP.hint)}
     ${tile(c, LOOK.id, LOOK.icon, LOOK.title, LOOK.hint)}
-    ${tile(c, SIZING.id, SIZING.icon, "setSizingTile", "setSizingTileHint")}
     ${tile(c, CLASSIC_DASHBOARD.id, CLASSIC_DASHBOARD.icon, CLASSIC_DASHBOARD.title, CLASSIC_DASHBOARD.hint)}
     ${tile(c, ENERGY_DASHBOARD.id, ENERGY_DASHBOARD.icon, ENERGY_DASHBOARD.title, ENERGY_DASHBOARD.hint)}
     ${ready
       ? SETTINGS_GROUPS.map((group) => (groupHasRows(c, group) ? tile(c, group.id, group.icon, group.title, group.hint) : nothing))
       : html`<p class="hint">${t("settingsPending")}</p>`}
   </div>`}`;
+}
+
+/** Tools landing, or one of the two calculations. */
+export function toolsView(c: SettingsCtx): TemplateResult {
+  if (c.groupId === SIZING.id) {
+    return sizingPage(
+      c.options,
+      html`${SIZING_EXPANSION.map((key) => settingRow(c, key))}`,
+      html`${SIZING_PRICES.map((key) => settingRow(c, key))}`,
+    );
+  }
+  if (c.groupId === TARIFF_REPLAY.id) {
+    return html`<div class="settings-detail">${tariffReplaySection(c.options as TariffReplayUiCtx)}</div>`;
+  }
+  return html`<div class="settings-tiles">
+    ${tile(c, SIZING.id, SIZING.icon, "setSizingTile", "setSizingTileHint")}
+    ${tile(c, TARIFF_REPLAY.id, TARIFF_REPLAY.icon, TARIFF_REPLAY.title, TARIFF_REPLAY.hint)}
+  </div>`;
 }

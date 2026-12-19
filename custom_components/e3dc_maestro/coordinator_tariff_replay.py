@@ -71,7 +71,9 @@ def _validate_candidate(raw: Any) -> dict[str, Any]:
     name = str(raw.get("name") or "").strip()
     if not key or len(key) > 32:
         raise TariffReplayValidationError("invalid candidate key")
-    if not name or len(name) > 40:
+    if not name:
+        name = key
+    if len(name) > 40:
         raise TariffReplayValidationError("invalid candidate name")
     kind = str(raw.get("kind") or KIND_FIXED)
     if kind not in (KIND_FIXED, KIND_DYNAMIC):
