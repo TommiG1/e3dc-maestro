@@ -11,6 +11,17 @@ einen eigenen Versionsabschnitt verschieben.
 
 ---
 
+## [0.7.2-beta.1] – Preisplan lädt auch nach der Reserve-Nachladung (2026-12-19)
+
+Beta nach 0.7.1. Ausführlich: [docs/release-notes/v0.7.2-beta.1.md](docs/release-notes/v0.7.2-beta.1.md).
+
+### Behoben
+- **Geplante Netzladung nach der Reserve-Nachladung.** Die Entladesperre im Hysterese-Band über der festen Reserve oder Unwetterreserve blockiert keine Netzladung von Preisplan, günstigem Slot oder EVCC-Sofortladen mehr (Issue #68).
+- **Einspeisebegrenzung** behält bei ihrer internen Prüfung die laufende Reserve-Nachladung und Sperre bei.
+- **Prognose** hält den Akku nach einer Reserve-Nachladung wie die Regelung auf Reserve plus Hysterese.
+
+---
+
 ## [0.7.1] – Weihnachten auf Live (2026-12-17)
 
 Kleines Release nach 0.7.0. Ausführlich: [docs/release-notes/v0.7.1.md](docs/release-notes/v0.7.1.md).
