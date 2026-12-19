@@ -141,6 +141,31 @@ export function asMonths(value: unknown): number[] | undefined {
 }
 
 /** Area for avoided import and a line for the baseline, one point per month. */
+/** Grouped monthly cost bars per tariff (real flows vs Maestro). */
+export function tariffReplayMonthOptions(
+  language: string,
+  series: { name: string; data: number[] }[],
+): Opts {
+  const months = Array.from({ length: 12 }, (_, index) =>
+    new Intl.DateTimeFormat(language || "de", { month: "short" }).format(new Date(2024, index, 1)),
+  );
+  return withBase({
+    chart: { type: "bar", height: 280, stacked: false },
+    series: series.map((item) => ({ name: item.name, type: "bar", data: item.data })),
+    colors: [COLORS.gridIn, COLORS.bat, COLORS.pv, COLORS.accent2],
+    plotOptions: { bar: { borderRadius: 3, columnWidth: "72%" } },
+    xaxis: { categories: months, axisBorder: { show: false }, axisTicks: { show: false } },
+    yaxis: {
+      min: 0,
+      labels: { formatter: (value: number) => `${Math.round(value)}` },
+      title: { text: "€" },
+    },
+    legend: { position: "top", horizontalAlign: "left", fontSize: "11px" },
+    tooltip: { shared: true, intersect: false },
+    dataLabels: { enabled: false },
+  });
+}
+
 export function sizingYearOptions(language: string, avoided: number[], baseline: number[], avoidedName: string, baselineName: string): Opts {
   const months = Array.from({ length: 12 }, (_, index) =>
     new Intl.DateTimeFormat(language || "de", { month: "short" }).format(new Date(2024, index, 1)),

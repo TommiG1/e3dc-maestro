@@ -66,6 +66,10 @@ WS_HISTORY_IMPORT_REMOVE = f"{DOMAIN}/history_import/remove"
 WS_HISTORY_IMPORT_DASHBOARD_PREVIEW = f"{DOMAIN}/history_import/dashboard_preview"
 WS_HISTORY_IMPORT_DASHBOARD_APPLY = f"{DOMAIN}/history_import/dashboard_apply"
 WS_HISTORY_IMPORT_DASHBOARD_REMOVE = f"{DOMAIN}/history_import/dashboard_remove"
+WS_ASSIST_SENTENCES_STATUS = f"{DOMAIN}/assist_sentences_status"
+WS_ASSIST_SENTENCES_INSTALL = f"{DOMAIN}/assist_sentences_install"
+WS_TARIFF_REPLAY_GET = f"{DOMAIN}/tariff_replay_get"
+WS_TARIFF_REPLAY_RUN = f"{DOMAIN}/tariff_replay_run"
 _CSV_MAX = 20 * 1024 * 1024
 _CSV_TOTAL_MAX = 60 * 1024 * 1024
 
@@ -658,62 +662,90 @@ def _ws_debug_dump(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) ->
 @callback
 def _ws_warum(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
     """Decision path, why-not-phase-X, and what-if for the Warum panel."""
-    from homeassistant.util import dt as dt_util
+    from .assist import build_live_warum_payload, loaded_coordinator
 
-    from .explanation import decision_explanation
-    from .warum import (
-        build_warum_payload,
-        decide_kwargs_from_coordinator,
-        price_plan_info_from_snapshot,
-    )
-
-    entries = hass.config_entries.async_entries(DOMAIN)
-    entry = next((item for item in entries if item.state == ConfigEntryState.LOADED), None)
-    if entry is None:
-        connection.send_error(msg["id"], "not_loaded", "Maestro is not loaded")
-        return
-    coordinator = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+    coordinator = loaded_coordinator(hass)
     if coordinator is None:
         connection.send_error(msg["id"], "not_loaded", "Maestro is not loaded")
         return
 
-    data = getattr(coordinator, "data", None) or {}
-    state = data.get("state") if isinstance(data, dict) else None
-    params = None
-    try:
-        params = coordinator._active_params  # noqa: SLF001 — panel mirror of control loop
-    except Exception:  # noqa: BLE001
-        params = getattr(coordinator, "_params", None)
-
-    now = dt_util.now()
-    history = list(getattr(coordinator, "_action_history", []) or [])
-    hp_explanation = getattr(coordinator, "_hp_last_explanation", None)
-    hp_history = list(getattr(coordinator, "_hp_history", []) or [])
-    price_plan_info = price_plan_info_from_snapshot(
-        getattr(coordinator, "price_plan", None),
-        params,
-    )
-
-    short = decision_explanation(coordinator)
-    payload = build_warum_payload(
-        decision=getattr(coordinator, "last_decision", None),
-        state=state,
-        params=params,
-        now=now,
-        decide_kwargs=decide_kwargs_from_coordinator(coordinator),
-        short_explanation=short,
+    payload = build_live_warum_payload(
+        coordinator,
+        topic=msg.get("topic"),
+        lang=msg.get("lang", "de"),
         why_not_phase=msg.get("why_not_phase"),
         what_if_params=msg.get("what_if_params"),
         what_if_state=msg.get("what_if_state"),
-        hp_explanation=hp_explanation if isinstance(hp_explanation, str) else None,
-        hp_history=hp_history,
-        price_plan_info=price_plan_info,
         lookback_at=msg.get("lookback_at"),
-        action_history=history,
-        topic=msg.get("topic"),
-        lang=msg.get("lang", "de"),
     )
     connection.send_result(msg["id"], payload)
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_ASSIST_SENTENCES_STATUS})
+@callback
+def _ws_assist_sentences_status(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
+    """Whether Maestro Assist sentence files are installed per language."""
+    from .assist import async_sentences_status
+
+    connection.send_result(msg["id"], async_sentences_status(hass))
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_ASSIST_SENTENCES_INSTALL})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def _ws_assist_sentences_install(
+    hass: HomeAssistant, connection: Any, msg: dict[str, Any]
+) -> None:
+    """Write custom_sentences YAML for Maestro Warum intents and reload conversation."""
+    from .assist import async_install_sentences
+
+    connection.send_result(msg["id"], await async_install_sentences(hass))
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_TARIFF_REPLAY_GET})
+@websocket_api.async_response
+async def _ws_tariff_replay_get(
+    hass: HomeAssistant, connection: Any, msg: dict[str, Any]
+) -> None:
+    from .assist import loaded_coordinator
+
+    coordinator = loaded_coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "Maestro is not loaded")
+        return
+    connection.send_result(msg["id"], await coordinator.async_tariff_replay_get_payload())
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_TARIFF_REPLAY_RUN,
+        vol.Optional("candidates", default=[]): list,
+        vol.Optional("base_fee_current", default=0.0): vol.Coerce(float),
+        vol.Optional("markup_current_eur_kwh", default=0.0): vol.Coerce(float),
+        vol.Optional("fetch_spot", default=False): bool,
+    }
+)
+@websocket_api.async_response
+async def _ws_tariff_replay_run(
+    hass: HomeAssistant, connection: Any, msg: dict[str, Any]
+) -> None:
+    from .assist import loaded_coordinator
+    from .coordinator_tariff_replay import validate_tariff_replay_run
+
+    coordinator = loaded_coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "Maestro is not loaded")
+        return
+    from .coordinator_tariff_replay import TariffReplayValidationError
+
+    try:
+        validated = validate_tariff_replay_run(msg)
+    except TariffReplayValidationError as err:
+        connection.send_error(msg["id"], "invalid_payload", str(err))
+        return
+    await coordinator.async_tariff_replay_run(validated)
+    connection.send_result(msg["id"], await coordinator.async_tariff_replay_get_payload())
 
 
 @websocket_api.websocket_command({vol.Required("type"): WS_NEWS_FEED})
@@ -898,6 +930,10 @@ async def async_register_panel(hass: HomeAssistant) -> None:
         websocket_api.async_register_command(hass, _ws_history_import_dashboard_preview)
         websocket_api.async_register_command(hass, _ws_history_import_dashboard_apply)
         websocket_api.async_register_command(hass, _ws_history_import_dashboard_remove)
+        websocket_api.async_register_command(hass, _ws_assist_sentences_status)
+        websocket_api.async_register_command(hass, _ws_assist_sentences_install)
+        websocket_api.async_register_command(hass, _ws_tariff_replay_get)
+        websocket_api.async_register_command(hass, _ws_tariff_replay_run)
         hass.data[_WS_FLAG] = True
     module_url = await async_panel_module_url(hass)
     title = effective_sidebar_title(hass)

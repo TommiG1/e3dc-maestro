@@ -4149,6 +4149,58 @@ export const styles = css`
     outline-offset: 4px;
     border-radius: 12px;
   }
+  .tariff-replay h4 {
+    margin: 16px 0 6px;
+    font-size: 14px;
+  }
+  .tariff-replay-card {
+    margin: 10px 0 14px;
+    padding: 12px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--card, #111) 92%, transparent);
+    border: 1px solid color-mix(in srgb, var(--muted) 18%, transparent);
+  }
+  .tariff-replay-card-head {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  .tariff-replay-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .tariff-replay-spot {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 12px;
+  }
+  .tariff-replay-result h4 {
+    margin: 0 0 8px;
+    font-size: 13px;
+  }
+  .tariff-replay .field.grow {
+    flex: 1;
+  }
+  .tariff-replay-results .grid {
+    margin-top: 12px;
+  }
+  .tariff-replay b.pos {
+    color: var(--ok, #22c55e);
+  }
+  .tariff-replay b.neg {
+    color: var(--warn, #f97316);
+  }
+  p.hint.warn {
+    color: var(--warn, #f97316);
+  }
+  .assist-examples {
+    margin: 10px 0;
+    padding-left: 1.1rem;
+    color: var(--muted);
+    font-size: 13px;
+  }
   .strategy-summary .text-link,
   button.text-link {
     appearance: none;

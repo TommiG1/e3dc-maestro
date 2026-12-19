@@ -5,6 +5,7 @@ The panel websocket handler builds the payload via ``build_warum_payload``.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import fields, replace
 from datetime import UTC, datetime
 from typing import Any
@@ -1406,6 +1407,95 @@ def build_answer(
         "follow_ups": _follow_ups(topic, payload.get("phase"), lang),
         "tunables": build_tunables(keys, params, lang),
     }
+
+
+_MD_OR_BRACKET = re.compile(r"\[([^\]]*)\]|\*\*([^*]+)\*\*|\*([^*]+)\*|__([^_]+)__|_([^_]+)_|`([^`]+)`")
+_W_SPEECH = re.compile(
+    r"(?<![\w,])(\d+(?:[.,]\d+)?)\s*W\b",
+    re.IGNORECASE,
+)
+
+
+def _strip_speech_markup(text: str) -> str:
+    cleaned = _MD_OR_BRACKET.sub(lambda m: next(g for g in m.groups() if g is not None), text)
+    cleaned = cleaned.replace("„", "").replace('"', "").replace('"', "")
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def _parse_number_for_speech(num_str: str, lang: str) -> float:
+    normalized = num_str.replace(" ", "")
+    if lang == "de":
+        if "," in normalized:
+            normalized = normalized.replace(".", "").replace(",", ".")
+    else:
+        normalized = normalized.replace(",", "")
+    return float(normalized)
+
+
+def _format_kw_speech(value: float, lang: str) -> str:
+    rounded = round(value, 1)
+    if rounded == int(rounded):
+        num = str(int(rounded))
+    else:
+        num = f"{rounded:.1f}".rstrip("0").rstrip(".")
+    if lang == "de":
+        num = num.replace(".", ",")
+        return f"{num} Kilowatt"
+    return f"{num} kilowatts"
+
+
+def _speech_units(text: str, lang: str) -> str:
+    def watts_to_kw(match: re.Match[str]) -> str:
+        value = _parse_number_for_speech(match.group(1), lang)
+        if value < 1000:
+            return match.group(0)
+        return " " + _format_kw_speech(value / 1000.0, lang)
+
+    out = _W_SPEECH.sub(watts_to_kw, text)
+    if lang == "de":
+        out = re.sub(r"(\d)\s*%", r"\1 Prozent", out)
+        replacements = (
+            ("€/kWh", " Euro pro Kilowattstunde"),
+            ("kWh", " Kilowattstunden"),
+            ("kW", " Kilowatt"),
+            (" ct", " Cent"),
+            ("ct ", "Cent "),
+        )
+    else:
+        out = re.sub(r"(\d)\s*%", r"\1 percent", out)
+        replacements = (
+            ("€/kWh", " euros per kilowatt hour"),
+            ("kWh", " kilowatt hours"),
+            ("kW", " kilowatts"),
+            (" ct", " cents"),
+            ("ct ", "cents "),
+        )
+    for old, new in replacements:
+        out = out.replace(old, new)
+    return re.sub(r" +", " ", out)
+
+
+def speech_text(answer: dict[str, Any], lang: str = "de") -> str:
+    """Turn a ``build_answer`` block into one or two short spoken sentences."""
+    lang = lang if lang in WARUM_LANGS else "de"
+    headline = _speech_units(_strip_speech_markup(str(answer.get("headline") or "")), lang)
+    bullet_texts = [
+        _speech_units(_strip_speech_markup(str(item.get("text") or "")), lang)
+        for item in answer.get("bullets") or []
+        if isinstance(item, dict) and item.get("text")
+    ][:2]
+    if not headline and not bullet_texts:
+        return (
+            "Ich habe dazu gerade keine Erklärung."
+            if lang == "de"
+            else "I do not have an explanation for that right now."
+        )
+    if not bullet_texts:
+        return headline
+    if len(bullet_texts) == 1:
+        joiner = " " if headline.endswith((".", "!", "?")) else ". "
+        return f"{headline}{joiner}{bullet_texts[0]}".strip()
+    return f"{headline} {bullet_texts[0]} {bullet_texts[1]}".strip()
 
 
 def build_warum_payload(

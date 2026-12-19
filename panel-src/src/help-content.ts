@@ -133,6 +133,8 @@ export const HELP: readonly HelpChapter[] = [
       section("set-classic", "helpSetClassic", "helpSetClassicBody"),
       section("set-energy", "helpSetEnergy", "helpSetEnergyBody"),
       section("set-sizing", "helpSetSizing", "helpSetSizingBody"),
+      section("set-tariff-replay", "helpSetTariffReplay", "helpSetTariffReplayBody"),
+      section("set-assist", "helpSetAssist", "helpSetAssistBody"),
     ],
   },
   {

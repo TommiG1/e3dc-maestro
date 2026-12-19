@@ -61,6 +61,17 @@ export interface OptionCtx {
   onModul3Zones: (zones: Modul3Zones) => void;
   onSaveModul3Zones: () => void;
   onRunSizing: () => void;
+  tariffReplay?: import("./tariff-replay").TariffReplayPayload;
+  tariffReplayCandidates?: import("./tariff-replay").TariffReplayCandidate[];
+  tariffReplayBaseFee?: number;
+  tariffReplayMarkupCt?: number;
+  tariffReplaySpotAsk?: boolean;
+  tariffReplayNotice?: string;
+  onTariffReplayCandidates?: (list: import("./tariff-replay").TariffReplayCandidate[]) => void;
+  onTariffReplayBaseFee?: (value: number) => void;
+  onTariffReplayMarkupCt?: (value: number) => void;
+  onTariffReplayCompare?: (fetchSpot: boolean) => void;
+  onTariffReplaySpotAsk?: (open: boolean) => void;
 }
 
 const idsOf = (hass: Hass): string[] => Object.keys(hass.states).sort();

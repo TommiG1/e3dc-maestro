@@ -1031,6 +1031,28 @@
       }
     }
   },
+  "services": {
+    "explain": {
+      "name": "Maestro-Entscheidung erklären",
+      "description": "Kurze Erklärung, warum Maestro Akku, Netz, Wallbox oder Wärmepumpe gerade so steuert.",
+      "fields": {
+        "topic": {
+          "name": "Thema",
+          "description": "Was erklärt werden soll, zum Beispiel aktuelles Verhalten, fehlende Netzladung oder Preisplan."
+        },
+        "lang": {
+          "name": "Sprache",
+          "description": "Deutsch (de) oder Englisch (en). Standard ist die Sprache von Home Assistant."
+        }
+      }
+    }
+  },
+  "intent": {
+    "E3dcMaestroWarum": {
+      "name": "Warum macht Maestro das?",
+      "description": "Fragt Maestro, warum Akku, Wallbox oder Wärmepumpe sich gerade so verhalten."
+    }
+  },
   "issues": {
     "rscp_plant_entities_disabled": {
       "title": "E3DC-Anlagen-Entities sind deaktiviert",

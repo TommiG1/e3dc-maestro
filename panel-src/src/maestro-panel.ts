@@ -147,7 +147,32 @@ import {
 import { loadSetupAck, saveSetupAck } from "./onboarding";
 import { modul3ZonesFrom, slotsFrom, type Modul3Zones, type Slot } from "./options";
 import type { OptionCtx } from "./options-view";
-import { CLASSIC_DASHBOARD, ENERGY_DASHBOARD, loadExpert, loadPlanTuneOpen, loadPvOpen, resolveSettingsArea, saveExpert, savePlanTuneOpen, savePvOpen, settingsHeading, settingsView } from "./settings";
+import {
+  CLASSIC_DASHBOARD,
+  ENERGY_DASHBOARD,
+  loadExpert,
+  loadPlanTuneOpen,
+  loadPvOpen,
+  resolveSettingsArea,
+  saveExpert,
+  savePlanTuneOpen,
+  savePvOpen,
+  settingsHeading,
+  settingsView,
+  SIZING,
+} from "./settings";
+import {
+  fetchAssistStatus,
+  installAssistSentences,
+  type AssistSentencesStatus,
+} from "./assist-settings";
+import {
+  fetchTariffReplay,
+  runTariffReplay,
+  type TariffReplayCandidate,
+  type TariffReplayPayload,
+} from "./tariff-replay";
+import { bodyForCompare, syncEditorFromPayload, type TariffReplayUiCtx } from "./tariff-replay-view";
 import { isPlantRoom, plantHeading, plantView } from "./plant";
 import { surplusPoints, WALLBOX_ICON, wallboxView, type WallboxData } from "./wallbox";
 import { debugDumpFilename, downloadJson, downloadUrl, inCompanionApp } from "./csv";
@@ -336,6 +361,16 @@ class MaestroPanel extends LitElement {
   private _modul3Zones: Modul3Zones = modul3ZonesFrom(undefined);
   private _modul3Dirty = false;
   private _modul3Quarter = 0;
+  private _tariffReplay?: TariffReplayPayload;
+  private _tariffReplayCandidates: TariffReplayCandidate[] = [];
+  private _tariffReplayBaseFee = 0;
+  private _tariffReplayMarkupCt = 0;
+  private _tariffReplaySpotAsk = false;
+  private _tariffReplayNotice?: string;
+  private _tariffReplayPoll?: number;
+  private _assistStatus?: AssistSentencesStatus;
+  private _assistBusy = false;
+  private _assistNotice?: string;
   private _phasePoints: Record<string, Point[]> = {};
   private _phaseHistory: "idle" | "loading" | "ready" | "error" = "idle";
   private _phaseTicket = 0;
@@ -423,6 +458,8 @@ class MaestroPanel extends LitElement {
     window.clearTimeout(this._overflowTimer);
     window.clearTimeout(this._optionsRetry);
     this._optionsRetry = undefined;
+    window.clearInterval(this._tariffReplayPoll);
+    this._tariffReplayPoll = undefined;
     cancelAnimationFrame(this._flowRaf);
     document.removeEventListener("visibilitychange", this._onNewsVisibility);
     this.removeEventListener("chart-error", this._onChartError as EventListener);
@@ -1174,8 +1211,96 @@ class MaestroPanel extends LitElement {
     this._settingsQuery = "";
     if (id === CLASSIC_DASHBOARD.id) this._classic = undefined;
     if (id === ENERGY_DASHBOARD.id) this._energy = undefined;
+    if (id === SIZING.id) void this._refreshTariffReplay();
+    if (id === "system") void this._loadAssistStatus();
     history.pushState({ maestroGroup: true }, "", `#settings/${id}`);
     this.requestUpdate();
+  }
+
+  private _syncTariffReplayEditor(payload: TariffReplayPayload | undefined): void {
+    const synced = syncEditorFromPayload(payload, this._tariffReplayCandidates);
+    if (!this._tariffReplayCandidates.length && synced.candidates.length) {
+      this._tariffReplayCandidates = synced.candidates;
+    }
+    this._tariffReplayBaseFee = synced.baseFee;
+    this._tariffReplayMarkupCt = synced.markupCt;
+  }
+
+  private async _refreshTariffReplay(): Promise<void> {
+    const hass = this._hass;
+    if (!hass) return;
+    try {
+      const payload = await fetchTariffReplay(hass);
+      this._tariffReplay = payload;
+      this._syncTariffReplayEditor(payload);
+      this._tariffReplayPollManage(payload.running);
+      this.requestUpdate();
+    } catch {
+      /* ignore */
+    }
+  }
+
+  private _tariffReplayPollManage(running: boolean | undefined): void {
+    if (!running) {
+      if (this._tariffReplayPoll !== undefined) {
+        window.clearInterval(this._tariffReplayPoll);
+        this._tariffReplayPoll = undefined;
+      }
+      return;
+    }
+    if (this._tariffReplayPoll !== undefined) return;
+    this._tariffReplayPoll = window.setInterval(() => void this._refreshTariffReplay(), 2000);
+  }
+
+  private async _runTariffReplayCompare(fetchSpot: boolean): Promise<void> {
+    const hass = this._hass;
+    if (!hass) return;
+    const ctx = {
+      tariffReplayCandidates: this._tariffReplayCandidates,
+      tariffReplayBaseFee: this._tariffReplayBaseFee,
+      tariffReplayMarkupCt: this._tariffReplayMarkupCt,
+    } as TariffReplayUiCtx;
+    try {
+      const payload = await runTariffReplay(hass, bodyForCompare(ctx, fetchSpot));
+      this._tariffReplay = payload;
+      this._tariffReplaySpotAsk = false;
+      this._tariffReplayNotice = undefined;
+      this._syncTariffReplayEditor(payload);
+      this._tariffReplayPollManage(payload.running);
+      this.requestUpdate();
+    } catch {
+      this._tariffReplayNotice = this._hass ? makeI18n(this._hass.language).t("assistError") : undefined;
+      this.requestUpdate();
+    }
+  }
+
+  private async _loadAssistStatus(): Promise<void> {
+    const hass = this._hass;
+    if (!hass) return;
+    try {
+      this._assistStatus = await fetchAssistStatus(hass);
+      this.requestUpdate();
+    } catch {
+      /* ignore */
+    }
+  }
+
+  private async _installAssistSentences(): Promise<void> {
+    const hass = this._hass;
+    if (!hass || this._assistBusy) return;
+    const { t } = makeI18n(hass.language);
+    this._assistBusy = true;
+    this._assistNotice = undefined;
+    this.requestUpdate();
+    try {
+      this._assistStatus = await installAssistSentences(hass);
+      this._assistNotice = t("assistDone");
+    } catch {
+      this._assistNotice = t("assistError");
+    } finally {
+      this._assistBusy = false;
+      this.requestUpdate();
+    }
   }
 
   private _openPlantRoom(id: string): void {
@@ -2001,6 +2126,29 @@ class MaestroPanel extends LitElement {
       },
       onSaveModul3Zones: () => void this._setOption("modul3_zones", this._modul3Zones),
       onRunSizing: () => this._press(E.btnSizing),
+      tariffReplay: this._tariffReplay,
+      tariffReplayCandidates: this._tariffReplayCandidates,
+      tariffReplayBaseFee: this._tariffReplayBaseFee,
+      tariffReplayMarkupCt: this._tariffReplayMarkupCt,
+      tariffReplaySpotAsk: this._tariffReplaySpotAsk,
+      tariffReplayNotice: this._tariffReplayNotice,
+      onTariffReplayCandidates: (list) => {
+        this._tariffReplayCandidates = list;
+        this.requestUpdate();
+      },
+      onTariffReplayBaseFee: (value) => {
+        this._tariffReplayBaseFee = value;
+        this.requestUpdate();
+      },
+      onTariffReplayMarkupCt: (value) => {
+        this._tariffReplayMarkupCt = value;
+        this.requestUpdate();
+      },
+      onTariffReplayCompare: (fetchSpot) => void this._runTariffReplayCompare(fetchSpot),
+      onTariffReplaySpotAsk: (open) => {
+        this._tariffReplaySpotAsk = open;
+        this.requestUpdate();
+      },
     };
     const ctx: Ctx = {
       hass,
@@ -2294,6 +2442,10 @@ class MaestroPanel extends LitElement {
         this._settingsQuery = query;
         this.requestUpdate();
       },
+      assistStatus: this._assistStatus,
+      assistBusy: this._assistBusy,
+      assistNotice: this._assistNotice,
+      onAssistInstall: () => void this._installAssistSentences(),
     };
     const current = SCREENS.find((s) => s.id === this._screen) ?? SCREENS[0];
     const settingsGroup = this._screen === "settings" ? settingsHeading(this._settingsGroup) : undefined;

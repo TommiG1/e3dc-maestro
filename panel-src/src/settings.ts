@@ -24,6 +24,8 @@ import {
   tariffPriceSections,
   type OptionCtx,
 } from "./options-view";
+import { assistSettingsSection, type AssistSettingsCtx } from "./assist-settings";
+import { tariffReplaySection, type TariffReplayUiCtx } from "./tariff-replay-view";
 import { settingTip } from "./setting-tips";
 import { pauseStatus } from "./pause";
 import { formatEurKwh } from "./format";
@@ -457,6 +459,10 @@ export interface SettingsCtx {
   i18n: I18n;
   pending: ReadonlySet<string>;
   groupId?: string;
+  assistStatus?: import("./assist-settings").AssistSentencesStatus;
+  assistBusy?: boolean;
+  assistNotice?: string;
+  onAssistInstall?: () => void;
   onOpenGroup: (id: string) => void;
   onOpenClassic: () => void;
   classic?: ClassicStatus;
@@ -1789,11 +1795,12 @@ export function settingsView(c: SettingsCtx): TemplateResult {
   if (c.groupId === CLASSIC_DASHBOARD.id) return classicGuide(c);
   if (c.groupId === ENERGY_DASHBOARD.id) return energyGuide(c);
   if (c.groupId === SIZING.id) {
-    return sizingPage(
+    const tr = c.options as TariffReplayUiCtx;
+    return html`${sizingPage(
       c.options,
       html`${SIZING_EXPANSION.map((key) => settingRow(c, key))}`,
       html`${SIZING_PRICES.map((key) => settingRow(c, key))}`,
-    );
+    )}${tariffReplaySection(tr)}`;
   }
   const current = SETTINGS_GROUPS.find((group) => group.id === c.groupId);
   if (current?.id === "pv") {
@@ -1822,6 +1829,18 @@ export function settingsView(c: SettingsCtx): TemplateResult {
       ${slotsEditor(c.options, strategy === "slots")}
       ${tariffModul3Sections(c.options)}
       ${strategySections(strategyCtx, after, true)}
+    </div>`;
+  }
+  if (current?.id === "system") {
+    return html`<div class="settings-detail">
+      ${current.sections.map(
+        (section) => html`<section class="settings-section">
+          ${current.sections.length > 1 ? html`<h3>${t(section.title)}</h3><p class="sub">${t(section.hint)}</p>` : nothing}
+          ${settingBlocks(c, section.rows)}
+        </section>`,
+      )}
+      ${assistSettingsSection(c as AssistSettingsCtx)}
+      ${optionSections(c.options, current.id)}
     </div>`;
   }
   if (current) {

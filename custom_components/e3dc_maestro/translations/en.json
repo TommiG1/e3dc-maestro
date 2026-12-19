@@ -1043,6 +1043,28 @@
       }
     }
   },
+  "services": {
+    "explain": {
+      "name": "Explain Maestro decision",
+      "description": "Short explanation why Maestro is controlling the battery, grid, wallbox, or heat pump this way.",
+      "fields": {
+        "topic": {
+          "name": "Topic",
+          "description": "What to explain, for example current behavior, missing grid charge, or price plan."
+        },
+        "lang": {
+          "name": "Language",
+          "description": "German (de) or English (en). Defaults to your Home Assistant language."
+        }
+      }
+    }
+  },
+  "intent": {
+    "E3dcMaestroWarum": {
+      "name": "Why is Maestro doing this?",
+      "description": "Ask Maestro why the battery, wallbox, or heat pump is behaving a certain way."
+    }
+  },
   "issues": {
     "rscp_plant_entities_disabled": {
       "title": "E3DC plant entities are disabled",

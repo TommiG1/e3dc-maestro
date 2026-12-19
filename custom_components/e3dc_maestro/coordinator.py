@@ -137,6 +137,7 @@ from .coordinator_price_plan import CoordinatorPricePlanMixin
 from .coordinator_sensors import CoordinatorSensorsMixin
 from .coordinator_pv_bias import CoordinatorPvBiasMixin
 from .coordinator_sizing import CoordinatorSizingMixin
+from .coordinator_tariff_replay import CoordinatorTariffReplayMixin
 from .forecast import ForecastResult
 from .grid_charge_need import horizon_price_fn as _horizon_price_fn
 from .grid_charge_strategy import strategy_updates
@@ -210,6 +211,7 @@ class E3DCMaestroCoordinator(
     CoordinatorForecastMixin,
     CoordinatorPricePlanMixin,
     CoordinatorSizingMixin,
+    CoordinatorTariffReplayMixin,
     CoordinatorSensorsMixin,
     CoordinatorDiagnosticsMixin,
     CoordinatorPvBiasMixin,
@@ -490,6 +492,7 @@ class E3DCMaestroCoordinator(
         self._sizing_store: Store = Store(
             hass, version=1, key=f"{DOMAIN}_sizing_{entry.entry_id}"
         )
+        self._init_tariff_replay(hass, entry.entry_id)
 
 
     async def async_shutdown(self) -> None:
@@ -850,6 +853,7 @@ class E3DCMaestroCoordinator(
         if self._last_stats_date is None:
             await self._async_load_stats()
             await self._async_load_sizing()
+            await self._async_load_tariff_replay()
         if not self._pv_bias_loaded:
             await self._async_load_pv_bias()
             self._pv_bias_loaded = True

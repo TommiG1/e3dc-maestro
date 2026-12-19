@@ -12,6 +12,7 @@ from custom_components.e3dc_maestro.warum import (
     explain_why_not,
     format_term_text,
     run_what_if,
+    speech_text,
 )
 from test_decide_golden_master import _golden_cases
 
@@ -413,3 +414,29 @@ def test_what_if_includes_diff_when_override_changes_outcome():
 def test_fmt_value_eur_kwh_four_decimals_de():
     assert _fmt_value(0.2624, "€/kWh", "de") == "0,2624 €/kWh"
     assert _fmt_value(0.25, "€/kWh", "de") == "0,25 €/kWh"
+
+
+def test_speech_text_de_units_and_bullets():
+    answer = {
+        "headline": "Netzladung aktiv bei 85 %.",
+        "bullets": [
+            {"text": "Leistung 2400 W aus dem Netz."},
+            {"text": "Preis 0,25 €/kWh."},
+            {"text": "Dritter Punkt."},
+        ],
+    }
+    spoken = speech_text(answer, "de")
+    assert "85 Prozent" in spoken
+    assert "2,4 Kilowatt" in spoken
+    assert "Euro pro Kilowattstunde" in spoken
+    assert "Dritter Punkt" not in spoken
+
+
+def test_speech_text_en_units():
+    answer = {
+        "headline": "Grid charge at 60%.",
+        "bullets": [{"text": "Power is 1500 W."}],
+    }
+    spoken = speech_text(answer, "en")
+    assert "60 percent" in spoken
+    assert "1.5 kilowatts" in spoken

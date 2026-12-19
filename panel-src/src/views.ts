@@ -262,6 +262,10 @@ export interface Ctx {
   onTogglePv: (section: string) => void;
   settingsQuery: string;
   onSettingsQuery: (query: string) => void;
+  assistStatus?: import("./assist-settings").AssistSentencesStatus;
+  assistBusy?: boolean;
+  assistNotice?: string;
+  onAssistInstall?: () => void;
   /** Wallbox tab only: day series, daily energy and car facts. */
   wallbox?: import("./wallbox").WallboxData;
 }
