@@ -253,6 +253,7 @@ def simulate_next_24h(
             0.0, _cons_lookup(consumption_h, _b_utc.hour, _b_utc.minute)
         )
 
+    prev_decision: MaestroDecision | None = None
     for q in range(_STEPS):
         sim_now = base + timedelta(minutes=_STEP_MINUTES * (q + 1))
         # Lookup-Stunde für PV-/Verbrauchs-Profile: diese Arrays sind in
@@ -329,7 +330,17 @@ def simulate_next_24h(
             regelung_aktiv=regelung_aktiv,
             current_price=price_fn(sim_now) if price_fn else None,
             grid_charged_today_kwh=charged_kwh,
+            previous_reserve_charging=(
+                prev_decision is not None
+                and prev_decision.phase == PHASE_RESERVE_PROTECTION
+                and prev_decision.power_mode == POWER_MODE_CHARGE
+            ),
+            previous_reserve_holding=(
+                prev_decision is not None
+                and prev_decision.phase == PHASE_RESERVE_PROTECTION
+            ),
         )
+        prev_decision = decision
         phase = decision.phase
 
         # ── Determine battery net power for this step ───────────────────────

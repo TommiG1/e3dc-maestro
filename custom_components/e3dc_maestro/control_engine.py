@@ -2081,6 +2081,8 @@ def _decide_core(
             previous_phase=previous_phase,
             previous_phase_since=previous_phase_since,
             previous_battery_priority=previous_battery_priority,
+            previous_reserve_charging=previous_reserve_charging,
+            previous_reserve_holding=previous_reserve_holding,
             price_plan=price_plan,
             skip_feed_in=True,
         )
@@ -2148,8 +2150,9 @@ def _decide_core(
     # (§5) daher NORMAL + discharge_power_limit=0 statt IDLE – das sperrt nur
     # die Entladung, lässt PV-/Netzladung aber durch.
     #
-    # Ausnahme: Lädt die aktive Netzladung im low-Slot gerade über die
-    # Reserve hinaus (Issue #13), muss §6.97 weiter unten erreichbar bleiben.
+    # Ausnahme: Lädt die aktive Netzladung im low-Slot, der Preisplan oder
+    # EVCC-Sofortladen gerade über die Reserve hinaus (Issue #13, #68), müssen
+    # die Gates weiter unten erreichbar bleiben, auch aus dem Sticky-Hold.
     # Ohne anstehende Netzladung (Ziel 0 oder erreicht, Grenze erschöpft)
     # bleibt die Reserve geschützt.
     # Grid-charged reserves (fixed, storm with grid charge): start below the
@@ -2204,6 +2207,9 @@ def _decide_core(
                 op=is_true,
                 setting_key="soc_hysteresis_percent",
             ),
+            term("plan_charge", _plan_charge, op=is_false),
+            term("grid_charge_pending", _grid_charge_pending, op=is_false),
+            term("evcc_grid_charge", _evcc_grid_charge, op=is_false),
         )
         trace.record(gate)
         if gate.result:
@@ -2275,6 +2281,9 @@ def _decide_core(
                     op=is_true,
                     setting_key="soc_hysteresis_percent",
                 ),
+                term("plan_charge", _plan_charge, op=is_false),
+                term("grid_charge_pending", _grid_charge_pending, op=is_false),
+                term("evcc_grid_charge", _evcc_grid_charge, op=is_false),
             )
             trace.record(gate)
             if gate.result:

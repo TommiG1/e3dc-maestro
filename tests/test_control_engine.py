@@ -3512,6 +3512,43 @@ class TestFixedReserve:
         assert d.discharge_power_limit == 0.0
         assert d.charge_power_limit is None
 
+    def test_sticky_hold_yields_to_price_plan_charge(self):
+        """Issue #68: a planned grid charge must not be blocked by the hold."""
+        from custom_components.e3dc_maestro.const import POWER_MODE_CHARGE
+        from custom_components.e3dc_maestro.control_engine import PricePlanAction
+
+        p = self._params(
+            fixed_reserve_soc=11,
+            price_plan_enabled=True,
+            price_plan_active=True,
+            max_grid_charge_kwh=10.0,
+        )
+        for soc in (12, 13):
+            d = decide(
+                self._state(soc), p, _now(12, 19, 6),
+                previous_reserve_holding=True,
+                price_plan=PricePlanAction(charge_now=True, target_soc=19.0),
+            )
+            assert d.phase == PHASE_GRID_CHARGE
+            assert d.power_mode == POWER_MODE_CHARGE
+
+    def test_sticky_hold_without_plan_charge_stays(self):
+        from custom_components.e3dc_maestro.control_engine import PricePlanAction
+
+        p = self._params(
+            fixed_reserve_soc=11,
+            price_plan_enabled=True,
+            price_plan_active=True,
+            max_grid_charge_kwh=10.0,
+        )
+        d = decide(
+            self._state(12), p, _now(12, 19, 6),
+            previous_reserve_holding=True,
+            price_plan=PricePlanAction(charge_now=False, target_soc=19.0),
+        )
+        assert d.phase == PHASE_RESERVE_PROTECTION
+        assert d.discharge_power_limit == 0.0
+
     def test_sticky_hold_releases_above_hysteresis_band(self):
         p = self._params(fixed_reserve_soc=70)
         d = decide(
@@ -3624,6 +3661,23 @@ class TestStormReserve:
         assert d.power_mode == POWER_MODE_NORMAL
         assert d.discharge_power_limit == 0.0
         assert "Hysterese" in d.reason
+
+    def test_storm_sticky_hold_yields_to_price_plan_charge(self):
+        from custom_components.e3dc_maestro.control_engine import PricePlanAction
+
+        p = self._params(
+            storm_grid_charge_enabled=True,
+            soc_hysteresis_percent=2.0,
+            price_plan_enabled=True,
+            price_plan_active=True,
+            max_grid_charge_kwh=10.0,
+        )
+        d = decide(
+            self._state(51), p, _now(6, 15, 14),
+            previous_reserve_holding=True,
+            price_plan=PricePlanAction(charge_now=True, target_soc=80.0),
+        )
+        assert d.phase == PHASE_GRID_CHARGE
 
     def test_price_plan_floor_includes_storm_reserve(self):
         assert reserve_floor_soc(self._state(80), self._params(), _now(6, 15, 14)) == 50
