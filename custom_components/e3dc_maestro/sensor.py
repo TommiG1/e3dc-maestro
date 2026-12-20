@@ -1,7 +1,9 @@
 """Sensor platform for E3DC Maestro."""
 from __future__ import annotations
 
+import logging
 import math
+from time import perf_counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -136,6 +138,9 @@ def _first_day(fc: Any, key: str) -> float | None:
     if house_kwh <= 0:
         return None
     return round(max(0.0, min(1.0, 1.0 - draw_kwh / house_kwh)) * 100, 1)
+
+
+_LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -1019,6 +1024,7 @@ class MaestroSensor(CoordinatorEntity[E3DCMaestroCoordinator], SensorEntity):
     def _handle_coordinator_update(self) -> None:
         """Suppress redundant HA state writes for heavy / unchanged sensors."""
         key = self.entity_description.key
+        t0 = perf_counter()
         if key in self._HEAVY_KEYS:
             value = self.native_value
             attrs = self.extra_state_attributes
@@ -1047,7 +1053,17 @@ class MaestroSensor(CoordinatorEntity[E3DCMaestroCoordinator], SensorEntity):
             if fp == self._last_write_fp:
                 return
             self._last_write_fp = fp
+        t1 = perf_counter()
         super()._handle_coordinator_update()
+        t2 = perf_counter()
+        # Zeitmessung (Issue #67): nur loggen, wenn der Schreibvorgang auffaellt.
+        if key in self._HEAVY_KEYS and t2 - t0 > 0.1:
+            _LOGGER.warning(
+                "Slow state write for %s: fingerprint %.0f ms, HA write %.0f ms",
+                key,
+                (t1 - t0) * 1000,
+                (t2 - t1) * 1000,
+            )
 
     @property
     def native_value(self) -> Any:

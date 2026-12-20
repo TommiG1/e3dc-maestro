@@ -11,6 +11,15 @@ einen eigenen Versionsabschnitt verschieben.
 
 ---
 
+## [0.8.0-beta.2] – Zeitmessung für langsame Sensor-Updates (2026-12-20)
+
+Beta nach 0.8.0-beta.1. Ausführlich: [docs/release-notes/v0.8.0-beta.2.md](docs/release-notes/v0.8.0-beta.2.md).
+
+### Neu
+- **Diagnose für die Warnung „Updating state ... took ... seconds" (Issue #67).** Dauert das Schreiben eines großen Sensors, zum Beispiel der SoC-Trajektorie, länger als 100 ms, schreibt Maestro eine Zeile ins Protokoll, die zeigt, wo die Zeit hängt. Sonst bleibt das Protokoll unverändert, an der Regelung ändert sich nichts.
+
+---
+
 ## [0.8.0-beta.1] – Tools, Tarif-Zeitmaschine und Warum per Assist (2026-12-19)
 
 Beta nach 0.7.2-beta.1. Ausführlich: [docs/release-notes/v0.8.0-beta.1.md](docs/release-notes/v0.8.0-beta.1.md).
