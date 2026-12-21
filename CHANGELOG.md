@@ -11,6 +11,16 @@ einen eigenen Versionsabschnitt verschieben.
 
 ---
 
+## [0.8.0-beta.3] – Kein Pendeln mehr an der festen Notstromreserve (2026-12-21)
+
+Beta nach 0.8.0-beta.2. Ausführlich: [docs/release-notes/v0.8.0-beta.3.md](docs/release-notes/v0.8.0-beta.3.md).
+
+### Behoben
+- **Pendeln an der festen Notstromreserve (Issue #69).** Der Akku entlud bis zur Reserve, rutschte ein Prozent darunter und wurde mit voller Leistung aus dem Netz bis Reserve plus Hysterese geladen. Kurz danach gab Maestro die Entladung wieder frei, und das Spiel begann von vorn. Jetzt startet die Netzladung erst, wenn der Ladestand um die SoC-Hysterese unter die Reserve fällt, und lädt nur bis zur Reserve selbst. Schwankungen direkt an der Reserve kaufen keinen Netzstrom mehr. Das gilt auch für die Unwetterreserve mit Netzladung.
+- **Reserve 100 %.** Maestro wollte bis 102 % laden und blieb dadurch dauerhaft in der Netzladung. Das Ziel liegt jetzt nie über der Reserve.
+
+---
+
 ## [0.8.0-beta.2] – Zeitmessung für langsame Sensor-Updates (2026-12-20)
 
 Beta nach 0.8.0-beta.1. Ausführlich: [docs/release-notes/v0.8.0-beta.2.md](docs/release-notes/v0.8.0-beta.2.md).
