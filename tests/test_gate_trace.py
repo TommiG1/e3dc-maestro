@@ -171,9 +171,7 @@ PHASE_WINNING_GATES = {
     "feed_in_limit": {"3.feed_in.trigger", "3.feed_in.hold"},
     "reserve_protection": {
         "4.reserve.manual_charge",
-        "4.reserve.manual_hold",
         "4.reserve.storm_charge",
-        "4.reserve.storm_hold",
         "4.reserve.protection",
     },
     "evcc_pause": {"5.evcc_pause.lock", "5.evcc_pause.limit"},

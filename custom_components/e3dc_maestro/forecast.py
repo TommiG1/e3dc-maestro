@@ -335,10 +335,6 @@ def simulate_next_24h(
                 and prev_decision.phase == PHASE_RESERVE_PROTECTION
                 and prev_decision.power_mode == POWER_MODE_CHARGE
             ),
-            previous_reserve_holding=(
-                prev_decision is not None
-                and prev_decision.phase == PHASE_RESERVE_PROTECTION
-            ),
         )
         prev_decision = decision
         phase = decision.phase

@@ -1649,9 +1649,5 @@ def decide_kwargs_from_coordinator(coord: Any) -> dict[str, Any]:
             and coord.last_decision.phase == PHASE_RESERVE_PROTECTION
             and coord.last_decision.power_mode == POWER_MODE_CHARGE
         ),
-        "previous_reserve_holding": (
-            getattr(coord, "last_decision", None) is not None
-            and coord.last_decision.phase == PHASE_RESERVE_PROTECTION
-        ),
         "price_plan": price_plan,
     }

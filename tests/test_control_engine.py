@@ -3447,15 +3447,33 @@ class TestFixedReserve:
             **overrides,
         })
 
-    def test_charges_from_grid_below_fixed_percent(self):
+    def _run(self, p, socs, **kwargs):
+        """Feed a SoC sequence through decide() like the coordinator does."""
+        from custom_components.e3dc_maestro.const import POWER_MODE_CHARGE
+        prev = None
+        out = []
+        for soc in socs:
+            prev = decide(
+                self._state(soc), p, _now(6, 15, 20),
+                previous_reserve_charging=(
+                    prev is not None
+                    and prev.phase == PHASE_RESERVE_PROTECTION
+                    and prev.power_mode == POWER_MODE_CHARGE
+                ),
+                **kwargs,
+            )
+            out.append(prev)
+        return out
+
+    def test_charges_from_grid_a_band_below_fixed_percent(self):
         from custom_components.e3dc_maestro.const import POWER_MODE_CHARGE
         p = self._params()
-        d = decide(self._state(35), p, _now(6, 15, 14))
+        d = decide(self._state(38), p, _now(6, 15, 14))
         assert d.phase == PHASE_RESERVE_PROTECTION
         assert d.power_mode == POWER_MODE_CHARGE
         assert d.charge_power_limit == p.max_charge_power
         assert d.discharge_power_limit == 0.0
-        assert d.target_soc == 42  # reserve + SoC-hysteresis
+        assert d.target_soc == 40
 
     def test_blocks_discharge_once_fixed_percent_is_reached(self):
         p = self._params()
@@ -3465,55 +3483,72 @@ class TestFixedReserve:
         assert d.charge_power_limit is None
         assert d.discharge_power_limit == 0.0
 
-    def test_no_charge_at_or_above_floor_without_latch(self):
-        """1 %-noise at the floor must not start a fresh grid charge."""
+    def test_band_below_floor_holds_without_grid_charge(self):
+        """1 %-drift under the floor must not buy grid energy."""
         from custom_components.e3dc_maestro.const import POWER_MODE_CHARGE
-        p = self._params(fixed_reserve_soc=70)
-        for soc in (70, 71):
-            d = decide(self._state(soc), p, _now(6, 15, 14))
-            assert d.power_mode != POWER_MODE_CHARGE
-            if soc == 70:
-                assert d.phase == PHASE_RESERVE_PROTECTION
-                assert d.discharge_power_limit == 0.0
+        p = self._params(fixed_reserve_soc=30)
+        d = decide(self._state(29), p, _now(6, 15, 14))
+        assert d.phase == PHASE_RESERVE_PROTECTION
+        assert d.power_mode != POWER_MODE_CHARGE
+        assert d.discharge_power_limit == 0.0
 
-    def test_continues_charge_through_hysteresis_band(self):
+    def test_continues_charge_up_to_floor(self):
         from custom_components.e3dc_maestro.const import POWER_MODE_CHARGE
-        p = self._params(fixed_reserve_soc=70)
+        p = self._params(fixed_reserve_soc=30)
         d = decide(
-            self._state(71), p, _now(6, 15, 14),
+            self._state(29), p, _now(6, 15, 14),
             previous_reserve_charging=True,
         )
-        assert d.phase == PHASE_RESERVE_PROTECTION
         assert d.power_mode == POWER_MODE_CHARGE
-        assert d.target_soc == 72
-
-    def test_stops_charge_at_reserve_plus_hysteresis(self):
-        from custom_components.e3dc_maestro.const import POWER_MODE_CHARGE
-        p = self._params(fixed_reserve_soc=70)
+        assert d.target_soc == 30
         d = decide(
-            self._state(72), p, _now(6, 15, 14),
+            self._state(30), p, _now(6, 15, 14),
             previous_reserve_charging=True,
-            previous_reserve_holding=True,
         )
         assert d.power_mode != POWER_MODE_CHARGE
-        assert d.phase == PHASE_RESERVE_PROTECTION
         assert d.discharge_power_limit == 0.0
-        assert "Hysterese" in d.reason
 
-    def test_sticky_hold_keeps_discharge_locked_above_floor(self):
-        """After a top-up, house load must not dump the band back to the floor."""
-        p = self._params(fixed_reserve_soc=70)
-        d = decide(
-            self._state(71), p, _now(6, 15, 14),
-            previous_reserve_holding=True,
+    def test_no_reserve_cycling_around_floor(self):
+        """Issue #69: drift around the floor never restarts a grid charge."""
+        from custom_components.e3dc_maestro.const import POWER_MODE_CHARGE
+        p = self._params(fixed_reserve_soc=30)
+        decisions = self._run(p, [31, 30, 29, 30, 31, 30, 29, 29, 30])
+        assert all(d.power_mode != POWER_MODE_CHARGE for d in decisions)
+        assert all(
+            d.discharge_power_limit == 0.0
+            for d, soc in zip(decisions, [31, 30, 29, 30, 31, 30, 29, 29, 30])
+            if soc <= 30
         )
-        assert d.phase == PHASE_RESERVE_PROTECTION
-        assert d.power_mode == POWER_MODE_NORMAL
-        assert d.discharge_power_limit == 0.0
-        assert d.charge_power_limit is None
 
-    def test_sticky_hold_yields_to_price_plan_charge(self):
-        """Issue #68: a planned grid charge must not be blocked by the hold."""
+    def test_top_up_runs_once_from_band_edge_to_floor(self):
+        from custom_components.e3dc_maestro.const import POWER_MODE_CHARGE
+        p = self._params(fixed_reserve_soc=30)
+        modes = [d.power_mode for d in self._run(p, [29, 28, 29, 30, 30, 29])]
+        charge = [m == POWER_MODE_CHARGE for m in modes]
+        assert charge == [False, True, True, False, False, False]
+
+    def test_full_reserve_targets_100_not_beyond(self):
+        from custom_components.e3dc_maestro.const import POWER_MODE_CHARGE
+        p = self._params(fixed_reserve_soc=100)
+        d = decide(self._state(99), p, _now(6, 15, 14))
+        assert d.power_mode != POWER_MODE_CHARGE
+        d = decide(self._state(97), p, _now(6, 15, 14))
+        assert d.power_mode == POWER_MODE_CHARGE
+        assert d.target_soc == 100
+        d = decide(
+            self._state(100), p, _now(6, 15, 14),
+            previous_reserve_charging=True,
+        )
+        assert d.power_mode != POWER_MODE_CHARGE
+
+    def test_zero_hysteresis_still_keeps_one_percent_band(self):
+        from custom_components.e3dc_maestro.const import POWER_MODE_CHARGE
+        p = self._params(fixed_reserve_soc=30, soc_hysteresis_percent=0.0)
+        assert decide(self._state(29.5), p, _now(6, 15, 14)).power_mode != POWER_MODE_CHARGE
+        assert decide(self._state(29), p, _now(6, 15, 14)).power_mode == POWER_MODE_CHARGE
+
+    def test_floor_hold_yields_to_price_plan_charge(self):
+        """Issue #68: a planned grid charge must not be blocked at the floor."""
         from custom_components.e3dc_maestro.const import POWER_MODE_CHARGE
         from custom_components.e3dc_maestro.control_engine import PricePlanAction
 
@@ -3523,16 +3558,15 @@ class TestFixedReserve:
             price_plan_active=True,
             max_grid_charge_kwh=10.0,
         )
-        for soc in (12, 13):
+        for soc in (10, 11, 12):
             d = decide(
                 self._state(soc), p, _now(12, 19, 6),
-                previous_reserve_holding=True,
                 price_plan=PricePlanAction(charge_now=True, target_soc=19.0),
             )
             assert d.phase == PHASE_GRID_CHARGE
             assert d.power_mode == POWER_MODE_CHARGE
 
-    def test_sticky_hold_without_plan_charge_stays(self):
+    def test_floor_hold_without_plan_charge_stays(self):
         from custom_components.e3dc_maestro.control_engine import PricePlanAction
 
         p = self._params(
@@ -3542,20 +3576,15 @@ class TestFixedReserve:
             max_grid_charge_kwh=10.0,
         )
         d = decide(
-            self._state(12), p, _now(12, 19, 6),
-            previous_reserve_holding=True,
+            self._state(11), p, _now(12, 19, 6),
             price_plan=PricePlanAction(charge_now=False, target_soc=19.0),
         )
         assert d.phase == PHASE_RESERVE_PROTECTION
         assert d.discharge_power_limit == 0.0
 
-    def test_sticky_hold_releases_above_hysteresis_band(self):
+    def test_discharge_free_above_floor(self):
         p = self._params(fixed_reserve_soc=70)
-        d = decide(
-            self._state(73), p, _now(6, 15, 14),
-            previous_reserve_holding=True,
-        )
-        assert d.phase != PHASE_RESERVE_PROTECTION
+        assert decide(self._state(71), p, _now(6, 15, 14)).phase != PHASE_RESERVE_PROTECTION
 
     def test_overrides_seasonal_reserve(self):
         p = self._params(
@@ -3636,33 +3665,30 @@ class TestStormReserve:
         d = decide(self._state(30), self._params(storm_grid_charge_enabled=True), _now(6, 15, 14))
         assert d.phase == PHASE_RESERVE_PROTECTION
         assert d.power_mode == POWER_MODE_CHARGE
-        assert d.target_soc == 52  # storm reserve + SoC-hysteresis
+        assert d.target_soc == 50
         assert d.discharge_power_limit == 0.0
 
-    def test_storm_grid_charge_continues_through_hysteresis(self):
+    def test_storm_band_below_reserve_holds_without_grid_charge(self):
+        from custom_components.e3dc_maestro.const import POWER_MODE_CHARGE
+
+        p = self._params(storm_grid_charge_enabled=True, soc_hysteresis_percent=2.0)
+        d = decide(self._state(49), p, _now(6, 15, 14))
+        assert d.phase == PHASE_RESERVE_PROTECTION
+        assert d.power_mode != POWER_MODE_CHARGE
+        assert d.discharge_power_limit == 0.0
+
+    def test_storm_grid_charge_continues_up_to_reserve(self):
         from custom_components.e3dc_maestro.const import POWER_MODE_CHARGE
 
         p = self._params(storm_grid_charge_enabled=True, soc_hysteresis_percent=2.0)
         d = decide(
-            self._state(51), p, _now(6, 15, 14),
+            self._state(49), p, _now(6, 15, 14),
             previous_reserve_charging=True,
         )
-        assert d.phase == PHASE_RESERVE_PROTECTION
         assert d.power_mode == POWER_MODE_CHARGE
-        assert d.target_soc == 52
+        assert d.target_soc == 50
 
-    def test_storm_sticky_hold_after_grid_charge(self):
-        p = self._params(storm_grid_charge_enabled=True, soc_hysteresis_percent=2.0)
-        d = decide(
-            self._state(51), p, _now(6, 15, 14),
-            previous_reserve_holding=True,
-        )
-        assert d.phase == PHASE_RESERVE_PROTECTION
-        assert d.power_mode == POWER_MODE_NORMAL
-        assert d.discharge_power_limit == 0.0
-        assert "Hysterese" in d.reason
-
-    def test_storm_sticky_hold_yields_to_price_plan_charge(self):
+    def test_storm_floor_hold_yields_to_price_plan_charge(self):
         from custom_components.e3dc_maestro.control_engine import PricePlanAction
 
         p = self._params(
@@ -3673,8 +3699,7 @@ class TestStormReserve:
             max_grid_charge_kwh=10.0,
         )
         d = decide(
-            self._state(51), p, _now(6, 15, 14),
-            previous_reserve_holding=True,
+            self._state(50), p, _now(6, 15, 14),
             price_plan=PricePlanAction(charge_now=True, target_soc=80.0),
         )
         assert d.phase == PHASE_GRID_CHARGE

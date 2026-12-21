@@ -1098,10 +1098,6 @@ class E3DCMaestroCoordinator(
                 and self.last_decision.phase == PHASE_RESERVE_PROTECTION
                 and self.last_decision.power_mode == POWER_MODE_CHARGE
             ),
-            "previous_reserve_holding": (
-                self.last_decision is not None
-                and self.last_decision.phase == PHASE_RESERVE_PROTECTION
-            ),
             "price_plan": self._price_plan_action(now),
         }
         decision = decide(state_data, active, now, **self._last_decide_kwargs)
