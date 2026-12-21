@@ -1047,12 +1047,6 @@
       }
     }
   },
-  "intent": {
-    "E3dcMaestroWarum": {
-      "name": "Warum macht Maestro das?",
-      "description": "Fragt Maestro, warum Akku, Wallbox oder Wärmepumpe sich gerade so verhalten."
-    }
-  },
   "issues": {
     "rscp_plant_entities_disabled": {
       "title": "E3DC-Anlagen-Entities sind deaktiviert",

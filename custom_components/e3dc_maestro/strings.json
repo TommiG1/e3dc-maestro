@@ -1034,12 +1034,6 @@
       }
     }
   },
-  "intent": {
-    "E3dcMaestroWarum": {
-      "name": "Why is Maestro doing this?",
-      "description": "Ask Maestro why the battery, wallbox, or heat pump is behaving a certain way."
-    }
-  },
   "issues": {
     "rscp_plant_entities_disabled": {
       "title": "E3DC plant entities are disabled",
