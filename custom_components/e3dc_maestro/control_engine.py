@@ -1597,6 +1597,20 @@ def storm_reserve_soc(state: MaestroState, params: MaestroParams) -> float | Non
     return max(0.0, min(100.0, float(params.storm_reserve_soc)))
 
 
+def reserve_band(reserve: float, hysteresis: float) -> tuple[float, float]:
+    """(start, hold) in % for a reserve that is topped up from the grid.
+
+    Discharge is locked up to ``hold``, grid charge starts strictly below
+    ``start`` and ends at ``hold``. The band sits above the reserve, because
+    E3DC corrects the SoC down by 1-2 % within minutes after the load is taken
+    off, without any battery current (Issue #69). Near 100 % there is no room
+    above, so the band moves below the reserve instead.
+    """
+    band = max(1.0, float(hysteresis))
+    hold = min(100.0, reserve + band)
+    return hold - band, hold
+
+
 def reserve_grid_charge_due(
     soc: float,
     reserve: float,
@@ -1604,18 +1618,13 @@ def reserve_grid_charge_due(
     *,
     previous_reserve_charging: bool,
 ) -> bool:
-    """Whether grid charge should top the reserve floor back up.
+    """Whether grid charge should top the reserve back up (see ``reserve_band``).
 
-    Starts once SoC is a hysteresis band below ``reserve`` and continues up to
-    ``reserve``. Inside the band the floor lock holds the battery, so whole-
-    percent drift at the floor never buys grid energy, and losing
-    ``previous_reserve_charging`` (restart, other phase in between) can only
-    skip a top-up, never start one.
+    Losing ``previous_reserve_charging`` (restart, other phase in between) can
+    only cut a top-up short, never start one or free the discharge.
     """
-    band = max(1.0, float(hysteresis))
-    if soc <= reserve - band:
-        return True
-    return previous_reserve_charging and soc < reserve
+    start, hold = reserve_band(reserve, hysteresis)
+    return soc < start or (previous_reserve_charging and soc < hold)
 
 
 def effective_reserve(
@@ -1640,10 +1649,37 @@ def effective_reserve(
     return reserve, source
 
 
-def reserve_floor_soc(state: MaestroState, params: MaestroParams, now: datetime) -> float:
-    """Boden (%), unter den die Netzladung den Akku nicht einplant: max(Ladeschwelle, Reserve)."""
+def reserve_hold_soc(
+    state: MaestroState, params: MaestroParams, now: datetime
+) -> float | None:
+    """SoC (%) up to which the reserve locks discharge; None = no reserve.
+
+    Grid-charged reserves (fixed, storm with grid charge) hold a hysteresis
+    band above the reserve, all others lock at the reserve itself.
+    """
     reserve, _ = effective_reserve(state, params, now)
-    return max(float(params.charge_threshold), float(reserve or 0.0))
+    if reserve is None:
+        return None
+    charged = [manual_reserve_soc(params)]
+    if params.storm_grid_charge_enabled:
+        charged.append(storm_reserve_soc(state, params))
+    return max(
+        reserve,
+        *(
+            reserve_band(r, params.soc_hysteresis_percent)[1]
+            for r in charged
+            if r is not None
+        ),
+        0.0,
+    )
+
+
+def reserve_floor_soc(state: MaestroState, params: MaestroParams, now: datetime) -> float:
+    """Boden (%), unter den die Netzladung den Akku nicht einplant: max(Ladeschwelle, Reserve-Sperre)."""
+    return max(
+        float(params.charge_threshold),
+        float(reserve_hold_soc(state, params, now) or 0.0),
+    )
 
 
 def grid_budget_left_kwh(params: MaestroParams, grid_charged_today_kwh: float) -> float:
@@ -2136,12 +2172,13 @@ def _decide_core(
     # die Gates weiter unten erreichbar bleiben.
     # Ohne anstehende Netzladung (Ziel 0 oder erreicht, Grenze erschöpft)
     # bleibt die Reserve geschützt.
-    # Grid-charged reserves (fixed, storm with grid charge) top up from one
-    # SoC-hysteresis band below the floor back to the floor; the band itself
-    # is held by 4.reserve.protection (Issue #69).
+    # Grid-charged reserves (fixed, storm with grid charge) charge from below
+    # the reserve up to one SoC-hysteresis band above it; that band is held by
+    # 4.reserve.protection without any remembered state (Issue #69).
     _reserve_hyst = params.soc_hysteresis_percent
     manual_reserve = manual_reserve_soc(params)
     if manual_reserve is not None:
+        charge_until = reserve_band(manual_reserve, _reserve_hyst)[1]
         gate = eval_gate(
             "4.reserve.manual_charge",
             term("manual_reserve_set", True, op=is_true),
@@ -2162,18 +2199,19 @@ def _decide_core(
             return MaestroDecision(
                 phase=PHASE_RESERVE_PROTECTION,
                 reason=(
-                    f"Notstromreserve {manual_reserve:.0f}% (fest) > SoC {state.soc:.0f}% – "
-                    f"Netzladung bis zur Reserve, {params.max_charge_power:.0f} W"
+                    f"Notstromreserve {manual_reserve:.0f}% (fest), SoC {state.soc:.0f}% – "
+                    f"Netzladung bis {charge_until:.0f}%, {params.max_charge_power:.0f} W"
                 ),
                 power_mode=POWER_MODE_CHARGE,
                 charge_power_limit=params.max_charge_power,
                 discharge_power_limit=0.0,
-                target_soc=manual_reserve,
+                target_soc=charge_until,
                 target_charge_power=params.max_charge_power,
                 trace=trace,
             )
     storm_reserve = storm_reserve_soc(state, params)
     if storm_reserve is not None:
+        charge_until = reserve_band(storm_reserve, _reserve_hyst)[1]
         gate = eval_gate(
             "4.reserve.storm_charge",
             term(
@@ -2197,22 +2235,23 @@ def _decide_core(
             return MaestroDecision(
                 phase=PHASE_RESERVE_PROTECTION,
                 reason=(
-                    f"Unwetterreserve {storm_reserve:.0f}% ({state.storm_warning}) > "
-                    f"SoC {state.soc:.0f}% – Netzladung bis zur Reserve, "
+                    f"Unwetterreserve {storm_reserve:.0f}% ({state.storm_warning}), "
+                    f"SoC {state.soc:.0f}% – Netzladung bis {charge_until:.0f}%, "
                     f"{params.max_charge_power:.0f} W"
                 ),
                 power_mode=POWER_MODE_CHARGE,
                 charge_power_limit=params.max_charge_power,
                 discharge_power_limit=0.0,
-                target_soc=storm_reserve,
+                target_soc=charge_until,
                 target_charge_power=params.max_charge_power,
                 trace=trace,
             )
     reserve_soc, source = effective_reserve(state, params, now)
-    if reserve_soc is not None:
+    hold_soc = reserve_hold_soc(state, params, now)
+    if reserve_soc is not None and hold_soc is not None:
         gate = eval_gate(
             "4.reserve.protection",
-            term("soc", state.soc, op=le, expected=reserve_soc),
+            term("soc", state.soc, op=le, expected=hold_soc),
             term("plan_charge", _plan_charge, op=is_false),
             term("grid_charge_pending", _grid_charge_pending, op=is_false),
             term("evcc_grid_charge", _evcc_grid_charge, op=is_false),
@@ -2222,8 +2261,8 @@ def _decide_core(
             return MaestroDecision(
                 phase=PHASE_RESERVE_PROTECTION,
                 reason=(
-                    f"Notstromreserve {reserve_soc:.0f}% ({source}) ≥ SoC {state.soc:.0f}% – "
-                    f"Entladung gesperrt"
+                    f"Notstromreserve {reserve_soc:.0f}% ({source}), SoC {state.soc:.0f}% – "
+                    f"Entladung bis {hold_soc:.0f}% gesperrt"
                 ),
                 power_mode=POWER_MODE_NORMAL,
                 charge_power_limit=None,

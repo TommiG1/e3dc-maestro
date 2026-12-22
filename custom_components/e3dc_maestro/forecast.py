@@ -30,7 +30,7 @@ from .control_engine import (
     MaestroParams,
     MaestroState,
     decide,
-    effective_reserve,
+    reserve_hold_soc,
 )
 
 if TYPE_CHECKING:
@@ -408,7 +408,7 @@ def simulate_next_24h(
         if phase == PHASE_EMERGENCY and bat_net_w > 0:
             headroom_wh = (params.charge_threshold - current_soc) / 100.0 * capacity_wh
             bat_net_w = min(bat_net_w, max(0.0, headroom_wh / _STEP_H))
-        reserve, _ = effective_reserve(state, params, sim_now)
+        reserve = reserve_hold_soc(state, params, sim_now)
         if reserve is not None and bat_net_w < 0 and current_soc >= reserve:
             floor_wh = (current_soc - reserve) / 100.0 * capacity_wh
             bat_net_w = max(bat_net_w, -floor_wh / _STEP_H)

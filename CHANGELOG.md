@@ -9,6 +9,9 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
+### Geändert
+- **Die feste Notstromreserve wird im Normalbetrieb nicht mehr unterschritten (Issue #69).** Maestro sperrt die Entladung jetzt um die SoC-Hysterese über der Reserve, bei 30 % und 2 % Hysterese also ab 32 %. Korrigiert der E3DC den Ladestand nach dem Entladen noch um 1 bis 2 % nach unten, bleibt die Reserve erhalten und es wird kein Netzstrom gekauft. Die Netzladung startet erst unter der Reserve und lädt bis zum oberen Rand des Puffers, höchstens bis 100 %. Das gilt auch für die Unwetterreserve mit Netzladung.
+
 ---
 
 ## [0.8.0-beta.3] – Kein Pendeln mehr an der festen Notstromreserve (2026-12-21)

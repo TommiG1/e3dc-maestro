@@ -104,8 +104,8 @@ def decision_explanation(coord) -> str:
             target = _f(dec.target_soc)
             power = _f(dec.charge_power_limit)
             text = (
-                f"Feste Notstromreserve: SoC {soc}% liegt unter {target}% – "
-                f"Batterie wird mit {power} W aus dem Netz bis zur Reserve geladen."
+                f"Notstromreserve: SoC {soc}% – "
+                f"Batterie wird mit {power} W aus dem Netz bis {target}% geladen."
             )
         else:
             text = (
