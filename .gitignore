@@ -32,10 +32,12 @@ uv.lock
 .env
 .env.*
 
-# IDE / Cursor (local only — not part of the public storefront)
+# IDE / Cursor / Claude local (not part of the public storefront)
 .idea/
 .vscode/
 .cursor/
+.claude/
+CLAUDE.local.md
 *.swp
 *.swo
 .DS_Store
