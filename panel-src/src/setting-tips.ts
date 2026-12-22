@@ -69,8 +69,8 @@ export const SETTING_TIPS: Record<string, { de: string; en: string }> = {
     en: "Turns off battery charge control: no daily ramp, no spreading. The battery takes the full PV surplus up to the charge-end target and is full early in summer.",
   },
   fast_charge_floor_enabled: {
-    de: "Unter dem Boden lädt Maestro mit voller Leistung, unabhängig vom Korridor.",
-    en: "Below the floor Maestro charges at full power, ignoring the corridor.",
+    de: "Unter diesem Ladestand nimmt der Akku den vollen PV-Überschuss, ohne Korridor-Drossel. Das gilt den ganzen Tag, sobald PV da ist. Die Entladung bleibt frei.",
+    en: "Below this level the battery takes the full PV surplus, without the corridor throttle. This applies all day whenever PV is available. Discharge stays open.",
   },
   fast_charge_floor_soc: {
     de: "SoC, unter dem die Schnellladung greift.",
