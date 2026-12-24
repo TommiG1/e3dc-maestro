@@ -100,9 +100,11 @@ from .control_engine import (
     MaestroDecision,
     MaestroParams,
     active_tariff_slot as _active_tariff_slot,
+    dampened_soc,
     decide,
     forward_looking_charge_target as _forward_looking_charge_target,
     manual_reserve_soc,
+    reserve_band,
     storm_reserve_soc,
     wallbox_mode_of,
     wallbox_waiting_state,
@@ -895,21 +897,19 @@ class E3DCMaestroCoordinator(
 
         # A1: SoC hysteresis – only update _stable_soc when change exceeds dead-band
         hysteresis = self._params.soc_hysteresis_percent
-        # Near a reserve that is grid-charged (fixed, or storm with grid charge)
-        # the dead-band would let the engine see e.g. 29 % → 32 % and flip
-        # between grid charge and free discharge.
         held_reserves = [manual_reserve_soc(self._params)]
         if self._params.storm_grid_charge_enabled:
             held_reserves.append(storm_reserve_soc(state_data, self._params))
-        held_reserve = max((r for r in held_reserves if r is not None), default=None)
-        near_reserve = (
-            held_reserve is not None
-            and state_data.soc <= held_reserve + hysteresis
+        self._stable_soc = dampened_soc(
+            state_data.soc,
+            self._stable_soc,
+            hysteresis,
+            hold=max(
+                (reserve_band(r, hysteresis)[1] for r in held_reserves if r is not None),
+                default=None,
+            ),
+            charge_target=self._params.charge_target,
         )
-        if self._stable_soc is None or near_reserve:
-            self._stable_soc = state_data.soc
-        elif abs(state_data.soc - self._stable_soc) >= hysteresis:
-            self._stable_soc = state_data.soc
         # Feed dampened SoC to rule engine
         state_data = dataclasses.replace(state_data, soc=self._stable_soc)
 
