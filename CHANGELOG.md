@@ -11,6 +11,18 @@ einen eigenen Versionsabschnitt verschieben.
 
 ---
 
+## [0.8.0-beta.5] – Kein Entladeschub nach dem Nachladen der Reserve (2026-12-24)
+
+Beta nach 0.8.0-beta.4. Ausführlich: [docs/release-notes/v0.8.0-beta.5.md](docs/release-notes/v0.8.0-beta.5.md).
+
+### Behoben
+- **Kurzer Entladeschub nach dem Nachladen der Notstromreserve (Issue #69).** Korrigiert der E3DC den Ladestand nach dem Laden um bis zu 2 % nach oben, bleibt die Entladung jetzt gesperrt. Sie wird erst 3 % über der Sperrgrenze wieder frei, bei 30 % Reserve und 2 % Hysterese also ab 35 %. Das gilt auch für die Unwetterreserve mit Netzladung.
+
+### Geändert
+- **Prognosesensor schlanker und Zeitmessung genauer (Issue #67).** Die Prognosekurven werden nur noch bei Änderungen neu gebaut. Die Protokollzeile `Slow state write` trennt jetzt das Lesen der Sensordaten vom Verteilen in Home Assistant und nennt Speicherbereinigungen von Python.
+
+---
+
 ## [0.8.0-beta.4] – Notstromreserve bleibt im Normalbetrieb erhalten (2026-12-23)
 
 Beta nach 0.8.0-beta.3. Ausführlich: [docs/release-notes/v0.8.0-beta.4.md](docs/release-notes/v0.8.0-beta.4.md).
