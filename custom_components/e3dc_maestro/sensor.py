@@ -1,6 +1,7 @@
 """Sensor platform for E3DC Maestro."""
 from __future__ import annotations
 
+import gc
 import logging
 import math
 from time import perf_counter
@@ -40,6 +41,12 @@ from .debug_log_format import (
 )
 from .explanation import decision_explanation as _decision_explanation
 from .sensor_device import device_info as _device_info, set_stable_entity_id
+
+
+def _full_gc_count() -> int:
+    """Full garbage collections so far (each one pauses all of Home Assistant)."""
+    return gc.get_stats()[-1]["collections"]
+
 
 _COST_SIM_KEYS = frozenset({"kosten_heute", "netto_kosten_heute", "pv_ersparnis_heute"})
 
@@ -1019,6 +1026,8 @@ class MaestroSensor(CoordinatorEntity[E3DCMaestroCoordinator], SensorEntity):
         else:
             set_stable_entity_id(self, "sensor")
         self._last_write_fp: Any = None
+        self._trajectory_cache: tuple[Any, int, dict[str, Any]] | None = None
+        self._attrs_done_at = 0.0
 
     @callback
     def _handle_coordinator_update(self) -> None:
@@ -1028,18 +1037,9 @@ class MaestroSensor(CoordinatorEntity[E3DCMaestroCoordinator], SensorEntity):
         if key in self._HEAVY_KEYS:
             value = self.native_value
             attrs = self.extra_state_attributes
-            if key == "forecast_trajectory" and isinstance(attrs, dict):
-                fp = (
-                    value,
-                    attrs.get("min_soc"),
-                    attrs.get("max_soc"),
-                    attrs.get("grid_draw_kwh"),
-                    tuple(attrs.get("trajectory_soc") or ()),
-                    repr(attrs.get("pv_points")),
-                    repr(attrs.get("house_points")),
-                    repr(attrs.get("grid_points")),
-                    repr(attrs.get("battery_points")),
-                )
+            if key == "forecast_trajectory":
+                # Cached dict (see _trajectory_attrs): comparing allocates nothing.
+                fp = (value, attrs)
             elif key == "auto_active_strategy" and isinstance(attrs, dict):
                 fp = (
                     value,
@@ -1053,16 +1053,22 @@ class MaestroSensor(CoordinatorEntity[E3DCMaestroCoordinator], SensorEntity):
             if fp == self._last_write_fp:
                 return
             self._last_write_fp = fp
+        full_gc = _full_gc_count()
         t1 = perf_counter()
         super()._handle_coordinator_update()
         t2 = perf_counter()
         # Zeitmessung (Issue #67): nur loggen, wenn der Schreibvorgang auffaellt.
+        # "state" = Zustand und Attribute lesen, "publish" = Rest in HA (Listener).
         if key in self._HEAVY_KEYS and t2 - t0 > 0.1:
+            attrs_done = max(self._attrs_done_at, t1)
             _LOGGER.warning(
-                "Slow state write for %s: fingerprint %.0f ms, HA write %.0f ms",
+                "Slow state write for %s: fingerprint %.0f ms, state %.0f ms, "
+                "publish %.0f ms, full gc runs %d",
                 key,
                 (t1 - t0) * 1000,
-                (t2 - t1) * 1000,
+                (attrs_done - t1) * 1000,
+                (t2 - attrs_done) * 1000,
+                _full_gc_count() - full_gc,
             )
 
     @property
@@ -1078,8 +1084,63 @@ class MaestroSensor(CoordinatorEntity[E3DCMaestroCoordinator], SensorEntity):
             return "mo"
         return self.entity_description.native_unit_of_measurement
 
+    def _trajectory_attrs(self) -> dict[str, Any]:
+        """Forecast curves, rebuilt only for a new forecast or time grid.
+
+        They hold about a thousand small lists that would otherwise be built
+        twice per update (Issue #67).
+        """
+        fc = self.coordinator.forecast
+        if fc is None:
+            return {"trajectory_points": [], "trajectory_soc": [], "trajectory_phases": []}
+        # Pre-compute [timestamp_ms, soc] pairs so data_generator needs no JS date math.
+        # Quarter-hour steps: 96 = 24 h, 192 = 48 h. Legacy hourly = len 24.
+        now_utc = dt_util.utcnow()
+        n = len(fc.trajectory_soc)
+        if n >= 96:
+            step_ms = 15 * 60 * 1000
+            base = now_utc.replace(second=0, microsecond=0)
+            base = base.replace(minute=(base.minute // 15) * 15)
+            horizon_h = n // 4
+        else:
+            step_ms = 60 * 60 * 1000
+            base = now_utc.replace(minute=0, second=0, microsecond=0)
+            horizon_h = n if n else 24
+        base_ms = int(base.timestamp() * 1000)
+        cached = self._trajectory_cache
+        if cached is not None and cached[0] is fc and cached[1] == base_ms:
+            return cached[2]
+
+        def _series(vals: list[float]) -> list[list[float]]:
+            return [[base_ms + (i + 1) * step_ms, v] for i, v in enumerate(vals)]
+
+        attrs = {
+            "trajectory_points": _series(fc.trajectory_soc),
+            "pv_points": _series(fc.trajectory_pv_w),
+            "house_points": _series(fc.trajectory_house_w),
+            "grid_points": _series(fc.trajectory_grid_w),
+            "battery_points": _series(fc.trajectory_battery_w),
+            "trajectory_soc": fc.trajectory_soc,
+            "trajectory_phases": fc.trajectory_phases,
+            "horizon_h": horizon_h,
+            "min_soc": fc.min_soc,
+            "max_soc": fc.max_soc,
+            "grid_draw_kwh": fc.grid_draw_kwh,
+            "grid_feed_in_kwh": fc.grid_feed_in_kwh,
+            "self_sufficiency_pct": (
+                round(fc.self_sufficiency * 100, 1) if fc.self_sufficiency is not None else None
+            ),
+        }
+        self._trajectory_cache = (fc, base_ms, attrs)
+        return attrs
+
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
+        attrs = self._build_attributes()
+        self._attrs_done_at = perf_counter()
+        return attrs
+
+    def _build_attributes(self) -> dict[str, Any] | None:
         key = self.entity_description.key
         if key in _COST_SIM_KEYS:
             return _cost_simulation_attrs(self.coordinator, key)
@@ -1250,51 +1311,7 @@ class MaestroSensor(CoordinatorEntity[E3DCMaestroCoordinator], SensorEntity):
                 "safety_factor": p.adaptive_reserve_safety_factor,
             }
         if key == "forecast_trajectory":
-            fc = self.coordinator.forecast
-            if fc is None:
-                return {"trajectory_points": [], "trajectory_soc": [], "trajectory_phases": []}
-            # Pre-compute [timestamp_ms, soc] pairs so data_generator needs no JS date math.
-            # Quarter-hour steps: 96 = 24 h, 192 = 48 h. Legacy hourly = len 24.
-            now_utc = dt_util.utcnow()
-            n = len(fc.trajectory_soc)
-            if n >= 96:
-                step_ms = 15 * 60 * 1000
-                base = now_utc.replace(second=0, microsecond=0)
-                base = base.replace(minute=(base.minute // 15) * 15)
-                horizon_h = n // 4
-            else:
-                step_ms = 60 * 60 * 1000
-                base = now_utc.replace(minute=0, second=0, microsecond=0)
-                horizon_h = n if n else 24
-            base_ms = int(base.timestamp() * 1000)
-            points = [
-                [base_ms + (i + 1) * step_ms, v]
-                for i, v in enumerate(fc.trajectory_soc)
-            ]
-
-            def _series(vals: list[float]) -> list[list[float]]:
-                return [
-                    [base_ms + (i + 1) * step_ms, v]
-                    for i, v in enumerate(vals)
-                ]
-
-            return {
-                "trajectory_points": points,
-                "pv_points": _series(fc.trajectory_pv_w),
-                "house_points": _series(fc.trajectory_house_w),
-                "grid_points": _series(fc.trajectory_grid_w),
-                "battery_points": _series(fc.trajectory_battery_w),
-                "trajectory_soc": fc.trajectory_soc,
-                "trajectory_phases": fc.trajectory_phases,
-                "horizon_h": horizon_h,
-                "min_soc": fc.min_soc,
-                "max_soc": fc.max_soc,
-                "grid_draw_kwh": fc.grid_draw_kwh,
-                "grid_feed_in_kwh": fc.grid_feed_in_kwh,
-                "self_sufficiency_pct": (
-                    round(fc.self_sufficiency * 100, 1) if fc.self_sufficiency is not None else None
-                ),
-            }
+            return self._trajectory_attrs()
         if key == "forecast_data_quality":
             cs = getattr(self.coordinator, "_consumption_stats", None)
             pv = getattr(self.coordinator, "_pv_stats", None)
