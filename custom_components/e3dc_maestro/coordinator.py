@@ -974,12 +974,11 @@ class E3DCMaestroCoordinator(
 
         # Current electricity price (optional). Octopus day-rate events have a
         # timestamp state — fall back to the slot that covers ``now``.
-        current_price: float | None = None
-        if opts.get(CONF_DYNAMIC_TARIFF_ENABLED) and opts.get(CONF_PRICE_SENSOR):
-            price_entity = opts[CONF_PRICE_SENSOR]
-            current_price = self._read_float(price_entity)
-            if current_price is None:
-                current_price = self._current_price_from_sensor(price_entity, now)
+        # The wallbox price limit works with any grid-charge strategy; everything
+        # else only sees the price while the dynamic tariff is on.
+        sensor_price = self._sensor_price(opts, now)
+        state_data = dataclasses.replace(state_data, wallbox_price=sensor_price)
+        current_price = sensor_price if opts.get(CONF_DYNAMIC_TARIFF_ENABLED) else None
         self._last_current_price = current_price
 
         # Phase D / F1: refresh rolling consumption stats (≤1×/h).

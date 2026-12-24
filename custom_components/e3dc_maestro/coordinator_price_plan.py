@@ -105,6 +105,13 @@ class CoordinatorPricePlanMixin:
         out.update(merged)
         return out
 
+    def _sensor_price(self, opts: dict[str, Any], now: datetime) -> float | None:
+        """Aktueller Preis des Preis-Sensors, unabhängig von der Strategie."""
+        sensor_id = opts.get(CONF_PRICE_SENSOR)
+        if not sensor_id:
+            return None
+        return self._current_price_from_sensor(sensor_id, now)
+
     def _current_price_from_sensor(self, sensor_id: str, now: datetime) -> float | None:
         """Numerischer State, sonst Slotpreis aus Octopus-/Kurven-Attributen."""
         st = self.hass.states.get(sensor_id)

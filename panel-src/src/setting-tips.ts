@@ -373,8 +373,8 @@ export const SETTING_TIPS: Record<string, { de: string; en: string }> = {
     en: "Solar charges from surplus only. Solar + grid pulls full charge current from the grid when power is cheap. Now always charges at maximum current. Off pauses wallbox control.",
   },
   wallbox_max_price: {
-    de: "Unter dieser Grenze gilt Strom im Modus Solar + Netz als günstig. Bei 0 lädt das Auto nur aus Überschuss.",
-    en: "Below this limit, power is treated as cheap in Solar + grid mode. At 0 the car only charges from surplus.",
+    de: "Unter dieser Grenze gilt Strom im Modus Solar + Netz als günstig. Der Preis kommt aus dem Preis-Sensor unter Netz und Tarif, die Netzladung-Strategie spielt dafür keine Rolle. Bei HT und NT liegt die Grenze zwischen beiden Preisen. Bei 0 lädt das Auto nur aus Überschuss.",
+    en: "Below this limit, power is treated as cheap in Solar + grid mode. The price comes from the price sensor under Grid and tariff, whatever the grid-charging strategy is. With peak and off-peak prices, set the limit between the two. At 0 the car only charges from surplus.",
   },
   wallbox_battery_to_car: {
     de: "Bei Netzladung darf der Hausakku das Auto mitversorgen. Das gilt auch, wenn die Box in Solar + Netz noch lädt, während Maestro sie stoppt, etwa weil sie nach dem Anstecken von selbst gestartet ist. Aus ist der Standard, damit der Akku nur das Haus deckt und nicht ins Auto entlädt.",

@@ -27,6 +27,63 @@ const pair = (source: HTMLInputElement): void => {
   if (other instanceof HTMLInputElement) other.value = source.value;
 };
 
+export type TouchIntent = "pending" | "drag" | "scroll";
+
+const TOUCH_SLOP = 10;
+
+/** What a finger on a slider wants. Only a clearly sideways move counts as a drag. */
+export function touchIntent(dx: number, dy: number): TouchIntent {
+  const x = Math.abs(dx);
+  const y = Math.abs(dy);
+  if (x < TOUCH_SLOP && y < TOUCH_SLOP) return "pending";
+  return x > y * 1.5 ? "drag" : "scroll";
+}
+
+interface Touching {
+  id: number;
+  x: number;
+  y: number;
+  value: string;
+  intent: TouchIntent;
+  timer?: number;
+}
+
+const touching = new WeakMap<HTMLInputElement, Touching>();
+
+/** True while a finger rests on the slider or scrolls over it. The value then goes back. */
+const heldBack = (input: HTMLInputElement): boolean => {
+  const touch = touching.get(input);
+  if (!touch || touch.intent === "drag") return false;
+  input.value = touch.value;
+  return true;
+};
+
+const touchStart = (e: TouchEvent): void => {
+  const input = e.currentTarget as HTMLInputElement;
+  const running = touching.get(input);
+  if (running && running.timer === undefined) return;
+  window.clearTimeout(running?.timer);
+  const point = e.changedTouches[0];
+  if (!point) return;
+  touching.set(input, { id: point.identifier, x: point.clientX, y: point.clientY, value: input.value, intent: "pending" });
+};
+
+const touchMove = (e: TouchEvent): void => {
+  const touch = touching.get(e.currentTarget as HTMLInputElement);
+  if (!touch || touch.intent !== "pending") return;
+  const point = Array.from(e.changedTouches).find((item) => item.identifier === touch.id);
+  if (point) touch.intent = touchIntent(point.clientX - touch.x, point.clientY - touch.y);
+};
+
+/** The browser sends change and emulated mouse events shortly after the finger lifts. */
+const touchEnd = (e: TouchEvent): void => {
+  const input = e.currentTarget as HTMLInputElement;
+  const touch = touching.get(input);
+  if (!touch || !Array.from(e.changedTouches).some((item) => item.identifier === touch.id)) return;
+  heldBack(input);
+  touch.timer = window.setTimeout(() => touching.delete(input), 500);
+};
+
 /** One tenth of the span, unless the field step is already coarser. */
 export function rasterStep(min: number, max: number, step: number): number {
   const span = max - min;
@@ -85,8 +142,13 @@ export function sliderField(field: SliderField): TemplateResult {
       ${ref((el) => {
         if (el instanceof HTMLInputElement && !focused(el) && el.value !== text) el.value = text;
       })}
+      @touchstart=${{ handleEvent: touchStart, passive: true }}
+      @touchmove=${{ handleEvent: touchMove, passive: true }}
+      @touchend=${touchEnd}
+      @touchcancel=${touchEnd}
       @input=${(e: Event) => {
         const input = e.target as HTMLInputElement & { _commit?: number };
+        if (heldBack(input)) return;
         pair(input);
         preview(input.value);
         window.clearTimeout(input._commit);
@@ -94,6 +156,7 @@ export function sliderField(field: SliderField): TemplateResult {
       }}
       @change=${(e: Event) => {
         const input = e.target as HTMLInputElement & { _commit?: number };
+        if (heldBack(input)) return;
         window.clearTimeout(input._commit);
         commit(input.value);
       }}

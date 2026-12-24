@@ -4944,6 +4944,14 @@ export const styles = css`
     border-radius: 1px;
     background: var(--accent);
   }
+  @media (pointer: coarse) {
+    .slider-field input[type="range"] {
+      touch-action: pan-y;
+    }
+    .slider-track {
+      margin-left: 12px;
+    }
+  }
   .slider-field input[type="range"]::-webkit-slider-runnable-track {
     height: 8px;
     border-radius: 999px;

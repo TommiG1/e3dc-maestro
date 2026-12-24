@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { percentMarks, percentStep, rasterStep } from "./slider-field";
+import { percentMarks, percentStep, rasterStep, touchIntent } from "./slider-field";
+
+describe("touchIntent", () => {
+  it("waits while the finger has barely moved", () => {
+    expect(touchIntent(0, 0)).toBe("pending");
+    expect(touchIntent(-9, 9)).toBe("pending");
+  });
+
+  it("treats vertical and diagonal moves as scrolling", () => {
+    expect(touchIntent(2, -14)).toBe("scroll");
+    expect(touchIntent(-20, 18)).toBe("scroll");
+  });
+
+  it("treats a clearly sideways move as a drag", () => {
+    expect(touchIntent(14, 3)).toBe("drag");
+    expect(touchIntent(-40, 12)).toBe("drag");
+  });
+});
 
 describe("rasterStep", () => {
   it("uses a tenth of a percent span", () => {

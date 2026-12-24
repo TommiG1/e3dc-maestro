@@ -200,3 +200,12 @@ async def test_energyforecast_failure_backoff_without_cache(monkeypatch):
     later = now + dt.timedelta(seconds=ENERGYFORECAST_RETRY_BASE_S + 5)
     assert await fake._async_energyforecast_slots(later) is None
     assert calls == 2
+
+
+def test_sensor_price_ignores_dynamic_tariff_switch():
+    fake = CoordinatorPricePlanMixin()
+    st = SimpleNamespace(state="0.18", attributes={})
+    fake.hass = SimpleNamespace(states=SimpleNamespace(get=lambda _eid: st))
+    opts = {"price_sensor": "sensor.octopus_strompreis", "dynamic_tariff_enabled": False}
+    assert fake._sensor_price(opts, NOW) == 0.18
+    assert fake._sensor_price({}, NOW) is None

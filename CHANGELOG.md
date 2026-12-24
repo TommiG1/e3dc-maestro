@@ -9,6 +9,13 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
+### Behoben
+- **Regler verstellen sich beim Scrollen nicht mehr.** Am Handy ändert ein Regler seinen Wert nur noch, wenn du klar seitwärts ziehst. Antippen und Scrollen lassen ihn stehen. Links ist mehr Abstand zum Rand.
+- **Solar + Netz kennt den Strompreis bei jeder Netzladung-Strategie.** Bisher las die Wallbox den Preis-Sensor nur bei eingeschaltetem dynamischem Tarif. Mit der Strategie „Zeitfenster“ stand dort „kein Strompreis verfügbar“. Wer Preis-Sensor und Preisgrenze schon gesetzt hat, lädt das Auto jetzt unter der Grenze aus dem Netz.
+
+### Geändert
+- **Hilfe zum Nachtladen mit HT und NT.** Die Texte erklären, dass Solar + Netz einen Preis-Sensor braucht, und nennen Octopus Germany als Quelle.
+
 ---
 
 ## [0.8.0-beta.5] – Kein Entladeschub nach dem Nachladen der Reserve (2026-12-24)

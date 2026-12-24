@@ -73,6 +73,9 @@ class MaestroState:
     # Auto angesteckt und wartet auf Solarstrom (vom Coordinator gesetzt, siehe
     # ``wallbox_waiting_state``). Nur dann greift der Wallbox-Vorrang.
     wallbox_waiting: bool = False
+    # Preis in EUR/kWh aus dem Preis-Sensor, auch wenn „Dynamischer Tarif“ aus
+    # ist. Nur die Wallbox liest ihn (siehe ``wallbox_target``).
+    wallbox_price: float | None = None
     # EVCC state (D1)
     evcc_charging: bool = False          # True when EV is actively charging
     evcc_mode: str | None = None         # EVCC charging mode: "now", "pv", "minpv", …
@@ -3412,9 +3415,11 @@ def wallbox_target(
 ) -> WallboxTarget:
     """Soll-Ladestrom je Modus (siehe ``WALLBOX_MODES``) mit deutscher Begründung.
 
-    ``current_price`` in EUR/kWh. ``current=None, turn_off=False`` heißt:
-    Maestro fasst die Wallbox nicht an.
+    ``current_price`` in EUR/kWh; ohne ihn gilt ``state.wallbox_price``.
+    ``current=None, turn_off=False`` heißt: Maestro fasst die Wallbox nicht an.
     """
+    if current_price is None:
+        current_price = state.wallbox_price
     mode = wallbox_mode_of(params)
     if not params.wallbox_enabled or mode == WALLBOX_MODE_OFF:
         return WallboxTarget(None, False, False, "Aus: Maestro steuert die Wallbox nicht")

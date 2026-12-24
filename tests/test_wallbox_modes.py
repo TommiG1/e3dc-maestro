@@ -10,8 +10,11 @@ from custom_components.e3dc_maestro.control_engine import (
     PricePlanAction,
     _apply_wallbox_grid_battery_cap,
     _apply_wallbox_priority,
+    current_tariff_class,
     decide,
+    tariff_schedule_from_params,
     wallbox_desired_current,
+    wallbox_grid_charging,
     wallbox_grid_cheap,
     wallbox_status,
     wallbox_target,
@@ -219,3 +222,18 @@ def test_cap_keeps_exempt_discharge_phases():
         assert _apply_wallbox_grid_battery_cap(
             d, _charging(), _params(), grid_mode_active=True,
         ) is d
+
+
+def test_sensor_price_on_state_counts_without_dynamic_tariff():
+    p = _params(wallbox_mode="solar_grid", wallbox_max_price=0.20)
+    low = wallbox_target(_state(wallbox_price=0.18), p)
+    assert low.from_grid and low.current == 16.0
+    high = wallbox_target(_state(wallbox_price=0.30), p)
+    assert high.turn_off and high.reason.endswith("Preis 30 ct über Grenze 20 ct")
+
+
+def test_state_price_reaches_guard_but_not_the_battery():
+    p = _params(wallbox_mode="solar_grid", wallbox_max_price=0.20, cheap_threshold=0.25)
+    s = _state(wallbox_price=0.18, wallbox_power=3600)
+    assert wallbox_grid_charging(s, p)
+    assert current_tariff_class(datetime(2026, 12, 24, 2), tariff_schedule_from_params(p)) != "low"
