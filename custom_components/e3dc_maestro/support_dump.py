@@ -8,7 +8,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN, VERSION
+from .const import CONF_PRICE_SENSOR, DOMAIN, VERSION
+from .control_engine import wallbox_status
 
 
 def redact_options(options: dict[str, Any]) -> dict[str, Any]:
@@ -47,6 +48,39 @@ def price_plan_dump(snapshot: Any | None, pv_sources: dict[str, Any] | None) -> 
         "pv_profile_found": pv_sources,
         "diagnostics": dict(getattr(snapshot, "diagnostics", None) or {}),
         "rows": list(snapshot.rows),
+    }
+
+
+def price_sensor_dump(hass: HomeAssistant, coordinator: Any, options: dict[str, Any]) -> dict[str, Any]:
+    """Preis-Sensor: Rohwert, Einheit und welchen Preis Akku und Wallbox sehen."""
+    entity_id = options.get(CONF_PRICE_SENSOR)
+    st = hass.states.get(entity_id) if entity_id else None
+    state = (getattr(coordinator, "data", None) or {}).get("state")
+    return {
+        "entity_id": entity_id,
+        "state": st.state if st else None,
+        "unit": st.attributes.get("unit_of_measurement") if st else None,
+        "last_changed": st.last_changed.isoformat() if st else None,
+        "price_battery": getattr(coordinator, "current_price", None),
+        "price_wallbox": getattr(state, "wallbox_price", None),
+    }
+
+
+def wallbox_dump(coordinator: Any) -> dict[str, Any] | None:
+    """Regelstatus, Erklärsatz und Verlauf der Wallbox, wie im Wallbox-Tab."""
+    state = (getattr(coordinator, "data", None) or {}).get("state")
+    if state is None:
+        return None
+    return {
+        **wallbox_status(
+            state,
+            coordinator._params,
+            plugged=coordinator._wallbox_plugged,
+            set_current=coordinator._last_wallbox_current,
+            current_price=coordinator.current_price,
+        ),
+        "wallbox_power_w": state.wallbox_power,
+        "history": list(coordinator._wallbox_history),
     }
 
 
@@ -125,6 +159,14 @@ def build_support_dump(
         getattr(coordinator, "price_plan", None),
         getattr(coordinator, "_price_plan_pv_sources", None),
     )
+    for key, build in (
+        ("price_sensor", lambda: price_sensor_dump(hass, coordinator, entry.options)),
+        ("wallbox", lambda: wallbox_dump(coordinator)),
+    ):
+        try:
+            data[key] = build()
+        except Exception as err:  # noqa: BLE001 — dump must not fail on one section
+            data[key] = {"error": repr(err)}
     data["debug_log"] = list(getattr(coordinator, "debug_log", []) or [])
     data["last_action"] = dict(getattr(coordinator, "last_action_info", {}) or {})
     data["hp_history"] = list(getattr(coordinator, "_hp_history", []) or [])

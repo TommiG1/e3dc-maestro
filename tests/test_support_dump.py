@@ -96,3 +96,62 @@ def test_price_plan_dump_has_rows_and_pv_sources() -> None:
     assert out["pv_profile_found"] == {"today": False, "tomorrow": False, "history": True}
     assert out["rows"][0]["pv_kwh"] == 0.2
     assert out["ceiling_pct"] == 95.0
+
+
+def _wallbox_coordinator(**kw) -> SimpleNamespace:
+    from custom_components.e3dc_maestro.control_engine import MaestroParams, MaestroState
+
+    state = MaestroState(
+        soc=50, pv_power=0, house_power=800, grid_power=0, battery_power=0, wallbox_price=0.18,
+    )
+    base = dict(
+        data={"state": state},
+        current_price=None,
+        _params=MaestroParams(
+            wallbox_enabled=True, wallbox_mode="solar_grid", wallbox_max_price=0.20,
+            wallbox_phases=1, wallbox_max_current=16,
+        ),
+        _wallbox_plugged=True,
+        _last_wallbox_current=16.0,
+        _wallbox_history=[{"kind": "start"}],
+    )
+    base.update(kw)
+    return SimpleNamespace(**base)
+
+
+def _price_entry() -> SimpleNamespace:
+    return SimpleNamespace(
+        title="Maestro", entry_id="abc", version=4, domain="e3dc_maestro",
+        options={"price_sensor": "sensor.strompreis"},
+    )
+
+
+def test_dump_shows_sensor_price_and_wallbox_reason() -> None:
+    import json
+    from datetime import datetime, timezone
+
+    changed = datetime(2026, 12, 24, 1, tzinfo=timezone.utc)
+    st = SimpleNamespace(
+        state="0.18", attributes={"unit_of_measurement": "€/kWh"}, last_changed=changed,
+    )
+    hass = SimpleNamespace(states=SimpleNamespace(get=lambda _eid: st))
+    dump = build_support_dump(hass, _price_entry(), _wallbox_coordinator())
+    assert dump["price_sensor"] == {
+        "entity_id": "sensor.strompreis",
+        "state": "0.18",
+        "unit": "€/kWh",
+        "last_changed": changed.isoformat(),
+        "price_battery": None,
+        "price_wallbox": 0.18,
+    }
+    assert dump["wallbox"]["explanation"].startswith("Solar + Netz: Preis 18 ct unter Grenze 20 ct")
+    assert dump["wallbox"]["history"] == [{"kind": "start"}]
+    json.dumps({k: dump[k] for k in ("price_sensor", "wallbox")})
+
+
+def test_dump_survives_missing_sensor_and_broken_wallbox() -> None:
+    hass = SimpleNamespace(states=SimpleNamespace(get=lambda _eid: None))
+    dump = build_support_dump(hass, _price_entry(), _wallbox_coordinator(_params=None))
+    assert dump["price_sensor"]["state"] is None
+    assert "error" in dump["wallbox"]
+    assert dump["debug_log"] == []

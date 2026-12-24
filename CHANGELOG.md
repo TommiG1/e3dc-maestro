@@ -9,6 +9,9 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
+### Geändert
+- **Debug-Download zeigt Preis und Wallbox.** Die Datei enthält jetzt den aktuellen Wert des Preis-Sensors, den Preis für Akku und Wallbox sowie den Wallbox-Status mit Begründung und Verlauf.
+
 ---
 
 ## [0.8.0-beta.6] – Regler ohne Verstellen beim Scrollen, Nachtladen mit HT und NT (2026-12-24)
