@@ -9,6 +9,12 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
+---
+
+## [0.8.0-beta.7] – Debug-Download mit Strompreis und Wallbox-Status (2026-12-24)
+
+Beta nach 0.8.0-beta.6. Ausführlich: [docs/release-notes/v0.8.0-beta.7.md](docs/release-notes/v0.8.0-beta.7.md).
+
 ### Geändert
 - **Debug-Download zeigt Preis und Wallbox.** Die Datei enthält jetzt den aktuellen Wert des Preis-Sensors, den Preis für Akku und Wallbox sowie den Wallbox-Status mit Begründung und Verlauf.
 
