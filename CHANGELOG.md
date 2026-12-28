@@ -9,6 +9,9 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
+### Behoben
+- **Einrichtung scheitert nicht mehr am Standort.** Liefert Home Assistant die Koordinaten des Zuhauses als Text, brach Maestro mit „must be real number, not str“ ab. Die Werte werden jetzt in Zahlen umgewandelt.
+
 ---
 
 ## [0.8.0-beta.7] – Debug-Download mit Strompreis und Wallbox-Status (2026-12-24)

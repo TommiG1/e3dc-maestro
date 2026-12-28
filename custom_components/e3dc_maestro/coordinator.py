@@ -233,9 +233,10 @@ class E3DCMaestroCoordinator(
         )
         self.entry = entry
         self._params = _params_from_options(opts)
-        # Always use HA's configured location for astro calculations
-        self._params.astro_latitude = hass.config.latitude
-        self._params.astro_longitude = hass.config.longitude
+        # Always use HA's configured location for astro calculations.
+        # Some installations deliver the coordinates as strings.
+        self._params.astro_latitude = float(hass.config.latitude)
+        self._params.astro_longitude = float(hass.config.longitude)
 
         # Runtime state. The master switch is stored in options so a restart
         # keeps the last position instead of turning control back on.
