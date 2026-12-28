@@ -497,6 +497,7 @@ WARUM_LANGS = ("de", "en")
 _TERM_UNITS: dict[str, str] = {
     "soc": "%", "morning_cap_soc": "%", "hard_soc_limit": "%",
     "fast_charge_floor_soc": "%", "delay_min_soc": "%", "fixed_reserve_soc": "%",
+    "reserve_winter_percent": "%", "reserve_equinox_percent": "%",
     "lower_corridor": "%", "morning_unload_start_soc": "%", "morning_unload_soc": "%",
     "min_charge_power": "W", "wallbox_discharge_guard_threshold_w": "W",
     "wallbox_max_price": "€/kWh",
@@ -541,6 +542,14 @@ TERM_TEXT: dict[str, dict[str, tuple[str, str]]] = {
     "fixed_reserve_soc": {
         "de": ("SoC {a} liegt unter der festen Reserve von {e}", "SoC {a} liegt über der festen Reserve von {e}"),
         "en": ("SoC {a} is below the fixed reserve of {e}", "SoC {a} is above the fixed reserve of {e}"),
+    },
+    "seasonal_reserve_enabled": {
+        "de": ("Die saisonale Notstromreserve ist ausgeschaltet", "Die saisonale Notstromreserve ist aktiv"),
+        "en": ("Seasonal emergency reserve is disabled", "Seasonal emergency reserve is enabled"),
+    },
+    "reserve_winter_percent": {
+        "de": ("Die saisonale Reserve muss nicht nachgeladen werden", "SoC liegt unter der saisonalen Reserve, Nachladung aktiv"),
+        "en": ("Seasonal reserve does not need recharging", "SoC is below seasonal reserve, recharging active"),
     },
     "lower_corridor": {
         "de": ("SoC {a} liegt nicht über dem unteren Korridor von {e}", "SoC {a} liegt über dem unteren Korridor von {e}"),
@@ -1005,6 +1014,14 @@ TUNABLE_META: dict[str, dict[str, Any]] = {
     "fixed_reserve_soc": {
         "min": 0, "max": 80, "step": 1, "unit": "%",
         "label_de": "Feste Reserve", "label_en": "Fixed reserve SoC",
+    },
+    "reserve_winter_percent": {
+        "min": 0, "max": 80, "step": 1, "unit": "%",
+        "label_de": "Saisonale Reserve Winter", "label_en": "Seasonal reserve winter",
+    },
+    "reserve_equinox_percent": {
+        "min": 0, "max": 80, "step": 1, "unit": "%",
+        "label_de": "Saisonale Reserve Sommer/Übergang", "label_en": "Seasonal reserve summer/equinox",
     },
     "lower_corridor": {
         "min": 0, "max": 5000, "step": 50, "unit": "W",

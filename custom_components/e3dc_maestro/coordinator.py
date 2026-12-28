@@ -105,6 +105,7 @@ from .control_engine import (
     forward_looking_charge_target as _forward_looking_charge_target,
     manual_reserve_soc,
     reserve_band,
+    seasonal_effective_reserve_soc,
     storm_reserve_soc,
     wallbox_mode_of,
     wallbox_waiting_state,
@@ -897,7 +898,8 @@ class E3DCMaestroCoordinator(
 
         # A1: SoC hysteresis – only update _stable_soc when change exceeds dead-band
         hysteresis = self._params.soc_hysteresis_percent
-        held_reserves = [manual_reserve_soc(self._params)]
+        seasonal_res, _ = seasonal_effective_reserve_soc(state_data, self._params, now)
+        held_reserves = [manual_reserve_soc(self._params), seasonal_res]
         if self._params.storm_grid_charge_enabled:
             held_reserves.append(storm_reserve_soc(state_data, self._params))
         self._stable_soc = dampened_soc(
@@ -910,6 +912,7 @@ class E3DCMaestroCoordinator(
             ),
             charge_target=self._params.charge_target,
         )
+
         # Feed dampened SoC to rule engine
         state_data = dataclasses.replace(state_data, soc=self._stable_soc)
 

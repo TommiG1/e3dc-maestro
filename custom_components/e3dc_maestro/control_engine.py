@@ -1593,6 +1593,18 @@ def manual_reserve_soc(params: MaestroParams) -> float | None:
     return max(0.0, min(100.0, float(params.fixed_reserve_soc)))
 
 
+def seasonal_effective_reserve_soc(
+    state: MaestroState, params: MaestroParams, now: datetime
+) -> tuple[float | None, str]:
+    """Seasonal or adaptive emergency reserve (%) and its source when active."""
+    if not params.seasonal_reserve_enabled or params.fixed_reserve_enabled:
+        return None, ""
+    adaptive = adaptive_emergency_reserve_soc(state, params)
+    if adaptive is not None:
+        return adaptive, "verbrauchsadaptiv"
+    return seasonal_reserve_soc(now, params), "saisonal"
+
+
 def storm_reserve_soc(state: MaestroState, params: MaestroParams) -> float | None:
     """Unwetterreserve (%) während einer relevanten Warnung, sonst None."""
     if not params.storm_reserve_enabled or not state.storm_warning:
@@ -1702,13 +1714,14 @@ def reserve_hold_soc(
 ) -> float | None:
     """SoC (%) up to which the reserve locks discharge; None = no reserve.
 
-    Grid-charged reserves (fixed, storm with grid charge) hold a hysteresis
+    Grid-charged reserves (fixed, seasonal, storm with grid charge) hold a hysteresis
     band above the reserve, all others lock at the reserve itself.
     """
     reserve, _ = effective_reserve(state, params, now)
     if reserve is None:
         return None
-    charged = [manual_reserve_soc(params)]
+    seasonal_res, _ = seasonal_effective_reserve_soc(state, params, now)
+    charged = [manual_reserve_soc(params), seasonal_res]
     if params.storm_grid_charge_enabled:
         charged.append(storm_reserve_soc(state, params))
     return max(
@@ -2220,9 +2233,9 @@ def _decide_core(
     # die Gates weiter unten erreichbar bleiben.
     # Ohne anstehende Netzladung (Ziel 0 oder erreicht, Grenze erschöpft)
     # bleibt die Reserve geschützt.
-    # Grid-charged reserves (fixed, storm with grid charge) charge from below
-    # the reserve up to one SoC-hysteresis band above it; that band is held by
-    # 4.reserve.protection without any remembered state (Issue #69).
+    # Grid-charged reserves (fixed, seasonal, storm with grid charge) charge
+    # from below the reserve up to one SoC-hysteresis band above it; that band
+    # is held by 4.reserve.protection without any remembered state (Issue #69).
     _reserve_hyst = params.soc_hysteresis_percent
     manual_reserve = manual_reserve_soc(params)
     if manual_reserve is not None:
@@ -2248,6 +2261,39 @@ def _decide_core(
                 phase=PHASE_RESERVE_PROTECTION,
                 reason=(
                     f"Notstromreserve {manual_reserve:.0f}% (fest), SoC {state.soc:.0f}% – "
+                    f"Netzladung bis {charge_until:.0f}%, {params.max_charge_power:.0f} W"
+                ),
+                power_mode=POWER_MODE_CHARGE,
+                charge_power_limit=params.max_charge_power,
+                discharge_power_limit=0.0,
+                target_soc=charge_until,
+                target_charge_power=params.max_charge_power,
+                trace=trace,
+            )
+    seasonal_res, seasonal_src = seasonal_effective_reserve_soc(state, params, now)
+    if seasonal_res is not None:
+        charge_until = reserve_band(seasonal_res, _reserve_hyst)[1]
+        gate = eval_gate(
+            "4.reserve.seasonal_charge",
+            term("seasonal_reserve_enabled", params.seasonal_reserve_enabled, op=is_true),
+            term(
+                "reserve_charge_due",
+                reserve_grid_charge_due(
+                    state.soc,
+                    seasonal_res,
+                    _reserve_hyst,
+                    previous_reserve_charging=previous_reserve_charging,
+                ),
+                op=is_true,
+                setting_key="reserve_winter_percent",
+            ),
+        )
+        trace.record(gate)
+        if gate.result:
+            return MaestroDecision(
+                phase=PHASE_RESERVE_PROTECTION,
+                reason=(
+                    f"Notstromreserve {seasonal_res:.0f}% ({seasonal_src}), SoC {state.soc:.0f}% – "
                     f"Netzladung bis {charge_until:.0f}%, {params.max_charge_power:.0f} W"
                 ),
                 power_mode=POWER_MODE_CHARGE,
