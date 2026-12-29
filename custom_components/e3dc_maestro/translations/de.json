@@ -65,6 +65,7 @@
           "seasonal_reserve_enabled": "Saisonale Notstromreserve aktivieren",
           "reserve_winter_percent": "Reserve Winter (% SoC)",
           "reserve_equinox_percent": "Reserve Sommer (% SoC)",
+		  "seasonal_grid_charge_enabled": "Saisonale Reserve aus dem Netz laden",
           "adaptive_reserve_enabled": "Verbrauchsadaptive Reserve aktivieren",
           "adaptive_reserve_lookback_days": "Adaptive Reserve – Lookback (Tage)",
           "adaptive_reserve_min_days": "Adaptive Reserve – Mindestdaten (Tage)",
@@ -379,6 +380,7 @@
           "seasonal_reserve_enabled": "Saisonale Notstromreserve aktivieren",
           "reserve_winter_percent": "Reserve Winter (% SoC)",
           "reserve_equinox_percent": "Reserve Sommer (% SoC)",
+		  "seasonal_grid_charge_enabled": "Saisonale Reserve aus dem Netz laden",
           "adaptive_reserve_enabled": "Verbrauchsadaptive Reserve aktivieren",
           "adaptive_reserve_lookback_days": "Adaptive Reserve – Lookback (Tage)",
           "adaptive_reserve_min_days": "Adaptive Reserve – Mindestdaten (Tage)",
@@ -868,6 +870,9 @@
       },
       "seasonal_reserve_enabled": {
         "name": "Saisonale Notstromreserve"
+      },
+      "seasonal_grid_charge_enabled": {
+        "name": "Saisonale Reserve aus dem Netz laden"
       },
       "adaptive_reserve_enabled": {
         "name": "Adaptive Reserve (Verbrauchsmittel)"

@@ -21,6 +21,7 @@ from custom_components.e3dc_maestro.control_engine import (
     adaptive_ht_reserve_soc,
     effective_reserve,
     reserve_floor_soc,
+    reserve_hold_soc,
     low_slot_grid_charge_target,
     low_yield_coverage_ratio,
     P50_FALLBACK_FACTOR,
@@ -1004,6 +1005,86 @@ class TestSeasonalReserve:
         )
         decision = decide(state, p, _now(12, 21, 9))
         assert decision.phase != PHASE_RESERVE_PROTECTION
+
+    def test_seasonal_grid_charge_needs_own_switch(self):
+        """Ohne seasonal_grid_charge_enabled wird nur gesperrt; mit Schalter aus dem Netz geladen."""
+        p = self._reserve_params()  # seasonal_grid_charge_enabled=False (Default)
+        state = MaestroState(
+            soc=25, pv_power=0, house_power=500, grid_power=500, battery_power=0,
+        )
+        # Schalter aus: kein Netzladen, Hold exakt auf Reserve (30 %)
+        d = decide(state, p, _now(12, 21, 14))
+        assert d.phase == PHASE_RESERVE_PROTECTION
+        assert d.power_mode == POWER_MODE_NORMAL
+        assert d.charge_power_limit is None
+        assert d.discharge_power_limit == 0.0
+        assert reserve_hold_soc(state, p, _now(12, 21, 14)) == pytest.approx(30.0, abs=0.5)
+
+        # Schalter an: aktives Netzladen bis Reserve + Hysterese (32 %)
+        p_charge = dataclasses.replace(p, seasonal_grid_charge_enabled=True, soc_hysteresis_percent=2.0)
+        d_charge = decide(state, p_charge, _now(12, 21, 14))
+        assert d_charge.phase == PHASE_RESERVE_PROTECTION
+        assert d_charge.power_mode == POWER_MODE_CHARGE
+        assert d_charge.charge_power_limit == p_charge.max_charge_power
+        assert d_charge.discharge_power_limit == 0.0
+        assert d_charge.target_soc == pytest.approx(32.0, abs=0.5)
+        assert reserve_hold_soc(state, p_charge, _now(12, 21, 14)) == pytest.approx(32.0, abs=0.5)
+
+    def test_seasonal_grid_charge_continues_up_to_band_top(self):
+        """Nachladung läuft im Hysterese-Band weiter und endet an der Oberkante."""
+        p = dataclasses.replace(
+            self._reserve_params(),
+            seasonal_grid_charge_enabled=True,
+            reserve_winter_percent=30,
+            soc_hysteresis_percent=2.0,
+        )
+        # Im Band (31 %) mit laufender Ladung -> lädt weiter bis 32 %
+        s_mid = MaestroState(soc=31, pv_power=0, house_power=500, grid_power=0, battery_power=0)
+        d_mid = decide(s_mid, p, _now(12, 21, 14), previous_reserve_charging=True)
+        assert d_mid.power_mode == POWER_MODE_CHARGE
+        assert d_mid.target_soc == pytest.approx(32.0, abs=0.5)
+
+        # Obergrenze erreicht (32 %) -> stoppt Netzladung, hält Entladesperre
+        s_top = MaestroState(soc=32, pv_power=0, house_power=500, grid_power=0, battery_power=0)
+        d_top = decide(s_top, p, _now(12, 21, 14), previous_reserve_charging=True)
+        assert d_top.phase == PHASE_RESERVE_PROTECTION
+        assert d_top.power_mode == POWER_MODE_NORMAL
+        assert d_top.discharge_power_limit == 0.0
+
+    def test_adaptive_reserve_grid_charge_switch_on_and_off(self):
+        """Verbrauchsadaptive Reserve lädt ebenfalls nur bei aktivem Schalter nach."""
+        # 800 W * 24 h * 1.3 = 24.96 kWh / 100 kWh = 24.96 % (unter Winterkurve 30 %)
+        p_base = dataclasses.replace(
+            self._reserve_params(),
+            adaptive_reserve_enabled=True,
+            adaptive_reserve_min_days=7,
+            adaptive_reserve_safety_factor=1.3,
+            battery_capacity_kwh=100.0,
+            soc_hysteresis_percent=2.0,
+        )
+        state = MaestroState(
+            soc=22.0,
+            pv_power=0,
+            house_power=800,
+            grid_power=800,
+            battery_power=0,
+            consumption_avg_w_24h=800.0,
+            consumption_data_days=14,
+        )
+
+        # Schalter aus -> keine Netzladung
+        d_off = decide(state, p_base, _now(12, 21, 14))
+        assert d_off.phase == PHASE_RESERVE_PROTECTION
+        assert d_off.power_mode == POWER_MODE_NORMAL
+
+        # Schalter an -> Netzladung bis ~26.96 %, Begründung nennt verbrauchsadaptiv
+        p_on = dataclasses.replace(p_base, seasonal_grid_charge_enabled=True)
+        d_on = decide(state, p_on, _now(12, 21, 14))
+        assert d_on.phase == PHASE_RESERVE_PROTECTION
+        assert d_on.power_mode == POWER_MODE_CHARGE
+        assert d_on.target_soc == pytest.approx(26.96, abs=0.1)
+        assert "verbrauchsadaptiv" in d_on.reason
+
 
 
 # ──────────────────────────────────────────────────────────────────────────────

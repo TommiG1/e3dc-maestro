@@ -331,6 +331,7 @@ CONF_PV_SNOW_SINCE = "pv_snow_since"
 
 # Config entry keys – seasonal emergency reserve (B1)
 CONF_SEASONAL_RESERVE_ENABLED = "seasonal_reserve_enabled"  # bool
+CONF_SEASONAL_GRID_CHARGE_ENABLED = "seasonal_grid_charge_enabled"  # bool
 CONF_FIXED_RESERVE_ENABLED = "fixed_reserve_enabled"        # bool, feste Reserve aus dem Cockpit
 CONF_FIXED_RESERVE_SOC = "fixed_reserve_soc"                # % SoC der festen Reserve
 CONF_RESERVE_WINTER_PERCENT = "reserve_winter_percent"       # % SoC at winter solstice
@@ -583,6 +584,7 @@ DEFAULT_FAST_CHARGE_FLOOR_ENABLED = False
 DEFAULT_FAST_CHARGE_FLOOR_SOC = 40.0
 DEFAULT_SOC_HYSTERESIS_PERCENT = 2.0
 DEFAULT_CHARGE_RAMP_W_PER_CYCLE = 200
+DEFAULT_SEASONAL_GRID_CHARGE_ENABLED = False
 DEFAULT_RESERVE_WINTER_PERCENT = 30
 DEFAULT_RESERVE_EQUINOX_PERCENT = 15
 DEFAULT_ADAPTIVE_RESERVE_ENABLED = False

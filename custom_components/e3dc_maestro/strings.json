@@ -65,6 +65,7 @@
           "seasonal_reserve_enabled": "Enable seasonal backup reserve",
           "reserve_winter_percent": "Reserve winter (% SoC)",
           "reserve_equinox_percent": "Reserve summer (% SoC)",
+		  "seasonal_grid_charge_enabled": "Charge seasonal reserve from grid",
           "adaptive_reserve_enabled": "Enable consumption-adaptive reserve",
           "adaptive_reserve_lookback_days": "Adaptive reserve – lookback (days)",
           "adaptive_reserve_min_days": "Adaptive reserve – minimum data (days)",
@@ -377,6 +378,7 @@
           "seasonal_reserve_enabled": "Enable seasonal backup reserve",
           "reserve_winter_percent": "Reserve winter (% SoC)",
           "reserve_equinox_percent": "Reserve summer (% SoC)",
+		  "seasonal_grid_charge_enabled": "Charge seasonal reserve from grid",
           "adaptive_reserve_enabled": "Enable consumption-adaptive reserve",
           "adaptive_reserve_lookback_days": "Adaptive reserve – lookback (days)",
           "adaptive_reserve_min_days": "Adaptive reserve – minimum data (days)",
@@ -858,6 +860,9 @@
       },
       "seasonal_reserve_enabled": {
         "name": "Seasonal backup reserve"
+      },
+      "seasonal_grid_charge_enabled": {
+        "name": "Charge seasonal reserve from grid"
       },
       "adaptive_reserve_enabled": {
         "name": "Adaptive reserve (consumption average)"

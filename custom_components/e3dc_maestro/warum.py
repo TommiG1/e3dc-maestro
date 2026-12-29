@@ -497,7 +497,7 @@ WARUM_LANGS = ("de", "en")
 _TERM_UNITS: dict[str, str] = {
     "soc": "%", "morning_cap_soc": "%", "hard_soc_limit": "%",
     "fast_charge_floor_soc": "%", "delay_min_soc": "%", "fixed_reserve_soc": "%",
-    "reserve_winter_percent": "%", "reserve_equinox_percent": "%",
+    "reserve_winter_percent": "%",
     "lower_corridor": "%", "morning_unload_start_soc": "%", "morning_unload_soc": "%",
     "min_charge_power": "W", "wallbox_discharge_guard_threshold_w": "W",
     "wallbox_max_price": "€/kWh",
@@ -546,6 +546,10 @@ TERM_TEXT: dict[str, dict[str, tuple[str, str]]] = {
     "seasonal_reserve_enabled": {
         "de": ("Die saisonale Notstromreserve ist ausgeschaltet", "Die saisonale Notstromreserve ist aktiv"),
         "en": ("Seasonal emergency reserve is disabled", "Seasonal emergency reserve is enabled"),
+    },
+    "seasonal_grid_charge_enabled": {
+        "de": ("Netzladen der Notstromreserve ist aus", "Die Notstromreserve wird aus dem Netz nachgeladen"),
+        "en": ("Grid recharge for reserve is off", "The emergency reserve is being recharged from the grid"),
     },
     "reserve_winter_percent": {
         "de": ("Die saisonale Reserve muss nicht nachgeladen werden", "SoC liegt unter der saisonalen Reserve, Nachladung aktiv"),
@@ -1018,10 +1022,6 @@ TUNABLE_META: dict[str, dict[str, Any]] = {
     "reserve_winter_percent": {
         "min": 0, "max": 80, "step": 1, "unit": "%",
         "label_de": "Saisonale Reserve Winter", "label_en": "Seasonal reserve winter",
-    },
-    "reserve_equinox_percent": {
-        "min": 0, "max": 80, "step": 1, "unit": "%",
-        "label_de": "Saisonale Reserve Sommer/Übergang", "label_en": "Seasonal reserve summer/equinox",
     },
     "lower_corridor": {
         "min": 0, "max": 5000, "step": 50, "unit": "W",

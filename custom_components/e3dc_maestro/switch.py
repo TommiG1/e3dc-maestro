@@ -11,7 +11,8 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
-    CONF_ADAPTIVE_RESERVE_ENABLED,
+    
+CONF_ADAPTIVE_RESERVE_ENABLED,
     CONF_ADVANCED_CORRIDOR,
     CONF_CURTAILMENT_GUARD_ENABLED,
     CONF_EVCC_ENABLED,
@@ -46,6 +47,7 @@ from .const import (
     CONF_PV_BIAS_CORRECTION_ENABLED,
     CONF_PV_FORECAST_ENABLED,
     CONF_SEASONAL_RESERVE_ENABLED,
+    CONF_SEASONAL_GRID_CHARGE_ENABLED,
     CONF_FIXED_RESERVE_ENABLED,
     CONF_STORM_GRID_CHARGE_ENABLED,
     CONF_STORM_RESERVE_ENABLED,
@@ -246,6 +248,14 @@ SWITCH_DESCRIPTIONS: tuple[MaestroSwitchDescription, ...] = (
         param_key=CONF_SEASONAL_RESERVE_ENABLED,
         on_fn=lambda coord: coord.update_param(CONF_SEASONAL_RESERVE_ENABLED, True),
         off_fn=lambda coord: coord.update_param(CONF_SEASONAL_RESERVE_ENABLED, False),
+    ),
+    MaestroSwitchDescription(
+        key=CONF_SEASONAL_GRID_CHARGE_ENABLED,
+        name="Saisonale Reserve aus dem Netz laden",
+        icon="mdi:transmission-tower",
+        param_key=CONF_SEASONAL_GRID_CHARGE_ENABLED,
+        on_fn=lambda coord: coord.update_param(CONF_SEASONAL_GRID_CHARGE_ENABLED, True),
+        off_fn=lambda coord: coord.update_param(CONF_SEASONAL_GRID_CHARGE_ENABLED, False),
     ),
     # Phase D: verbrauchsadaptive Reserve
     MaestroSwitchDescription(

@@ -171,6 +171,7 @@ PHASE_WINNING_GATES = {
     "feed_in_limit": {"3.feed_in.trigger", "3.feed_in.hold"},
     "reserve_protection": {
         "4.reserve.manual_charge",
+        "4.reserve.seasonal_charge",
         "4.reserve.storm_charge",
         "4.reserve.protection",
     },
@@ -305,3 +306,33 @@ def test_corridor_pause_and_spreading_traces():
     ):
         _, d = _run(case_id)
         assert d.trace.winning_gate == expected
+
+def test_seasonal_reserve_charge_winning_gate():
+    p = MaestroParams(
+        **{
+            **DEFAULT_PARAMS.__dict__,
+            "ht_enabled": False,
+            "seasonal_reserve_enabled": True,
+            "seasonal_grid_charge_enabled": True,
+            "reserve_winter_percent": 30.0,
+            "soc_hysteresis_percent": 2.0,
+        }
+    )
+    # SoC unter Reserve mit aktivem Schalter -> 4.reserve.seasonal_charge gewinnt
+    d_charge = decide(_state(25.0), p, _now(12, 21, 12))
+    assert d_charge.trace.winning_gate == "4.reserve.seasonal_charge"
+    gate = next(g for g in d_charge.trace.gates if g.name == "4.reserve.seasonal_charge")
+    assert all(t.passed for t in gate.terms)
+
+    # Schalter aus -> 4.reserve.seasonal_charge schlägt fehl, 4.reserve.protection gewinnt
+    p_off = replace(p, seasonal_grid_charge_enabled=False)
+    d_off = decide(_state(25.0), p_off, _now(12, 21, 12))
+    assert d_off.trace.winning_gate == "4.reserve.protection"
+    gate_off = next(g for g in d_off.trace.gates if g.name == "4.reserve.seasonal_charge")
+    assert gate_off.result is False
+    assert gate_off.terms[0].name == "seasonal_grid_charge_enabled"
+    assert gate_off.terms[0].passed is False
+
+    # Im Hysterese-Band ohne vorherige Ladung -> 4.reserve.protection gewinnt
+    d_band = decide(_state(31.0), p, _now(12, 21, 12), previous_reserve_charging=False)
+    assert d_band.trace.winning_gate == "4.reserve.protection"

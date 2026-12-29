@@ -235,6 +235,7 @@ class MaestroParams:
     seasonal_reserve_enabled: bool = False
     reserve_winter_percent: float = 30
     reserve_equinox_percent: float = 15
+    seasonal_grid_charge_enabled: bool = False
     # Phase D: consumption-adaptive reserves (override static seasonal/HT-min when
     # enough recorder history is available). Default off → legacy behaviour.
     adaptive_reserve_enabled: bool = False
@@ -1690,22 +1691,26 @@ def reserve_grid_charge_due(
 def effective_reserve(
     state: MaestroState, params: MaestroParams, now: datetime
 ) -> tuple[float | None, str]:
-    """Wirksame Notstromreserve (%) und ihre Quelle; None = keine Reserve.
+    """Höchste aktuell aktive Reserve (%) und ihre Quelle, sonst (None, '')."""
+    reserve: float | None = None
+    source = ""
 
-    Die feste Reserve ersetzt saisonale und adaptive. Eine Unwetterwarnung hebt
-    das Ergebnis an, senkt es aber nie.
-    """
-    reserve = manual_reserve_soc(params)
-    source = "fest"
-    if reserve is None and params.seasonal_reserve_enabled:
-        adaptive = adaptive_emergency_reserve_soc(state, params)
-        if adaptive is not None:
-            reserve, source = adaptive, "verbrauchsadaptiv"
-        else:
-            reserve, source = seasonal_reserve_soc(now, params), "saisonal"
+    manual = manual_reserve_soc(params)
+    if manual is not None:
+        reserve = manual
+        source = "fest"
+
+    if reserve is None:
+        seasonal, seasonal_src = seasonal_effective_reserve_soc(state, params, now)
+        if seasonal is not None:
+            reserve = seasonal
+            source = seasonal_src
+
     storm = storm_reserve_soc(state, params)
     if storm is not None and (reserve is None or storm > reserve):
-        return storm, f"Unwetter: {state.storm_warning}"
+        reserve = storm
+        source = "unwetter"
+
     return reserve, source
 
 
@@ -1714,14 +1719,17 @@ def reserve_hold_soc(
 ) -> float | None:
     """SoC (%) up to which the reserve locks discharge; None = no reserve.
 
-    Grid-charged reserves (fixed, seasonal, storm with grid charge) hold a hysteresis
+    Grid-charged reserves (fixed, seasonal/storm with grid charge) hold a hysteresis
     band above the reserve, all others lock at the reserve itself.
     """
     reserve, _ = effective_reserve(state, params, now)
     if reserve is None:
         return None
     seasonal_res, _ = seasonal_effective_reserve_soc(state, params, now)
-    charged = [manual_reserve_soc(params), seasonal_res]
+    charged = [manual_reserve_soc(params)]
+    if params.seasonal_grid_charge_enabled:
+        s_soc, _ = seasonal_effective_reserve_soc(state, params, now)
+        charged.append(s_soc)
     if params.storm_grid_charge_enabled:
         charged.append(storm_reserve_soc(state, params))
     return max(
