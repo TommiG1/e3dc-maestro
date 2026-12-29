@@ -18,6 +18,7 @@ from .energyforecast import API_URL, day_ahead_known_until, extend_horizon, slot
 from .grid_charge_strategy import plan_tuning
 from .control_engine import PricePlanAction, reserve_floor_soc as _reserve_floor_soc
 from .modul3 import add_modul3_to_horizon, fixed_price_horizon, parse_modul3_profile
+from .octopus_germany_prices import includes_grid_fee, read_octopus_germany
 from .octopus_prices import merge_octopus_rate_attrs, related_octopus_rate_entity_ids
 from .ostrom_prices import normalize_ostrom_curve_attrs
 from .price_curve import PriceHorizon, price_at, read_price_horizon
@@ -120,7 +121,9 @@ class CoordinatorPricePlanMixin:
                 return float(st.state)
             except (TypeError, ValueError):
                 pass
-        return price_at(self._price_curve_attrs(sensor_id), now)
+        attrs = self._price_curve_attrs(sensor_id)
+        octopus = read_octopus_germany(attrs, now)
+        return price_at({"prices": octopus.slots} if octopus else attrs, now)
 
     async def _async_price_horizon(self, now: datetime) -> PriceHorizon | None:
         """Preiskurve ab jetzt aus dem Preis-Sensor (oder der Tibber-Aktion).
@@ -134,7 +137,18 @@ class CoordinatorPricePlanMixin:
             return None
         st = self.hass.states.get(sensor_id)
         attrs = self._price_curve_attrs(sensor_id)
-        horizon = read_price_horizon(attrs, now)
+        octopus = read_octopus_germany(attrs, now)
+        if octopus is not None:
+            horizon = read_price_horizon({"prices": octopus.slots}, now)
+            if octopus.repeats_daily:
+                # Zeittarif: Preise stehen fest, keine Börsenprognose anhängen.
+                if includes_grid_fee(attrs):
+                    return horizon
+                return add_modul3_to_horizon(
+                    horizon, parse_modul3_profile(self.entry.options), now
+                )
+        else:
+            horizon = read_price_horizon(attrs, now)
         if horizon is None:
             ostrom_attrs = normalize_ostrom_curve_attrs(attrs)
             if ostrom_attrs:
@@ -154,6 +168,8 @@ class CoordinatorPricePlanMixin:
         if provider_end > cutoff:
             provider_until = cutoff
         self._price_provider_until = provider_until
+        if includes_grid_fee(attrs):
+            return horizon
         # §14a Modul 3: Netzentgelt-Schicht auf die fertige Kurve (inkl. Forecast).
         modul3 = parse_modul3_profile(self.entry.options)
         return add_modul3_to_horizon(horizon, modul3, now)

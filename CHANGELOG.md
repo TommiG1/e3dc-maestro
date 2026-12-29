@@ -10,6 +10,8 @@ einen eigenen Versionsabschnitt verschieben.
 ## [Unreleased]
 
 ### Neu
+- **Octopus Germany mit Modul 3 direkt als Preisquelle.** Der Sensor „Electricity Price with Variable Grid Fee“ liefert jetzt auch die Preise des ganzen Tages für den Preisplan. Bei Tarifen mit festen Zeiten wie Octopus Go plant Maestro damit über Mitternacht hinaus. Das Netzentgelt wird nicht doppelt gezählt, auch wenn „Modul 3 nutzen“ an ist.
+- **Octopus Heat und Go ohne Modul 3 im Preisplan.** Aus dem Sensor „Electricity Price“ von Octopus Germany liest Maestro jetzt die festen Zeitfenster mit ihren Preisen und plant damit die nächsten 48 Stunden. Bisher fehlte dem Preisplan dort die Preiskurve.
 - **Saisonale Notstromreserve aus dem Netz nachladen.** Der neue Schalter „Saisonale Reserve aus dem Netz laden“ füllt den Akku wieder auf, wenn er unter die saisonale oder adaptive Reserve fällt. Geladen wird mit voller Leistung bis zur SoC-Hysterese über der Reserve, bei 30 % und 2 % Hysterese also bis 32 %, unabhängig vom Strompreis und von der Grenze „Max. Netzladung/Tag“. Der Schalter steht unter Einstellungen → Sicherheit und in der Live-Ansicht unter „Akku-Steuerung“. Er ist ab Werk aus, dann bleibt alles wie bisher. Danke an @blue-bean für den Beitrag ([PR #72](https://github.com/TommiG1/e3dc-maestro/pull/72)).
 
 ### Behoben
