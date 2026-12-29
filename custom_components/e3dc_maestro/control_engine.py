@@ -2283,7 +2283,7 @@ def _decide_core(
         charge_until = reserve_band(seasonal_res, _reserve_hyst)[1]
         gate = eval_gate(
             "4.reserve.seasonal_charge",
-            term("seasonal_reserve_enabled", params.seasonal_reserve_enabled, op=is_true),
+            term("seasonal_grid_charge_enabled", params.seasonal_grid_charge_enabled, op=is_true),
             term(
                 "reserve_charge_due",
                 reserve_grid_charge_due(
@@ -2293,7 +2293,7 @@ def _decide_core(
                     previous_reserve_charging=previous_reserve_charging,
                 ),
                 op=is_true,
-                setting_key="reserve_winter_percent",
+                setting_key="seasonal_grid_charge_enabled",
             ),
         )
         trace.record(gate)
