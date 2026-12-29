@@ -543,12 +543,12 @@ TERM_TEXT: dict[str, dict[str, tuple[str, str]]] = {
         "en": ("SoC {a} is below the fixed reserve of {e}", "SoC {a} is above the fixed reserve of {e}"),
     },
     "seasonal_grid_charge_enabled": {
-        "de": ("Netzladen der Notstromreserve ist aus", "Die Notstromreserve wird aus dem Netz nachgeladen"),
-        "en": ("Grid recharge for reserve is off", "The emergency reserve is being recharged from the grid"),
+        "de": ("Netzladen der Notstromreserve ist aus", "Netzladen der Notstromreserve ist an"),
+        "en": ("Grid recharge for the emergency reserve is off", "Grid recharge for the emergency reserve is on"),
     },
     "reserve_charge_due": {
-        "de": ("Notstromreserve muss nicht nachgeladen werden" / "Die Notstromreserve wird aus dem Netz nachgeladen"),
-        "en": ("Emergency reserve does not require recharging", "The emergency reserve is being recharged from the grid"),
+        "de": ("Die Notstromreserve muss nicht nachgeladen werden", "Die Notstromreserve muss nachgeladen werden"),
+        "en": ("The emergency reserve does not need recharging", "The emergency reserve needs recharging"),
     },
     "lower_corridor": {
         "de": ("SoC {a} liegt nicht über dem unteren Korridor von {e}", "SoC {a} liegt über dem unteren Korridor von {e}"),
