@@ -9,6 +9,9 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
+### Neu
+- **Saisonale Notstromreserve aus dem Netz nachladen.** Der neue Schalter „Saisonale Reserve aus dem Netz laden“ füllt den Akku wieder auf, wenn er unter die saisonale oder adaptive Reserve fällt. Geladen wird mit voller Leistung bis zur SoC-Hysterese über der Reserve, bei 30 % und 2 % Hysterese also bis 32 %, unabhängig vom Strompreis und von der Grenze „Max. Netzladung/Tag“. Der Schalter steht unter Einstellungen → Sicherheit und in der Live-Ansicht unter „Akku-Steuerung“. Er ist ab Werk aus, dann bleibt alles wie bisher. Danke an @blue-bean für den Beitrag ([PR #72](https://github.com/TommiG1/e3dc-maestro/pull/72)).
+
 ---
 
 ## [0.8.0-beta.7] – Debug-Download mit Strompreis und Wallbox-Status (2026-12-24)

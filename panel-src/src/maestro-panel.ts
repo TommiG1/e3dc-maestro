@@ -2305,6 +2305,7 @@ class MaestroPanel extends LitElement {
       reserveOptions: {
         seasonal: this._storedOptions.seasonal_reserve_enabled === true,
         adaptive: this._storedOptions.adaptive_reserve_enabled === true,
+        gridCharge: this._storedOptions.seasonal_grid_charge_enabled === true,
         ready: this._optionsReady,
       },
       onReserveOption: (key, on) => void this._setOption(key, on, true),

@@ -149,8 +149,8 @@ export interface Ctx {
   collapsed: ReadonlySet<string>;
   onToggleGroup: (id: string) => void;
   /** Seasonal / adaptive reserve switches (entry options, not entities). */
-  reserveOptions: { seasonal: boolean; adaptive: boolean; ready: boolean };
-  onReserveOption: (key: "seasonal_reserve_enabled" | "adaptive_reserve_enabled", on: boolean) => void;
+  reserveOptions: { seasonal: boolean; adaptive: boolean; gridCharge: boolean; ready: boolean };
+  onReserveOption: (key: "seasonal_reserve_enabled" | "adaptive_reserve_enabled" | "seasonal_grid_charge_enabled", on: boolean) => void;
   batteryCtrlOpen: boolean;
   onOpenBatteryCtrl: () => void;
   onCloseBatteryCtrl: () => void;
@@ -1534,7 +1534,7 @@ export function batteryControlOverlay(c: Ctx): TemplateResult {
     ?disabled=${!st(c, id) || c.pending.has(id)}
     @click=${() => c.onToggle(id)}
   ></button>`;
-  const optionSwitch = (key: "seasonal_reserve_enabled" | "adaptive_reserve_enabled", value: boolean, label: string) => html`<button
+  const optionSwitch = (key: "seasonal_reserve_enabled" | "adaptive_reserve_enabled" | "seasonal_grid_charge_enabled", value: boolean, label: string) => html`<button
     class="switch ${value ? "on" : ""}"
     role="switch"
     aria-checked=${value}
@@ -1613,6 +1613,10 @@ export function batteryControlOverlay(c: Ctx): TemplateResult {
           <div class="force">
             <div class="txt"><b>${t("reserveAdaptiveTitle")}</b><span>${t("reserveAdaptiveSub")}</span></div>
             ${optionSwitch("adaptive_reserve_enabled", c.reserveOptions.adaptive, t("reserveAdaptiveTitle"))}
+          </div>
+          <div class="force">
+            <div class="txt"><b>${t("reserveGridTitle")}</b><span>${t("reserveGridSub")}</span></div>
+            ${optionSwitch("seasonal_grid_charge_enabled", c.reserveOptions.gridCharge, t("reserveGridTitle"))}
           </div>
           <p class="sub reserve-now">${reserveNowLine}</p>
         </section>
