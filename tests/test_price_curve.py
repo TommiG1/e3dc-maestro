@@ -139,3 +139,19 @@ class TestHorizon:
         assert h is not None
         assert abs(h.slot_hours[0] - 10 / 60) < 1e-9  # 18:20 → 18:30
         assert build_horizon([], NOW) is None
+
+    def test_long_blocks_are_split_into_quarter_hours(self):
+        attrs = {
+            "prices": [
+                {"start": "2026-10-09T17:00:00+02:00", "end": "2026-10-09T21:15:00+02:00", "price": 0.4},
+                {"start": "2026-10-09T21:15:00+02:00", "end": "2026-10-09T22:15:00+02:00", "price": 0.3},
+            ]
+        }
+        h = read_price_horizon(attrs, NOW)
+        assert h is not None
+        # 18:20 → 18:30, dann Viertelstunden bis 21:15; der Stundenslot bleibt ganz.
+        assert abs(h.slot_hours[0] - 10 / 60) < 1e-6
+        assert h.slot_hours[1:12] == [0.25] * 11
+        assert h.slot_hours[12:] == [1.0]
+        assert h.prices == [0.4] * 12 + [0.3]
+        assert h.known_until == dt.datetime(2026, 10, 9, 22, 15, tzinfo=TZ)

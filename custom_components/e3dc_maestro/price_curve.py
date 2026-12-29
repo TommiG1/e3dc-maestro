@@ -28,6 +28,10 @@ _VALUE_KEYS = ("value", "total", "price", "marketprice", "price_per_kwh", "value
 _FLAT_LIST_KEYS = ("raw_today", "raw_tomorrow", "prices", "data", "forecast", "rates")
 _FLOAT_LIST_RESOLUTIONS = {23: 1.0, 24: 1.0, 25: 1.0, 48: 0.5, 92: 0.25, 96: 0.25, 100: 0.25}
 _GAP_TOLERANCE_S = 90.0
+# Der Preisplan liest Verbrauch und PV je Slot nur in der Mitte ab. Preisblöcke
+# über mehrere Stunden (Zeittarife) werden deshalb in Viertelstunden geteilt.
+_MAX_SLOT_HOURS = 1.0
+_SPLIT_STEP_S = 900
 _TZ_NO_COLON = re.compile(r"([+-]\d{2})(\d{2})$")
 
 
@@ -161,6 +165,21 @@ def extract_price_slots(attrs: dict[str, Any], now: _dt.datetime) -> list[PriceS
     return [slots[k] for k in sorted(slots)]
 
 
+def _split_hours(start: _dt.datetime, end: _dt.datetime) -> list[float]:
+    """Stunden von ``start`` bis ``end``, über einer Stunde im Viertelstundenraster."""
+    begin, stop = start.timestamp(), end.timestamp()
+    if stop - begin <= _MAX_SLOT_HOURS * 3600.0:
+        return [(stop - begin) / 3600.0]
+    hours: list[float] = []
+    cursor = begin
+    while cursor < stop:
+        # Auf :00/:15/:30/:45 ausrichten; ein kurzer erster Rest ist erlaubt.
+        nxt = min((cursor // _SPLIT_STEP_S + 1) * _SPLIT_STEP_S, stop)
+        hours.append((nxt - cursor) / 3600.0)
+        cursor = nxt
+    return hours
+
+
 def build_horizon(
     slots: list[PriceSlot], now: _dt.datetime, max_hours: float = 48.0
 ) -> PriceHorizon | None:
@@ -180,11 +199,11 @@ def build_horizon(
         if abs((slot.start - cursor).total_seconds()) > _GAP_TOLERANCE_S and slot is not ordered[idx]:
             break  # gap in the data → stop at last contiguous slot
         end = min(slot.end, limit)
-        hours = (end - cursor).total_seconds() / 3600.0
-        if hours <= 0:
+        if end <= cursor:
             break
-        slot_hours.append(hours)
-        prices.append(slot.price)
+        parts = _split_hours(cursor, end)
+        slot_hours.extend(parts)
+        prices.extend([slot.price] * len(parts))
         cursor = end
         if cursor >= limit:
             break

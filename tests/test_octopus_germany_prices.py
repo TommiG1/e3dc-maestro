@@ -17,6 +17,7 @@ from custom_components.e3dc_maestro.octopus_germany_prices import (
     timeslot_curve,
 )
 from custom_components.e3dc_maestro.price_curve import price_at, read_price_horizon
+from custom_components.e3dc_maestro.price_plan_runner import compute_price_plan
 
 TZ = ZoneInfo("Europe/Berlin")
 NOW = dt.datetime(2026, 12, 29, 22, 10, tzinfo=TZ)
@@ -79,9 +80,51 @@ def test_go_covers_48_hours():
     fake = _Fake(_attrs())
     horizon = _horizon(fake)
     assert horizon.total_hours == pytest.approx(48.0)
-    assert horizon.prices[:7] == [0.3280, 0.2282, 0.1416, 0.2414, 0.3280, 0.3772, 0.3280]
-    assert horizon.slot_hours[1:7] == pytest.approx([0.5, 4.5, 2.0, 10.25, 3.75, 3.0])
+    runs = _price_runs(horizon)[1:7]
+    assert [price for _, price in runs] == [0.2282, 0.1416, 0.2414, 0.3280, 0.3772, 0.3280]
+    assert [hours for hours, _ in runs] == pytest.approx([0.5, 4.5, 2.0, 10.25, 3.75, 3.0])
     assert fake._price_provider_until is None
+
+
+def test_plan_reads_consumption_and_pv_over_the_whole_block():
+    """07:00–17:15 ist ein Preis, aber nicht zehn Stunden Mittagssonne."""
+    # Echte Meldung eines Nutzers mit Octopus Go und Modul 3, 29.12.2026
+    rows = [
+        (0.255374, 0.255374, [("00:00", "00:30")]),
+        (0.186116, 0.255374, [("00:30", "05:00")]),
+        (0.286076, 0.355334, [("05:00", "07:00")]),
+        (0.355334, 0.355334, [("07:00", "17:15"), ("21:00", "24:00")]),
+        (0.395794, 0.355334, [("17:15", "21:00")]),
+    ]
+    # Profile je UTC-Stunde in W: 6 kWh PV, 17,0 kWh Verbrauch am Tag
+    pv = [0.0] * 8 + [400.0, 900.0, 1350.0, 1350.0, 1100.0, 700.0, 200.0] + [0.0] * 9
+    load = [400.0] * 5 + [900.0, 1200.0, 1000.0] + [600.0] * 7 + [900.0, 1300.0, 1400.0]
+    load += [1200.0, 900.0, 700.0, 500.0, 400.0, 400.0]
+    snapshot = compute_price_plan(
+        horizon=_horizon(_Fake(_attrs(rows=rows))),
+        now=NOW,
+        soc_pct=0.0,
+        capacity_kwh=13.1,
+        floor_pct=0.0,
+        ceiling_pct=100.0,
+        max_charge_kw=4.5,
+        max_discharge_kw=9.0,
+        efficiency=0.9,
+        min_spread=0.03,
+        safety_factor=1.15,
+        wear_eur_per_kwh=0.0,
+        feed_in_price=0.08,
+        cons_profile_w=load,
+        house_power_w=500.0,
+        pv_today_w=pv,
+        pv_tomorrow_w=pv,
+        pv_hist_w=pv,
+    )
+    day = [row for row in snapshot.rows if row["start"].startswith("2026-12-30")]
+    assert sum(row["pv_kwh"] for row in day) == pytest.approx(sum(pv) / 1000, abs=0.05)
+    assert sum(row["consumption_kwh"] for row in day) == pytest.approx(sum(load) / 1000, abs=0.05)
+    charging = [row for row in day if row["grid_charge_kwh"] > 0]
+    assert charging and all(row["price"] == 0.1861 for row in charging)
 
 
 def test_go_before_noon_is_not_forecast():
