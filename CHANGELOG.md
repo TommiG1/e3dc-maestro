@@ -11,6 +11,15 @@ einen eigenen Versionsabschnitt verschieben.
 
 ---
 
+## [0.8.0-beta.9] – Preisplan rechnet bei langen Preisblöcken genau (2026-12-29)
+
+Beta nach 0.8.0-beta.8. Ausführlich: [docs/release-notes/v0.8.0-beta.9.md](docs/release-notes/v0.8.0-beta.9.md).
+
+### Behoben
+- **Preisplan schätzt PV und Verbrauch bei Octopus mit Modul 3 richtig.** Gilt ein Preis über mehrere Stunden, las der Preisplan PV und Verbrauch nur in der Mitte dieses Blocks ab. Für 7:00 bis 17:15 Uhr zählte damit die Mittagssonne den ganzen Tag, und nachts wurde zu wenig geladen. Lange Preisblöcke werden jetzt in Viertelstunden berechnet. Das gilt für jeden Preis-Sensor mit solchen Blöcken.
+
+---
+
 ## [0.8.0-beta.8] – Octopus-Preise im Preisplan, saisonale Reserve aus dem Netz laden (2026-12-29)
 
 Beta nach 0.8.0-beta.7. Ausführlich: [docs/release-notes/v0.8.0-beta.8.md](docs/release-notes/v0.8.0-beta.8.md).
