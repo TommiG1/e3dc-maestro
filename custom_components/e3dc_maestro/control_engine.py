@@ -1725,7 +1725,6 @@ def reserve_hold_soc(
     reserve, _ = effective_reserve(state, params, now)
     if reserve is None:
         return None
-    seasonal_res, _ = seasonal_effective_reserve_soc(state, params, now)
     charged = [manual_reserve_soc(params)]
     if params.seasonal_grid_charge_enabled:
         s_soc, _ = seasonal_effective_reserve_soc(state, params, now)

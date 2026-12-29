@@ -898,7 +898,6 @@ class E3DCMaestroCoordinator(
 
         # A1: SoC hysteresis – only update _stable_soc when change exceeds dead-band
         hysteresis = self._params.soc_hysteresis_percent
-        seasonal_res, _ = seasonal_effective_reserve_soc(state_data, self._params, now)
         held_reserves = [manual_reserve_soc(self._params)]
         if self._params.seasonal_grid_charge_enabled:
             s_res, _ = seasonal_effective_reserve_soc(state_data, self._params, now)

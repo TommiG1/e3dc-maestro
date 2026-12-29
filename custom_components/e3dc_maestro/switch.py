@@ -11,8 +11,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
-    
-CONF_ADAPTIVE_RESERVE_ENABLED,
+    CONF_ADAPTIVE_RESERVE_ENABLED,
     CONF_ADVANCED_CORRIDOR,
     CONF_CURTAILMENT_GUARD_ENABLED,
     CONF_EVCC_ENABLED,
