@@ -332,6 +332,10 @@ export const SETTING_TIPS: Record<string, { de: string; en: string }> = {
     de: "Lädt bei Unwetterwarnung aus dem Netz bis zur Unwetterreserve, nicht darüber.",
     en: "During a storm warning, charges from the grid up to the storm reserve, not beyond.",
   },
+  seasonal_grid_charge_enabled: {
+    de: "Lädt die aktive saisonale oder verbrauchsadaptive Notstromreserve bei Unterschreitung automatisch mit voller Ladeleistung aus dem Netz bis zum oberen Rand des Hysterese-Bands nach.",
+    en: "Automatically recharges the active seasonal or consumption-adaptive emergency reserve from the grid at full charge power up to the top of the hysteresis band when SoC drops below the reserve.",
+  },
   storm_min_level: {
     de: "Ab dieser Warnstufe greift die Reserve. Stufe 3 entspricht „Unwetter“ beim DWD.",
     en: "Reserve applies from this warning level. Level 3 is “severe weather” at DWD.",

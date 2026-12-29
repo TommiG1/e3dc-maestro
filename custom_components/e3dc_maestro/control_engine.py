@@ -1709,7 +1709,7 @@ def effective_reserve(
     storm = storm_reserve_soc(state, params)
     if storm is not None and (reserve is None or storm > reserve):
         reserve = storm
-        source = "unwetter"
+        source = f"Unwetter: {state.storm_warning}"
 
     return reserve, source
 
@@ -2292,7 +2292,6 @@ def _decide_core(
                     previous_reserve_charging=previous_reserve_charging,
                 ),
                 op=is_true,
-                setting_key="seasonal_grid_charge_enabled",
             ),
         )
         trace.record(gate)

@@ -95,6 +95,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
       "seasonal_reserve_enabled",
       "reserve_winter_percent",
       "reserve_equinox_percent",
+	  "seasonal_grid_charge_enabled",
     ]),
     sec("secStormReserve", "secStormReserveHint", [
       "storm_reserve_enabled",
@@ -1297,7 +1298,7 @@ export const SWITCH_FIELDS: Record<string, readonly string[]> = {
     "storm_lead_hours",
   ],
   outage_loads_enabled: ["outage_loads_delay_min"],
-  seasonal_reserve_enabled: ["reserve_winter_percent", "reserve_equinox_percent"],
+  seasonal_reserve_enabled: ["reserve_winter_percent", "reserve_equinox_percent", "seasonal_grid_charge_enabled"],
   hard_soc_limit_enabled: ["hard_soc_limit"],
   ht_enabled: ["ht_on", "ht_off", "ht_min", "ht_sockel", "ht_sat", "ht_sun"],
   two_tier_enabled: ["charge_target_late", "late_charge_end_h"],

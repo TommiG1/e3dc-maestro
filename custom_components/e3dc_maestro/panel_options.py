@@ -95,6 +95,7 @@ _SPECS: dict[str, _Spec] = {
     "seasonal_reserve_enabled": ("bool",),
     "reserve_winter_percent": _n(0, 80),
     "reserve_equinox_percent": _n(0, 50),
+    "seasonal_grid_charge_enabled": ("bool",),
     "adaptive_reserve_enabled": ("bool",),
     "adaptive_reserve_lookback_days": _n(1, 60),
     "adaptive_reserve_min_days": _n(1, 30),

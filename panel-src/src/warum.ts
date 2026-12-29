@@ -428,6 +428,8 @@ export const SETTING_GROUP: Record<string, string> = {
   storm_reserve_enabled: "safety",
   storm_reserve_soc: "safety",
   storm_grid_charge_enabled: "safety",
+  seasonal_reserve_enabled: "safety",
+  seasonal_grid_charge_enabled: "safety",
   outage_loads_enabled: "safety",
   outage_loads_delay_min: "safety",
   storm_min_level: "safety",
