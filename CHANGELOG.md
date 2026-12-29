@@ -9,6 +9,10 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
+### Neu
+- **Octopus Germany mit Modul 3 direkt als Preisquelle.** Der Sensor „Electricity Price with Variable Grid Fee“ liefert jetzt auch die Preise des ganzen Tages für den Preisplan. Bei Tarifen mit festen Zeiten wie Octopus Go plant Maestro damit über Mitternacht hinaus. Das Netzentgelt wird nicht doppelt gezählt, auch wenn „Modul 3 nutzen“ an ist.
+- **Octopus Heat und Go ohne Modul 3 im Preisplan.** Aus dem Sensor „Electricity Price“ von Octopus Germany liest Maestro jetzt die festen Zeitfenster mit ihren Preisen und plant damit die nächsten 48 Stunden. Bisher fehlte dem Preisplan dort die Preiskurve.
+
 ---
 
 ## [0.8.0-beta.7] – Debug-Download mit Strompreis und Wallbox-Status (2026-12-24)

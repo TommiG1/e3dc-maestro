@@ -23,6 +23,7 @@ from .const import (
 from .control_engine import reserve_floor_soc
 from .grid_charge_strategy import plan_tuning
 from .modul3 import Modul3Profile, parse_modul3_profile
+from .octopus_germany_prices import includes_grid_fee
 from .price_plan_runner import PV_SAFETY_FACTOR
 from .spot_history import (
     async_ensure_range,
@@ -221,6 +222,7 @@ def build_current_spec(
     markup_fallback: float,
     use_actual: bool,
     vat_percent: float,
+    actual_includes_grid_fee: bool = False,
 ) -> TariffSpec:
     summary = current_tariff_summary(
         options, base_fee=base_fee, markup_fallback=markup_fallback
@@ -245,7 +247,7 @@ def build_current_spec(
         vat_percent=vat_percent,
         base_fee_eur_month=base_fee,
         feed_in_price_eur_kwh=feed_in,
-        modul3=modul3,
+        modul3=modul3 and not (use_actual and actual_includes_grid_fee),
         use_actual_prices=use_actual,
     )
 
@@ -383,6 +385,7 @@ class CoordinatorTariffReplayMixin:
         sensor_id = opts.get(CONF_PRICE_SENSOR)
         actual_prices: dict[datetime, float] | None = None
         use_actual = False
+        actual_includes_grid_fee = False
         if str(opts.get(CONF_TARIFF_MODE)) == TARIFF_MODE_DYNAMIC and isinstance(sensor_id, str) and sensor_id:
             start_utc = hours[0].astimezone(UTC)
             end_utc = hours[-1].astimezone(UTC) + timedelta(hours=1)
@@ -390,6 +393,10 @@ class CoordinatorTariffReplayMixin:
             if actual_prices_sufficient(actual, hours):
                 actual_prices = actual
                 use_actual = True
+                price_state = self.hass.states.get(sensor_id)
+                actual_includes_grid_fee = price_state is not None and includes_grid_fee(
+                    price_state.attributes
+                )
 
         current = build_current_spec(
             opts,
@@ -397,6 +404,7 @@ class CoordinatorTariffReplayMixin:
             markup_fallback=self.tariff_replay_markup_current,
             use_actual=use_actual,
             vat_percent=vat,
+            actual_includes_grid_fee=actual_includes_grid_fee,
         )
         candidates = [
             candidate_to_spec(raw, feed_in_default, vat) for raw in self.tariff_replay_candidates
