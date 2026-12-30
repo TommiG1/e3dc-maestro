@@ -324,6 +324,7 @@ DEFAULT_FORWARD_LOOKING_MAX_SOC = 100.0
 
 # Config entry keys – SoC hysteresis + charge ramp (A1/A2)
 CONF_SOC_HYSTERESIS_PERCENT = "soc_hysteresis_percent"  # % – dead-band to suppress SoC noise
+CONF_RESERVE_RELEASE_MARGIN = "reserve_release_margin"  # % – margin above hold before discharge releases
 CONF_CHARGE_RAMP_W_PER_CYCLE = "charge_ramp_w_per_cycle"  # W – max step per control cycle
 
 # Schnee auf den Modulen: ISO-Zeitpunkt des Einschaltens, fehlt = aus
@@ -583,6 +584,7 @@ DEFAULT_DELAY_MIN_SOC = 0.0  # 0 = Floor deaktiviert (altes Verhalten)
 DEFAULT_FAST_CHARGE_FLOOR_ENABLED = False
 DEFAULT_FAST_CHARGE_FLOOR_SOC = 40.0
 DEFAULT_SOC_HYSTERESIS_PERCENT = 2.0
+DEFAULT_RESERVE_RELEASE_MARGIN = 3.0
 DEFAULT_CHARGE_RAMP_W_PER_CYCLE = 200
 DEFAULT_SEASONAL_GRID_CHARGE_ENABLED = False
 DEFAULT_RESERVE_WINTER_PERCENT = 30

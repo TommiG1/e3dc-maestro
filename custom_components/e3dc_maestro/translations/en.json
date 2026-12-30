@@ -48,6 +48,7 @@
           "lower_corridor": "Lower charge corridor (W)",
           "upper_corridor": "Upper charge corridor (W)",
           "soc_hysteresis_percent": "SoC hysteresis (%)",
+		  "reserve_release_margin": "Discharge release margin above reserve (%)",
           "charge_ramp_w_per_cycle": "Charge power ramp-up (W/cycle)"
         },
         "data_description": {
@@ -356,6 +357,7 @@
           "lower_corridor": "Lower charge corridor (W)",
           "upper_corridor": "Upper charge corridor (W)",
           "soc_hysteresis_percent": "SoC hysteresis (%)",
+		  "reserve_release_margin": "Discharge release margin above reserve (%)",
           "charge_ramp_w_per_cycle": "Charge power ramp-up (W/cycle)"
         },
         "data_description": {
@@ -364,6 +366,7 @@
           "lower_corridor": "Lower charge power in watts. With the advanced corridor this is the smallest requested power. With the pause, corridor charging stops below it.",
           "upper_corridor": "Upper charge power in watts. Applies only with the advanced corridor.",
           "soc_hysteresis_percent": "Prevents constant on/off switching at SoC thresholds. Maestro only switches again once the SoC has moved above/below the threshold by this amount.",
+		  "reserve_release_margin": "Margin in percentage points above the reserve hold level before discharge is released again after a grid top-up (prevents false release from upward E3DC SoC adjustments).",
           "charge_ramp_w_per_cycle": "Charge power is ramped up by this amount per cycle instead of jumping straight to maximum. Reduces inverter stress.",
           "update_interval": "Interval in seconds at which Maestro reads new data and makes a control decision. Default 30 s."
         }

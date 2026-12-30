@@ -8,12 +8,12 @@ from custom_components.e3dc_maestro.control_engine import (
 )
 
 
-def _run(socs, *, reserve=30, hysteresis=2.0, charge_target=100.0, stable=None):
+def _run(socs, *, reserve=30, hysteresis=2.0, charge_target=100.0, margin=3.0, stable=None):
     hold = None if reserve is None else reserve_band(reserve, hysteresis)[1]
     out = []
     for soc in socs:
         stable = dampened_soc(
-            float(soc), stable, hysteresis, hold=hold, charge_target=charge_target
+            float(soc), stable, hysteresis, hold=hold, charge_target=charge_target, margin=margin
         )
         out.append(stable)
     return out
@@ -54,3 +54,11 @@ def test_first_value_after_restart_is_taken_as_is():
 
 def test_without_held_reserve_only_the_dead_band_applies():
     assert _run([50, 51, 52, 51, 50], reserve=None) == [50, 50, 52, 52, 50]
+
+def test_custom_reserve_release_margin():
+    # reserve=30, hysteresis=2 -> hold=32; margin=4 -> release at 36 %
+    assert held_reserve_release_soc(32.0, 2.0, 100.0, margin=4.0) == 36.0
+    assert _run([32, 34, 35, 36, 35], margin=4.0) == [32, 32, 32, 36, 36]
+    # margin=0 falls back to hysteresis (hold + hysteresis = 34 %)
+    assert held_reserve_release_soc(32.0, 2.0, 100.0, margin=0.0) == 34.0
+    assert _run([32, 33, 34], margin=0.0) == [32, 32, 34]

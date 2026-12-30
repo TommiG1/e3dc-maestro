@@ -54,6 +54,7 @@ from .const import (
     CONF_RESERVE_EQUINOX_PERCENT,
     CONF_RESERVE_WINTER_PERCENT,
     CONF_SOC_HYSTERESIS_PERCENT,
+    CONF_RESERVE_RELEASE_MARGIN,
     CONF_SUMMER_CHARGE_END,
     CONF_SUMMER_MAXIMUM_HOUR,
     CONF_UPDATE_INTERVAL,
@@ -482,6 +483,14 @@ NUMBER_DESCRIPTIONS: tuple[MaestroNumberDescription, ...] = (
         icon="mdi:arrow-collapse-horizontal",
         native_unit_of_measurement=PERCENTAGE,
         param_key=CONF_SOC_HYSTERESIS_PERCENT,
+        min_value=0, max_value=10, step_value=0.5,
+    ),
+    MaestroNumberDescription(
+        key=CONF_RESERVE_RELEASE_MARGIN,
+        name="Entlade-Freigabe-Abstand über Reserve",
+        icon="mdi:battery-lock-open",
+        native_unit_of_measurement=PERCENTAGE,
+        param_key=CONF_RESERVE_RELEASE_MARGIN,
         min_value=0, max_value=10, step_value=0.5,
     ),
     MaestroNumberDescription(
