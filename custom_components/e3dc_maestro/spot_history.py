@@ -454,6 +454,9 @@ async def async_price_sensor_history(
         except (TypeError, ValueError):
             continue
         ts = row.get("start")
+        # Recorder rows carry ``start`` as unix seconds.
+        if isinstance(ts, (int, float)):
+            ts = datetime.fromtimestamp(ts, tz=UTC)
         if not isinstance(ts, datetime):
             continue
         if ts.tzinfo is None:

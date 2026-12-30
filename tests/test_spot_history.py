@@ -352,8 +352,10 @@ def test_trim_zone_hours_keeps_recent_window():
     assert (newest - oldest).days + 1 <= sh.MAX_CACHED_DAYS
 
 
+@pytest.mark.parametrize("as_start", [datetime.timestamp, lambda ts: ts], ids=["unix", "datetime"])
 @pytest.mark.asyncio
-async def test_async_price_sensor_history_converts_mean_to_eur_kwh(ha_env, monkeypatch):
+async def test_async_price_sensor_history_converts_mean_to_eur_kwh(ha_env, monkeypatch, as_start):
+    """Home Assistant liefert ``start`` als Unix-Sekunden (float)."""
     stat = sys.modules["homeassistant.components.recorder.statistics"]
 
     def during_period(_hass, start, end, statistic_ids, period, units, types):
@@ -361,8 +363,8 @@ async def test_async_price_sensor_history_converts_mean_to_eur_kwh(ha_env, monke
         assert types == {"mean"}
         return {
             "sensor.price": [
-                {"start": _ts(2025, 6, 1, 10), "mean": 29.5},
-                {"start": _ts(2025, 6, 1, 11), "mean": None},
+                {"start": as_start(_ts(2025, 6, 1, 10)), "mean": 29.5},
+                {"start": as_start(_ts(2025, 6, 1, 11)), "mean": None},
             ]
         }
 

@@ -9,6 +9,9 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
+### Behoben
+- **Tarif-Zeitmaschine rechnet deinen dynamischen Tarif mit den echten Preisen.** Die gespeicherten Werte des Preis-Sensors wurden bisher nicht gelesen. Der aktuelle Tarif lief deshalb immer über Börsenpreis plus Aufschlag. Decken die gespeicherten Preise mindestens die Hälfte des Zeitraums ab, nutzt Maestro sie jetzt.
+
 ---
 
 ## [0.8.0-beta.9] – Preisplan rechnet bei langen Preisblöcken genau (2026-12-29)
