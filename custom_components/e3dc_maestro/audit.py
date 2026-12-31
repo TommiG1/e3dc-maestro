@@ -183,13 +183,21 @@ def check_counters(inp: AuditInput) -> dict[str, Any]:
         "charge": lambda h: _positive(inp.power.get("battery", {}).get(h), 1),
         "discharge": lambda h: _positive(inp.power.get("battery", {}).get(h), -1),
     }
+    # Lädt und entlädt der Akku in derselben Stunde, hebt sich das im Leistungsmittel auf.
+    # Verglichen werden deshalb nur Stunden mit einer klaren Richtung.
+    opposite = {"charge": "discharge", "discharge": "charge"}
     checked = 0
     off: list[list[Any]] = []
     for name, source in sources.items():
+        other = inp.counters.get(opposite.get(name, ""), {})
         pairs = [
             (kwh, watts / 1000.0)
             for hour, kwh in inp.counters.get(name, {}).items()
             if (watts := source(hour)) is not None
+            and (
+                name not in opposite
+                or (other.get(hour, 0.0) <= 0.02 and max(kwh, watts / 1000.0) >= 0.2)
+            )
         ]
         counted, measured = sum(p[0] for p in pairs), sum(p[1] for p in pairs)
         if max(counted, measured) < _MIN_COUNTER_KWH:

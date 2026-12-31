@@ -246,6 +246,18 @@ def test_counters_are_compared_with_power():
     assert [row[0] for row in found["values"]["off"]] == ["pv"]
 
 
+def test_mixed_battery_hours_are_not_a_meter_fault():
+    hours = [NOW - timedelta(hours=i) for i in range(100)]
+    # Jede zweite Stunde lädt und entlädt der Akku, im Mittel bleibt fast nichts übrig.
+    battery = {h: 100.0 if i % 2 else -1000.0 for i, h in enumerate(hours)}
+    charge = {h: 0.6 if i % 2 else 0.0 for i, h in enumerate(hours)}
+    discharge = {h: 0.5 if i % 2 else 1.0 for i, h in enumerate(hours)}
+    inp = _input([], power={"battery": battery}, counters={"charge": charge, "discharge": discharge})
+    assert audit.check_counters(inp)["status"] == audit.OK
+    inp.counters["discharge"] = {h: v * 2 for h, v in discharge.items()}
+    assert audit.check_counters(inp)["code"] == "counters_off"
+
+
 def test_sensors_report_missing_unit_and_age():
     ok = {"key": "soc_sensor", "state": 50.0, "unit": "%", "age_min": 1.0}
     assert audit.check_sensors(_input([], sensors=[ok]))["status"] == audit.OK
