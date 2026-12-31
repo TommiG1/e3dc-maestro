@@ -100,6 +100,10 @@ def _forecast_checks(c: _Ctx) -> list[dict[str, Any]]:
     p, facts, out = c.inp.params, c.inp.facts, []
     bad = c.bad_links(*FORECAST_KEYS, "pv_forecast_sensor_day3")
     missing = [k for k in FORECAST_KEYS if c.link(k) is None]
+    # Für morgen nimmt Maestro einen der beiden Sensoren, einer genügt also.
+    tomorrow = ("tomorrow_pv_sensor", "pv_forecast_sensor_day2")
+    if any(c.link(k) for k in tomorrow):
+        missing = [k for k in missing if k not in tomorrow]
     if bad:
         out.append(_check("5.1", CHANGE, "forecast_dead", tuple(bad), names_list=bad))
     elif len(missing) == len(FORECAST_KEYS):
@@ -180,6 +184,8 @@ def _low_yield(c: _Ctx) -> dict[str, Any]:
     values = {
         "days_n": len(totals), "weak_n": len(seen), "right_n": sum(seen), "missed_n": missed, "limit_kwh": limit,
     }
+    if len(seen) >= 0.9 * len(totals):
+        return _check("5.4", INFO, "weak_always", keys, **values)
     wrong = len(seen) - sum(seen) + missed
     return _check("5.4", OK if wrong <= 0.25 * len(totals) else INFO, "weak_days", keys, **values)
 
@@ -463,7 +469,9 @@ def _car_checks(c: _Ctx) -> list[dict[str, Any]]:
         out.append(_check("7.4", CHOOSE, "car_battery", keys, **values))
 
     keys = ("wallbox_priority_enabled", "wallbox_priority_min_soc")
-    if p.wallbox_priority_enabled:
+    if not p.wallbox_enabled:
+        out.append(_check("7.5", SKIPPED, "priority_foreign", ("wallbox_enabled",)))
+    elif p.wallbox_priority_enabled:
         out.append(_check("7.5", CHOOSE, "car_first", keys, min_pct=float(p.wallbox_priority_min_soc),
                           sun_pct=shares["sun_pct"]))
     else:

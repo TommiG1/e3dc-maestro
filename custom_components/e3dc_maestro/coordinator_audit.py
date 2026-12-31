@@ -304,7 +304,9 @@ class CoordinatorAuditMixin:
             dict(opts), base_fee=0.0, markup_fallback=0.0, use_actual=False, vat_percent=0.0
         )
         hours = [r.timestamp for r in records]
-        return dict(zip(hours, hourly_prices(spec, hours, {}, profile, self._tariff_replay_tz())[0], strict=True))
+        prices = hourly_prices(spec, hours, {}, profile, self._tariff_replay_tz())[0]
+        # Ohne Unterschied, etwa bei leeren Modul-3-Preisen, sähe jede Netzladung wie ein Verlust aus.
+        return dict(zip(hours, prices, strict=True)) if max(prices) - min(prices) > 0.001 else None
 
     async def _async_audit_facts(self, now: datetime, plant: dict[str, Any]) -> dict[str, Any]:
         """Was außer Einstellungen und Stundenwerten noch bekannt ist. Lücken bleiben Lücken."""

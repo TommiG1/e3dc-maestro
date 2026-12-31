@@ -132,6 +132,28 @@ def test_forecast_based_grid_charge_gets_no_amount():
     assert not [lv for lv in audit._levers(p, 30.0, False, priced=True) if lv.check == "6.5"]
 
 
+def test_findings_from_a_real_winter_run():
+    """Falsche Befunde aus dem ersten Lauf auf einer echten Anlage."""
+    links = {k: True for k in FULL["links"] if k != "pv_forecast_sensor_day2"}
+    dull = [{**s, "forecast_wh": 1500} for s in SAMPLES]
+    found = _run(_car_records(60), facts={**FULL, "links": links, "samples": dull},
+                 params=replace(PARAMS, wallbox_enabled=False, low_yield_priority_enabled=True))
+    assert found["5.1"]["code"] == "forecast_ok"
+    assert found["5.4"]["code"] == "weak_always"
+    assert found["7.5"]["code"] == "priority_foreign"
+
+
+def test_empty_modul3_prices_are_no_price_signal(monkeypatch):
+    coord = _Coord(monkeypatch, SimpleNamespace())
+    zones = {z: {"price_ct_kwh": 0, "windows": []} for z in ("nt", "st", "ht")}
+    coord.entry.options = {"tariff_mode": "fixed", "modul3_enabled": True, "modul3_zones": zones}
+    assert coord._audit_fixed_prices(_records(2)) is None
+    zones["nt"] = {"price_ct_kwh": 1, "windows": [{"start_h": 0, "end_h": 5}]}
+    zones["st"] = zones["ht"] = {"price_ct_kwh": 9, "windows": []}
+    prices = coord._audit_fixed_prices(_records(2))
+    assert max(prices.values()) - min(prices.values()) == pytest.approx(0.08)
+
+
 def test_car_energy_is_split_by_source():
     hour = NOW.replace(tzinfo=UTC)
     # 5 PV, 1 Haus, 6 Auto, 1 aus dem Akku, 1 aus dem Netz

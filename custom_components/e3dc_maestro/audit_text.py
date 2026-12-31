@@ -558,10 +558,15 @@ class _Text:
             better = (v["gain"] if self.euro else v["gain_kwh"]) > 0
             if not better or not self.noticeable(v["gain"], v["gain_kwh"]):
                 code = "care_limit_free"
+        elif code == "soh_ok" and fmt["worst_pct"] == fmt["best_pct"]:
+            code = "soh_even"
+        elif code == "sizing_pays":
+            parts = [f"{self.num(v[k])} {t[k]}" for k in ("battery_n", "pv_n") if v[k]]
+            fmt["what"] = t["and"].join(parts)
         parts = [t[code].format(**fmt)]
         if code == "stages" and v["never"]:
             parts.append(t["stages_never"].format(never=", ".join(_NAMES[self.lang][k] for k in v["never"])))
-        elif code in ("soh_ok", "soh_spread"):
+        elif code in ("soh_ok", "soh_even", "soh_spread"):
             parts += [t[c].format(**fmt) for c, k in (("soh_rate", "loss_points"), ("soh_eta", "eta")) if v.get(k)]
         elif code == "soc_time" and v.get("warm_temp") is not None:
             parts.append(t["soc_temp"].format(**fmt))
