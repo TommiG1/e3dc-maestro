@@ -4,7 +4,7 @@ from __future__ import annotations
 import gc
 import logging
 import math
-from time import perf_counter
+from time import perf_counter, thread_time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -43,9 +43,33 @@ from .explanation import decision_explanation as _decision_explanation
 from .sensor_device import device_info as _device_info, set_stable_entity_id
 
 
-def _full_gc_count() -> int:
-    """Full garbage collections so far (each one pauses all of Home Assistant)."""
-    return gc.get_stats()[-1]["collections"]
+class _GcTimer:
+    """Counts and times garbage collections of any generation inside a ``with`` block.
+
+    A collection pauses all of Home Assistant, whichever thread triggers it.
+    ``gc.get_stats()`` is no substitute: it has no durations, and Python 3.14.0
+    to 3.14.4 count their incremental runs differently.
+    """
+
+    def __init__(self) -> None:
+        self.runs = 0
+        self.seconds = 0.0
+        self._started: float | None = None
+
+    def __enter__(self) -> _GcTimer:
+        gc.callbacks.append(self._on_gc)
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        gc.callbacks.remove(self._on_gc)
+
+    def _on_gc(self, phase: str, _info: dict[str, int]) -> None:
+        if phase == "start":
+            self._started = perf_counter()
+        elif self._started is not None:
+            self.runs += 1
+            self.seconds += perf_counter() - self._started
+            self._started = None
 
 
 _COST_SIM_KEYS = frozenset({"kosten_heute", "netto_kosten_heute", "pv_ersparnis_heute"})
@@ -1033,43 +1057,57 @@ class MaestroSensor(CoordinatorEntity[E3DCMaestroCoordinator], SensorEntity):
     def _handle_coordinator_update(self) -> None:
         """Suppress redundant HA state writes for heavy / unchanged sensors."""
         key = self.entity_description.key
-        t0 = perf_counter()
-        if key in self._HEAVY_KEYS:
-            value = self.native_value
-            attrs = self.extra_state_attributes
-            if key == "forecast_trajectory":
-                # Cached dict (see _trajectory_attrs): comparing allocates nothing.
-                fp = (value, attrs)
-            elif key == "auto_active_strategy" and isinstance(attrs, dict):
-                fp = (
-                    value,
-                    attrs.get("last_run"),
-                    attrs.get("horizon_h"),
-                    attrs.get("estimated_savings_pct"),
-                    repr(attrs.get("overrides")),
-                )
-            else:
-                fp = (value, repr(attrs))
-            if fp == self._last_write_fp:
-                return
-            self._last_write_fp = fp
-        full_gc = _full_gc_count()
-        t1 = perf_counter()
-        super()._handle_coordinator_update()
-        t2 = perf_counter()
-        # Zeitmessung (Issue #67): nur loggen, wenn der Schreibvorgang auffaellt.
-        # "state" = Zustand und Attribute lesen, "publish" = Rest in HA (Listener).
-        if key in self._HEAVY_KEYS and t2 - t0 > 0.1:
+        if key not in self._HEAVY_KEYS:
+            super()._handle_coordinator_update()
+            return
+        # Zeitmessung (Issue #67): nur loggen, wenn der Durchlauf auffaellt.
+        # Der GC-Zaehler muss auch den Fingerprint abdecken: dort entstehen die
+        # Kurven, und das Anlegen vieler Listen kann einen GC-Lauf ausloesen.
+        with _GcTimer() as gc_timer:
+            cpu0 = thread_time()
+            t0 = perf_counter()
+            changed = self._fingerprint_changed(key)
+            t1 = perf_counter()
+            if changed:
+                super()._handle_coordinator_update()
+            t2 = perf_counter()
+            cpu = thread_time() - cpu0
+        if t2 - t0 > 0.1:
+            # "state" = Zustand und Attribute lesen, "publish" = Rest in HA (Listener).
             attrs_done = max(self._attrs_done_at, t1)
             _LOGGER.warning(
                 "Slow state write for %s: fingerprint %.0f ms, state %.0f ms, "
-                "publish %.0f ms, full gc runs %d",
+                "publish %.0f ms, cpu %.0f ms, gc %.0f ms in %d runs",
                 key,
                 (t1 - t0) * 1000,
                 (attrs_done - t1) * 1000,
                 (t2 - attrs_done) * 1000,
-                _full_gc_count() - full_gc,
+                cpu * 1000,
+                gc_timer.seconds * 1000,
+                gc_timer.runs,
             )
+
+    def _fingerprint_changed(self, key: str) -> bool:
+        """Remember value+attrs of a heavy sensor; False when nothing changed."""
+        value = self.native_value
+        attrs = self.extra_state_attributes
+        if key == "forecast_trajectory":
+            # Cached dict (see _trajectory_attrs): comparing allocates nothing.
+            fp = (value, attrs)
+        elif key == "auto_active_strategy" and isinstance(attrs, dict):
+            fp = (
+                value,
+                attrs.get("last_run"),
+                attrs.get("horizon_h"),
+                attrs.get("estimated_savings_pct"),
+                repr(attrs.get("overrides")),
+            )
+        else:
+            fp = (value, repr(attrs))
+        if fp == self._last_write_fp:
+            return False
+        self._last_write_fp = fp
+        return True
 
     @property
     def native_value(self) -> Any:

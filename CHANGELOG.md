@@ -9,6 +9,9 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
+### Behoben
+- **Zeitmessung für langsame Sensor-Updates erfasst jetzt jede Speicherbereinigung (Issue #67).** Bisher fehlten Läufe von Python, die beim Zusammenstellen der Prognosekurven auftraten, `full gc runs 0` war dort also nicht aussagekräftig. Die Protokollzeile `Slow state write` nennt jetzt Dauer und Anzahl der Läufe (`gc`) und die Rechenzeit (`cpu`). Sie erscheint auch dann, wenn sich am Sensor nichts geändert hat. An der Regelung ändert sich nichts.
+
 ---
 
 ## [0.8.0-beta.10] – Monatsbericht, KI-Bericht und Audit (2026-12-31)
