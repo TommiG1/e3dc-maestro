@@ -162,6 +162,7 @@ import {
   toolsHeading,
   toolsView,
   isToolPage,
+  MONTHLY_REPORT,
   TARIFF_REPLAY,
 } from "./settings";
 import {
@@ -176,6 +177,7 @@ import {
   type TariffReplayCandidate,
   type TariffReplayPayload,
 } from "./tariff-replay";
+import { fetchMonthlyReport, monthlyReportError, runMonthlyReport, type MonthlyReportPayload } from "./monthly-report";
 import { bodyForCompare, syncEditorFromPayload, type TariffReplayUiCtx } from "./tariff-replay-view";
 import { isPlantRoom, plantHeading, plantView } from "./plant";
 import { surplusPoints, WALLBOX_ICON, wallboxView, type WallboxData } from "./wallbox";
@@ -371,6 +373,10 @@ class MaestroPanel extends LitElement {
   private _modul3Zones: Modul3Zones = modul3ZonesFrom(undefined);
   private _modul3Dirty = false;
   private _modul3Quarter = 0;
+  private _monthlyReport?: MonthlyReportPayload;
+  private _monthlyReportMonth?: string;
+  private _monthlyReportBusy = false;
+  private _monthlyReportNotice?: string;
   private _tariffReplay?: TariffReplayPayload;
   private _replaySelection: ReplaySelection = { simulated: false };
   private _tariffReplayCandidates: TariffReplayCandidate[] = [];
@@ -1264,6 +1270,23 @@ class MaestroPanel extends LitElement {
     }
   }
 
+  /** Without a month: load what is stored. With one: calculate it first. */
+  private async _loadMonthlyReport(month?: string): Promise<void> {
+    const hass = this._hass;
+    if (!hass || this._monthlyReportBusy) return;
+    this._monthlyReportBusy = true;
+    this._monthlyReportNotice = undefined;
+    this.requestUpdate();
+    try {
+      this._monthlyReport = month ? await runMonthlyReport(hass, month) : await fetchMonthlyReport(hass);
+    } catch (err) {
+      this._monthlyReportNotice = makeI18n(hass.language).t(monthlyReportError(err, !!month));
+    } finally {
+      this._monthlyReportBusy = false;
+      this.requestUpdate();
+    }
+  }
+
   private _tariffReplayPollManage(running: boolean | undefined): void {
     if (!running) {
       if (this._tariffReplayPoll !== undefined) {
@@ -1338,6 +1361,7 @@ class MaestroPanel extends LitElement {
     this._toolsGroup = id;
     this._settingsGroup = undefined;
     if (id === TARIFF_REPLAY.id) void this._refreshTariffReplay();
+    if (id === MONTHLY_REPORT.id) void this._loadMonthlyReport();
     history.pushState({ maestroGroup: true }, "", `#tools/${id}`);
     this.requestUpdate();
   }
@@ -2168,6 +2192,19 @@ class MaestroPanel extends LitElement {
       },
       onSaveModul3Zones: () => void this._setOption("modul3_zones", this._modul3Zones),
       onRunSizing: () => this._press(E.btnSizing),
+      monthlyReport: this._monthlyReport,
+      monthlyReportMonth: this._monthlyReportMonth,
+      monthlyReportBusy: this._monthlyReportBusy,
+      monthlyReportNotice: this._monthlyReportNotice,
+      onMonthlyReportMonth: (month) => {
+        this._monthlyReportMonth = month;
+        this._monthlyReportNotice = undefined;
+        this.requestUpdate();
+      },
+      onMonthlyReportRun: (month) => {
+        this._monthlyReportMonth = month;
+        void this._loadMonthlyReport(month);
+      },
       tariffReplay: this._tariffReplay,
       replaySelection: this._replaySelection,
       onReplaySelection: (selection) => {
@@ -2749,6 +2786,9 @@ class MaestroPanel extends LitElement {
     void this._loadOptions();
     if (this._hass && this._screen === "tools" && this._toolsGroup === TARIFF_REPLAY.id && !this._tariffReplay && !this._tariffReplayNotice) {
       void this._refreshTariffReplay();
+    }
+    if (this._hass && this._screen === "tools" && this._toolsGroup === MONTHLY_REPORT.id && !this._monthlyReport && !this._monthlyReportNotice) {
+      void this._loadMonthlyReport();
     }
     if (this._hass && !this._newsFetchedAt) void this._loadNews(false);
     if (this._screen === "settings" && this._settingsGroup === CLASSIC_DASHBOARD.id && !this._classic) {

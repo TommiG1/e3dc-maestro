@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { monthlyReportStyles } from "./monthly-report-view";
 import { tariffReplayStyles } from "./tariff-replay-styles";
 
 export const styles = css`
@@ -4151,6 +4152,7 @@ export const styles = css`
     border-radius: 12px;
   }
   ${tariffReplayStyles}
+  ${monthlyReportStyles}
   p.hint.warn {
     color: var(--warn, #f97316);
   }

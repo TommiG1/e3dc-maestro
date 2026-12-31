@@ -140,6 +140,7 @@ from .coordinator_price_plan import CoordinatorPricePlanMixin
 from .coordinator_sensors import CoordinatorSensorsMixin
 from .coordinator_pv_bias import CoordinatorPvBiasMixin
 from .coordinator_sizing import CoordinatorSizingMixin
+from .coordinator_monthly_report import CoordinatorMonthlyReportMixin
 from .coordinator_tariff_replay import CoordinatorTariffReplayMixin
 from .forecast import ForecastResult
 from .grid_charge_need import horizon_price_fn as _horizon_price_fn
@@ -215,6 +216,7 @@ class E3DCMaestroCoordinator(
     CoordinatorPricePlanMixin,
     CoordinatorSizingMixin,
     CoordinatorTariffReplayMixin,
+    CoordinatorMonthlyReportMixin,
     CoordinatorSensorsMixin,
     CoordinatorDiagnosticsMixin,
     CoordinatorPvBiasMixin,
@@ -497,6 +499,7 @@ class E3DCMaestroCoordinator(
             hass, version=1, key=f"{DOMAIN}_sizing_{entry.entry_id}"
         )
         self._init_tariff_replay(hass, entry.entry_id)
+        self._init_monthly_report(hass, entry.entry_id)
 
 
     async def async_shutdown(self) -> None:
@@ -506,6 +509,7 @@ class E3DCMaestroCoordinator(
             task.cancel()
         # Persist stats before shutdown so a restart preserves daily counters
         await self._async_save_stats()
+        await self._async_save_monthly_report()
         await self._async_release_limits("Integration entladen")
 
 
@@ -858,6 +862,7 @@ class E3DCMaestroCoordinator(
             await self._async_load_stats()
             await self._async_load_sizing()
             await self._async_load_tariff_replay()
+            await self._async_load_monthly_report()
         if not self._pv_bias_loaded:
             await self._async_load_pv_bias()
             self._pv_bias_loaded = True
@@ -1181,6 +1186,7 @@ class E3DCMaestroCoordinator(
                 opts[CONF_BATTERY_DISCHARGED_TODAY_SENSOR], required=False
             )
 
+        _grid_to_battery_before = self.stats[STAT_GRID_TO_BATTERY_TODAY]
         now_utc = dt_util.utcnow()
         interval_h = _energy_interval_hours(
             self._last_energy_tick, now_utc, self.update_interval
@@ -1339,6 +1345,13 @@ class E3DCMaestroCoordinator(
         # Count feed-in interventions once per phase entry, not every poll.
         if decision.phase == PHASE_FEED_IN_LIMIT and previous_phase != PHASE_FEED_IN_LIMIT:
             self.stats[STAT_FEED_IN_INTERVENTIONS] += 1
+
+        await self._async_tick_monthly_report(
+            now,
+            decision.phase,
+            interval_h,
+            self.stats[STAT_GRID_TO_BATTERY_TODAY] - _grid_to_battery_before,
+        )
 
         # Persist stats roughly once per minute so a restart preserves
         # daily counters. Throttled via _last_stats_save to avoid disk thrash.

@@ -9,6 +9,9 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
+### Neu
+- **Monatsbericht unter Tools.** Am Ersten des Monats rechnet Maestro ab 6 Uhr den Vormonat aus deinen gespeicherten Messwerten: Kosten, Energie, Autarkie und PV-Prognose, dazu der Vergleich mit Vormonat und Vorjahr. Auffälligkeiten wie teure Netzladung oder ein besonders teurer Tag stehen als Sätze darunter. Den laufenden Monat und die zwölf Monate davor kannst du auch von Hand berechnen lassen.
+
 ### Behoben
 - **Tarif-Zeitmaschine rechnet deinen dynamischen Tarif mit den echten Preisen.** Die gespeicherten Werte des Preis-Sensors wurden bisher nicht gelesen. Der aktuelle Tarif lief deshalb immer über Börsenpreis plus Aufschlag. Decken die gespeicherten Preise mindestens die Hälfte des Zeitraums ab, nutzt Maestro sie jetzt.
 

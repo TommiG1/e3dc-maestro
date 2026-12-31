@@ -70,6 +70,8 @@ WS_ASSIST_SENTENCES_STATUS = f"{DOMAIN}/assist_sentences_status"
 WS_ASSIST_SENTENCES_INSTALL = f"{DOMAIN}/assist_sentences_install"
 WS_TARIFF_REPLAY_GET = f"{DOMAIN}/tariff_replay_get"
 WS_TARIFF_REPLAY_RUN = f"{DOMAIN}/tariff_replay_run"
+WS_MONTHLY_REPORT_GET = f"{DOMAIN}/monthly_report_get"
+WS_MONTHLY_REPORT_RUN = f"{DOMAIN}/monthly_report_run"
 _CSV_MAX = 20 * 1024 * 1024
 _CSV_TOTAL_MAX = 60 * 1024 * 1024
 
@@ -748,6 +750,55 @@ async def _ws_tariff_replay_run(
     connection.send_result(msg["id"], await coordinator.async_tariff_replay_get_payload())
 
 
+@websocket_api.websocket_command(
+    {vol.Required("type"): WS_MONTHLY_REPORT_GET, vol.Optional("lang", default="de"): str}
+)
+@websocket_api.async_response
+async def _ws_monthly_report_get(
+    hass: HomeAssistant, connection: Any, msg: dict[str, Any]
+) -> None:
+    from .assist import loaded_coordinator
+
+    coordinator = loaded_coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "Maestro is not loaded")
+        return
+    connection.send_result(msg["id"], coordinator.monthly_report_payload(msg.get("lang", "de")))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_MONTHLY_REPORT_RUN,
+        vol.Required("month"): str,
+        vol.Optional("lang", default="de"): str,
+    }
+)
+@websocket_api.async_response
+async def _ws_monthly_report_run(
+    hass: HomeAssistant, connection: Any, msg: dict[str, Any]
+) -> None:
+    from .assist import loaded_coordinator
+
+    coordinator = loaded_coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "Maestro is not loaded")
+        return
+    if msg["month"] not in coordinator.selectable_report_months():
+        connection.send_error(msg["id"], "invalid_month", "month out of range")
+        return
+    try:
+        report = await coordinator.async_monthly_report_run(msg["month"])
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning("Monatsbericht fehlgeschlagen: %s", err)
+        connection.send_error(msg["id"], "failed", str(err))
+        return
+    if report is None:
+        connection.send_error(msg["id"], "no_data", "No statistics for this month")
+        return
+    connection.send_result(msg["id"], coordinator.monthly_report_payload(msg.get("lang", "de")))
+
+
 @websocket_api.websocket_command({vol.Required("type"): WS_NEWS_FEED})
 @websocket_api.async_response
 async def _ws_news_feed(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
@@ -934,6 +985,8 @@ async def async_register_panel(hass: HomeAssistant) -> None:
         websocket_api.async_register_command(hass, _ws_assist_sentences_install)
         websocket_api.async_register_command(hass, _ws_tariff_replay_get)
         websocket_api.async_register_command(hass, _ws_tariff_replay_run)
+        websocket_api.async_register_command(hass, _ws_monthly_report_get)
+        websocket_api.async_register_command(hass, _ws_monthly_report_run)
         hass.data[_WS_FLAG] = True
     module_url = await async_panel_module_url(hass)
     title = effective_sidebar_title(hass)

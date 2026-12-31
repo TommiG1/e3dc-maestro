@@ -26,6 +26,7 @@ import {
 } from "./options-view";
 import { assistSettingsSection, type AssistSettingsCtx } from "./assist-settings";
 import { tariffReplaySection, type TariffReplayUiCtx } from "./tariff-replay-view";
+import { monthlyReportSection, type MonthlyReportUiCtx } from "./monthly-report-view";
 import { settingTip } from "./setting-tips";
 import { pauseStatus } from "./pause";
 import { formatEurKwh } from "./format";
@@ -308,12 +309,22 @@ export const TARIFF_REPLAY = {
   icon: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/><path d="M8 3.5 6 6M16 3.5 18 6"/>',
 };
 
+/** Finished month in numbers and sentences. Lives under Tools. */
+export const MONTHLY_REPORT = {
+  id: "monthly-report",
+  title: "monthlyReportTitle" as const,
+  hint: "monthlyReportHint" as const,
+  icon: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M8 17v-3M12 17v-4M16 17v-2"/>',
+};
+
 /** Pages that sit under the Tools screen. */
-export const isToolPage = (id: string | undefined): boolean => id === SIZING.id || id === TARIFF_REPLAY.id;
+export const isToolPage = (id: string | undefined): boolean =>
+  id === SIZING.id || id === TARIFF_REPLAY.id || id === MONTHLY_REPORT.id;
 
 export const toolsHeading = (id: string | undefined): { title: Key; hint: Key } | undefined => {
   if (id === SIZING.id) return SIZING;
   if (id === TARIFF_REPLAY.id) return TARIFF_REPLAY;
+  if (id === MONTHLY_REPORT.id) return MONTHLY_REPORT;
   return undefined;
 };
 
@@ -374,6 +385,7 @@ export function matchingSettings(
     { id: LOOK.id, title: LOOK.title, hint: LOOK.hint },
     { id: SIZING.id, title: "setSizingTile", hint: "setSizingTileHint" },
     { id: TARIFF_REPLAY.id, title: TARIFF_REPLAY.title, hint: TARIFF_REPLAY.hint },
+    { id: MONTHLY_REPORT.id, title: MONTHLY_REPORT.title, hint: MONTHLY_REPORT.hint },
     { id: CLASSIC_DASHBOARD.id, title: CLASSIC_DASHBOARD.title, hint: CLASSIC_DASHBOARD.hint },
     { id: ENERGY_DASHBOARD.id, title: ENERGY_DASHBOARD.title, hint: ENERGY_DASHBOARD.hint },
   ];
@@ -1928,7 +1940,7 @@ export function settingsView(c: SettingsCtx): TemplateResult {
   </div>`}`;
 }
 
-/** Tools landing, or one of the two calculations. */
+/** Tools landing, or one of its pages. */
 export function toolsView(c: SettingsCtx): TemplateResult {
   if (c.groupId === SIZING.id) {
     return sizingPage(
@@ -1940,7 +1952,11 @@ export function toolsView(c: SettingsCtx): TemplateResult {
   if (c.groupId === TARIFF_REPLAY.id) {
     return html`<div class="settings-detail">${tariffReplaySection(c.options as TariffReplayUiCtx)}</div>`;
   }
+  if (c.groupId === MONTHLY_REPORT.id) {
+    return html`<div class="settings-detail">${monthlyReportSection(c.options as MonthlyReportUiCtx)}</div>`;
+  }
   return html`<div class="settings-tiles">
+    ${tile(c, MONTHLY_REPORT.id, MONTHLY_REPORT.icon, MONTHLY_REPORT.title, MONTHLY_REPORT.hint)}
     ${tile(c, SIZING.id, SIZING.icon, "setSizingTile", "setSizingTileHint")}
     ${tile(c, TARIFF_REPLAY.id, TARIFF_REPLAY.icon, TARIFF_REPLAY.title, TARIFF_REPLAY.hint)}
   </div>`;

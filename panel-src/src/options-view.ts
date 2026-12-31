@@ -61,6 +61,12 @@ export interface OptionCtx {
   onModul3Zones: (zones: Modul3Zones) => void;
   onSaveModul3Zones: () => void;
   onRunSizing: () => void;
+  monthlyReport?: import("./monthly-report").MonthlyReportPayload;
+  monthlyReportMonth?: string;
+  monthlyReportBusy?: boolean;
+  monthlyReportNotice?: string;
+  onMonthlyReportMonth?: (month: string) => void;
+  onMonthlyReportRun?: (month: string) => void;
   tariffReplay?: import("./tariff-replay").TariffReplayPayload;
   replaySelection?: import("./tariff-replay").ReplaySelection;
   onReplaySelection?: (value: import("./tariff-replay").ReplaySelection) => void;

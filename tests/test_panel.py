@@ -546,6 +546,8 @@ async def test_websocket_command_registered_once(ha_frontend, monkeypatch):
         panel._ws_assist_sentences_install,
         panel._ws_tariff_replay_get,
         panel._ws_tariff_replay_run,
+        panel._ws_monthly_report_get,
+        panel._ws_monthly_report_run,
     ]
 
 

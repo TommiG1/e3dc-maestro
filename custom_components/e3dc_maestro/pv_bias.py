@@ -65,7 +65,7 @@ def hour_sample_from_accumulator(acc: HourAccumulator) -> dict[str, Any] | None:
     }
 
 
-def prune(samples: list[dict[str, Any]], now_utc: datetime, keep_days: int = 30) -> list[dict[str, Any]]:
+def prune(samples: list[dict[str, Any]], now_utc: datetime, keep_days: int = 35) -> list[dict[str, Any]]:
     cutoff = now_utc.astimezone(timezone.utc) - timedelta(days=keep_days)
     out: list[dict[str, Any]] = []
     for s in samples:

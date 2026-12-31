@@ -123,6 +123,9 @@ export const HELP: readonly HelpChapter[] = [
       section("tools-page", "helpChTools", "helpToolsBody", {
         actions: [{ label: "helpOpenTools", action: { kind: "screen", screen: "tools" } }],
       }),
+      section("tools-monthly-report", "monthlyReportTitle", "helpSetMonthlyReportBody", {
+        actions: [{ label: "helpOpenTools", action: { kind: "screen", screen: "tools", group: "monthly-report" } }],
+      }),
       section("tools-sizing", "helpSetSizing", "helpSetSizingBody", {
         actions: [{ label: "helpOpenTools", action: { kind: "screen", screen: "tools", group: "sizing" } }],
       }),
@@ -270,6 +273,7 @@ export function helpAnchor(screen: string, settingsGroup?: string): string {
   if (screen === "tools") {
     if (settingsGroup === "sizing") return "tools-sizing";
     if (settingsGroup === "tariff-replay") return "tools-tariff-replay";
+    if (settingsGroup === "monthly-report") return "tools-monthly-report";
     return "ch-tools";
   }
   if (chapterIds.has(screen)) return `ch-${screen}`;
