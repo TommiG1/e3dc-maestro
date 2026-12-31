@@ -1630,7 +1630,7 @@ def reserve_band(reserve: float, hysteresis: float) -> tuple[float, float]:
 # E3DC corrects the SoC by up to 2 % after a charge ends, without any battery
 # current (Issue #69). A held reserve therefore releases discharge only from
 # this many % above the hold level.
-RESERVE_RELEASE_MARGIN = 3.0
+RESERVE_RELEASE_MARGIN = 4.0
 
 
 def held_reserve_release_soc(hold: float, hysteresis: float, charge_target: float) -> float:
@@ -1657,9 +1657,9 @@ def dampened_soc(
     """SoC the rule engine sees: ``stable`` until the change is significant.
 
     ``hold`` is the level up to which a grid-charged reserve locks discharge;
-    None = no such reserve. Up to there the raw SoC counts, otherwise the
-    engine could see e.g. 29 % → 32 % and flip between grid charge and free
-    discharge.
+    None = no such reserve. Up to ``hold`` the raw SoC counts so grid charging
+    stops cleanly at ``hold``; between ``hold`` and ``release`` the SoC stays
+    clamped at ``hold`` to prevent discharge oscillation after E3DC SoC drift.
     """
     if stable is None:
         return soc
@@ -1668,7 +1668,11 @@ def dampened_soc(
             return soc
         if stable <= hold:
             release = held_reserve_release_soc(hold, hysteresis, charge_target)
-            return soc if soc >= release else stable
+            if soc >= release:
+                return soc
+            # Halte-Level (z. B. 32 %) durchreichen, damit die Netzladung endet,
+            # aber erst ab release (35 %) freigeben, damit die Entladung gesperrt bleibt.
+            return max(stable, hold)
     return soc if abs(soc - stable) >= hysteresis else stable
 
 

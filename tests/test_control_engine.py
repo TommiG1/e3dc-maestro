@@ -5037,3 +5037,98 @@ class TestPricePlanActive:
             price_plan=PricePlanAction(charge_now=True, target_soc=70.0),
         )
         assert d.phase == PHASE_GRID_CHARGE
+
+from datetime import datetime
+from custom_components.e3dc_maestro.const import (
+    PHASE_IDLE,
+    PHASE_RESERVE_PROTECTION,
+    POWER_MODE_CHARGE,
+    POWER_MODE_NORMAL,
+)
+from custom_components.e3dc_maestro.control_engine import (
+    MaestroParams,
+    MaestroState,
+    dampened_soc,
+    decide,
+    reserve_band,
+)
+
+
+def test_reserve_grid_charge_stops_at_hold_and_releases_after_margin():
+    """Netzladung stoppt bei 32 % (hold), Entladung bleibt bis 35 % (release) gesperrt."""
+    # Wintersonnenwende (21.12.) -> saisonale Reserve entspricht genau reserve_winter_percent (30 %)
+    now = datetime(2026, 12, 21, 2, 0)
+    params = MaestroParams(
+        seasonal_reserve_enabled=True,
+        reserve_winter_percent=30.0,
+        reserve_equinox_percent=15.0,
+        seasonal_grid_charge_enabled=True,
+        soc_hysteresis_percent=2.0,
+        charge_target=85.0,
+    )
+
+    _, hold = reserve_band(30.0, params.soc_hysteresis_percent)
+    assert hold == 32.0
+
+    stable_soc = 30.0
+    prev_charging = False
+
+    def step(raw_soc: float):
+        nonlocal stable_soc, prev_charging
+        stable_soc = dampened_soc(
+            raw_soc,
+            stable_soc,
+            params.soc_hysteresis_percent,
+            hold=hold,
+            charge_target=params.charge_target,
+        )
+        state = MaestroState(
+            soc=stable_soc,
+            pv_power=0.0,
+            house_power=500.0,
+            grid_power=0.0,
+            battery_power=0.0,
+        )
+        decision = decide(
+            state,
+            params,
+            now,
+            previous_reserve_charging=prev_charging,
+        )
+        prev_charging = (
+            decision.phase == PHASE_RESERVE_PROTECTION
+            and decision.power_mode == POWER_MODE_CHARGE
+        )
+        return stable_soc, decision
+
+    # 1. Abfall auf 29 % -> Netzladung startet
+    seen_soc, dec = step(29.0)
+    assert seen_soc == 29.0
+    assert dec.phase == PHASE_RESERVE_PROTECTION
+    assert dec.power_mode == POWER_MODE_CHARGE
+
+    # 2. Anstieg auf 31 % -> Netzladung läuft noch (unter hold 32 %)
+    seen_soc, dec = step(31.0)
+    assert seen_soc == 31.0
+    assert dec.phase == PHASE_RESERVE_PROTECTION
+    assert dec.power_mode == POWER_MODE_CHARGE
+
+    # 3. Erreichen von 32 % (hold) -> Netzladung stoppt, Entladung bleibt gesperrt
+    seen_soc, dec = step(32.0)
+    assert seen_soc == 32.0
+    assert dec.phase == PHASE_RESERVE_PROTECTION
+    assert dec.power_mode == POWER_MODE_NORMAL
+    assert dec.discharge_power_limit == 0.0
+
+    # 4. Nachträgliche E3DC-Korrektur auf 34 % -> Engine sieht weiterhin 32 %, Entladung bleibt gesperrt
+    seen_soc, dec = step(34.0)
+    assert seen_soc == 32.0
+    assert dec.phase == PHASE_RESERVE_PROTECTION
+    assert dec.power_mode == POWER_MODE_NORMAL
+    assert dec.discharge_power_limit == 0.0
+
+    # 5. Erreichen von 35 % (hold 32 % + margin 3 %) -> Entladesperre wird aufgehoben
+    seen_soc, dec = step(35.0)
+    assert seen_soc == 35.0
+    assert dec.phase == PHASE_IDLE
+    assert dec.discharge_power_limit is None
