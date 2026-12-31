@@ -9,6 +9,12 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
+---
+
+## [0.8.0-beta.10] – Monatsbericht, KI-Bericht und Audit (2026-12-31)
+
+Beta nach 0.8.0-beta.9. Ausführlich, mit Anleitung zur KI-Anbindung: [docs/release-notes/v0.8.0-beta.10.md](docs/release-notes/v0.8.0-beta.10.md).
+
 ### Neu
 - **Monatsbericht unter Tools.** Am Ersten des Monats rechnet Maestro ab 6 Uhr den Vormonat aus deinen gespeicherten Messwerten: Kosten, Energie, Autarkie und PV-Prognose, dazu der Vergleich mit Vormonat und Vorjahr. Auffälligkeiten wie teure Netzladung oder ein besonders teurer Tag stehen als Sätze darunter. Den laufenden Monat und die zwölf Monate davor kannst du auch von Hand berechnen lassen.
 - **Audit unter Tools.** Maestro prüft in 65 Punkten Messwerte, Anlagendaten, Notstromreserven, Laden aus der Sonne, Prognose, Tarif, Auto, Wärmepumpe, Akkugesundheit, die Regelung selbst und einen möglichen Ausbau. Dazu spielt es deine gemessenen Stunden der letzten zwölf Monate mit der echten Regellogik durch und zeigt, was eine Änderung gebracht hätte. Empfohlen wird nur, was auch in der Gegenprobe hilft. Mit zwei Reglern siehst du, was deine Notstromreserve im Winter und im Sommer kostet. Das Audit startet nur auf Knopfdruck.
