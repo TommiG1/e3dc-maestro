@@ -5120,15 +5120,16 @@ def test_reserve_grid_charge_stops_at_hold_and_releases_after_margin():
     assert dec.power_mode == POWER_MODE_NORMAL
     assert dec.discharge_power_limit == 0.0
 
-    # 4. Nachträgliche E3DC-Korrektur auf 34 % -> Engine sieht weiterhin 32 %, Entladung bleibt gesperrt
-    seen_soc, dec = step(34.0)
+    # 4. Nachträgliche E3DC-Korrektur auf 35 % -> Engine sieht weiterhin 32 %, Entladung bleibt gesperrt
+    seen_soc, dec = step(35.0)
     assert seen_soc == 32.0
     assert dec.phase == PHASE_RESERVE_PROTECTION
     assert dec.power_mode == POWER_MODE_NORMAL
     assert dec.discharge_power_limit == 0.0
 
-    # 5. Erreichen von 35 % (hold 32 % + margin 3 %) -> Entladesperre wird aufgehoben
-    seen_soc, dec = step(35.0)
-    assert seen_soc == 35.0
+    # 5. Erreichen von 36 % (hold 32 % + margin 4 %) -> Entladesperre wird aufgehoben
+    seen_soc, dec = step(36.0)
+    assert seen_soc == 36.0
     assert dec.phase == PHASE_IDLE
     assert dec.discharge_power_limit is None
+
