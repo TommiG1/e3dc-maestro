@@ -569,7 +569,8 @@ class _Text:
         elif code in ("soh_ok", "soh_even", "soh_spread"):
             parts += [t[c].format(**fmt) for c, k in (("soh_rate", "loss_points"), ("soh_eta", "eta")) if v.get(k)]
         elif code == "soc_time" and v.get("warm_temp") is not None:
-            parts.append(t["soc_temp"].format(**fmt))
+            even = fmt["cold_temp"] == fmt["warm_temp"]
+            parts.append(t["soc_temp_even" if even else "soc_temp"].format(**fmt))
             if v["warm_temp"] >= HOT_CELL:
                 parts.append(t["soc_hot"])
         elif code == "base_load" and abs(v.get("change_points") or 0) >= 5:

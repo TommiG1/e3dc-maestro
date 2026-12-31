@@ -283,3 +283,14 @@ async def test_facts_come_from_options_registry_and_recorder(monkeypatch):
     assert facts["phase_changes"] == {"count": 2, "days": 0.25}
     assert facts["storm"] == {"count": 1, "days": 0.25, "soc": 63.0}
     assert "geheim" not in str(facts)
+
+
+@pytest.mark.parametrize(("lang", "even", "span"), [
+    ("de", "gerade bei 25 °C.", "zwischen 25 °C und 26 °C."),
+    ("en", "currently at 25 °C.", "between 25 °C and 26 °C."),
+])
+def test_equal_cell_temperatures_read_as_one_value(lang, even, span):
+    text = audit_text._Text({"euro": True}, lang, lambda key: None)
+    values = {"days_n": 40, "high_pct": 9.0, "low_pct": 11.0, "cold_temp": 24.8, "warm_temp": 25.2}
+    assert text._more("soc_time", values).endswith(even)
+    assert text._more("soc_time", {**values, "warm_temp": 26.0}).endswith(span)
