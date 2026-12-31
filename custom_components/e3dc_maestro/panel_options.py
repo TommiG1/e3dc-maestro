@@ -246,6 +246,9 @@ _SPECS: dict[str, _Spec] = {
     "sizing_pv_step_kwp": _n(0.5, 10),
     # Display only. Stored on the entry so every browser shows the same flow.
     "flow_consumers": ("consumers",),
+    # KI-Bericht: Zustimmung und KI-Aufgabe (leer = Standard von Home Assistant).
+    "ai_report_enabled": ("bool",),
+    "ai_report_entity": _entity(),
     # Sidebar label for the cockpit panel (empty = default "E3DC Maestro Cockpit").
     "sidebar_title": ("text", 40),
 }
@@ -256,6 +259,8 @@ _DISPLAY_OPTIONS = frozenset({
     "wallbox_soc_sensor",
     "wallbox_plug_entity",
     "sidebar_title",
+    "ai_report_enabled",
+    "ai_report_entity",
 })
 # Not on MaestroParams; coordinator reads them from entry.options each cycle.
 # Must not trigger a full integration reload (that breaks the cockpit WS).

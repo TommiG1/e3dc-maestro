@@ -177,7 +177,7 @@ import {
   type TariffReplayCandidate,
   type TariffReplayPayload,
 } from "./tariff-replay";
-import { fetchMonthlyReport, monthlyReportError, runMonthlyReport, type MonthlyReportPayload } from "./monthly-report";
+import { fetchMonthlyReport, monthlyReportError, runAiReport, runMonthlyReport, type MonthlyReportPayload } from "./monthly-report";
 import { bodyForCompare, syncEditorFromPayload, type TariffReplayUiCtx } from "./tariff-replay-view";
 import { isPlantRoom, plantHeading, plantView } from "./plant";
 import { surplusPoints, WALLBOX_ICON, wallboxView, type WallboxData } from "./wallbox";
@@ -376,6 +376,7 @@ class MaestroPanel extends LitElement {
   private _monthlyReport?: MonthlyReportPayload;
   private _monthlyReportMonth?: string;
   private _monthlyReportBusy = false;
+  private _aiReportBusy = false;
   private _monthlyReportNotice?: string;
   private _tariffReplay?: TariffReplayPayload;
   private _replaySelection: ReplaySelection = { simulated: false };
@@ -1270,19 +1271,21 @@ class MaestroPanel extends LitElement {
     }
   }
 
-  /** Without a month: load what is stored. With one: calculate it first. */
-  private async _loadMonthlyReport(month?: string): Promise<void> {
+  /** Without a month: load what is stored. With one: calculate it first, or let the AI write its text. */
+  private async _loadMonthlyReport(month?: string, ai = false): Promise<void> {
     const hass = this._hass;
     if (!hass || this._monthlyReportBusy) return;
     this._monthlyReportBusy = true;
+    this._aiReportBusy = ai;
     this._monthlyReportNotice = undefined;
     this.requestUpdate();
     try {
-      this._monthlyReport = month ? await runMonthlyReport(hass, month) : await fetchMonthlyReport(hass);
+      this._monthlyReport = month ? await (ai ? runAiReport : runMonthlyReport)(hass, month) : await fetchMonthlyReport(hass);
     } catch (err) {
       this._monthlyReportNotice = makeI18n(hass.language).t(monthlyReportError(err, !!month));
     } finally {
       this._monthlyReportBusy = false;
+      this._aiReportBusy = false;
       this.requestUpdate();
     }
   }
@@ -2205,6 +2208,8 @@ class MaestroPanel extends LitElement {
         this._monthlyReportMonth = month;
         void this._loadMonthlyReport(month);
       },
+      aiReportBusy: this._aiReportBusy,
+      onAiReportRun: (month) => void this._loadMonthlyReport(month, true),
       tariffReplay: this._tariffReplay,
       replaySelection: this._replaySelection,
       onReplaySelection: (selection) => {

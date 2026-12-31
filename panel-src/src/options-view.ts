@@ -67,6 +67,8 @@ export interface OptionCtx {
   monthlyReportNotice?: string;
   onMonthlyReportMonth?: (month: string) => void;
   onMonthlyReportRun?: (month: string) => void;
+  aiReportBusy?: boolean;
+  onAiReportRun?: (month: string) => void;
   tariffReplay?: import("./tariff-replay").TariffReplayPayload;
   replaySelection?: import("./tariff-replay").ReplaySelection;
   onReplaySelection?: (value: import("./tariff-replay").ReplaySelection) => void;

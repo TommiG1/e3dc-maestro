@@ -126,6 +126,9 @@ export const HELP: readonly HelpChapter[] = [
       section("tools-monthly-report", "monthlyReportTitle", "helpSetMonthlyReportBody", {
         actions: [{ label: "helpOpenTools", action: { kind: "screen", screen: "tools", group: "monthly-report" } }],
       }),
+      section("tools-ai-report", "aiReportTitle", "helpSetAiReportBody", {
+        actions: [{ label: "helpOpenTools", action: { kind: "screen", screen: "tools", group: "monthly-report" } }],
+      }),
       section("tools-sizing", "helpSetSizing", "helpSetSizingBody", {
         actions: [{ label: "helpOpenTools", action: { kind: "screen", screen: "tools", group: "sizing" } }],
       }),

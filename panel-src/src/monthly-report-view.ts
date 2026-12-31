@@ -1,5 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 
+import { aiReportBody, aiReportCard, aiReportStyles } from "./ai-report-view";
 import type { OptionCtx } from "./options-view";
 import {
   formatReportValue,
@@ -17,6 +18,8 @@ export interface MonthlyReportUiCtx extends OptionCtx {
   monthlyReportNotice?: string;
   onMonthlyReportMonth: (month: string) => void;
   onMonthlyReportRun: (month: string) => void;
+  aiReportBusy: boolean;
+  onAiReportRun: (month: string) => void;
 }
 
 function reportBody(c: MonthlyReportUiCtx, report: MonthlyReport): TemplateResult {
@@ -28,12 +31,12 @@ function reportBody(c: MonthlyReportUiCtx, report: MonthlyReport): TemplateResul
       <h3>${report.text.headline}</h3>
       ${report.text.summary.map((line) => html`<p>${line}</p>`)}
     </section>
-    <section class="card mr-text">
+    ${report.ai && !report.text.findings.length ? nothing : html`<section class="card mr-text">
       <h4>${t("monthlyReportFindings")}</h4>
       ${report.text.findings.length
         ? html`<ul>${report.text.findings.map((line) => html`<li>${line}</li>`)}</ul>`
         : html`<p>${t("monthlyReportNoFindings")}</p>`}
-    </section>
+    </section>`}
     <section class="card mr-table">
       <table>
         <caption>${t("monthlyReportNumbers")}</caption>
@@ -71,11 +74,14 @@ export function monthlyReportSection(c: MonthlyReportUiCtx): TemplateResult {
           ${payload.months.map((m) => html`<option value=${m} .selected=${m === month}>${monthName(m, c.hass.language || "de")}</option>`)}
         </select></label>
       <button class="btn" ?disabled=${c.monthlyReportBusy} @click=${() => c.onMonthlyReportRun(month)}>
-        ${t(c.monthlyReportBusy ? "monthlyReportBusy" : report ? "monthlyReportRedo" : "monthlyReportCreate")}
+        ${t(c.monthlyReportBusy && !c.aiReportBusy ? "monthlyReportBusy" : report ? "monthlyReportRedo" : "monthlyReportCreate")}
       </button>
     </div>
     ${notice}
-    ${report ? reportBody(c, report) : html`<p>${t("monthlyReportNone")}</p>`}
+    ${report
+      ? html`${report.ai ? aiReportBody(c, report, report.ai) : aiReportCard(c, report)}
+          ${reportBody(c, report)} ${report.ai ? aiReportCard(c, report) : nothing}`
+      : html`<p>${t("monthlyReportNone")}</p>`}
   </div>`;
 }
 
@@ -122,4 +128,5 @@ export const monthlyReportStyles = css`
   .mr-table :is(thead th, td) { color: var(--secondary); }
   .mr-table thead th { font-size: 12px; border-top: 0; }
   .mr-table td b { color: var(--text); font-weight: 600; }
+  ${aiReportStyles}
 `;

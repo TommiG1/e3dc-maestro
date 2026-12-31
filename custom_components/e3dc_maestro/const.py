@@ -287,6 +287,10 @@ CONF_HP_OFF_SURPLUS = "hp_off_surplus"                # W, Aus-Schwelle bei lauf
 CONF_HP_SURPLUS_DELAY_MINUTES = "hp_surplus_delay_minutes"
 CONF_HP_SHADOW = "hp_shadow"                          # bool, rechnet ohne zu schalten
 
+# KI-Bericht: ab Werk aus, weil Monatswerte an den gewählten KI-Dienst gehen.
+CONF_AI_REPORT_ENABLED = "ai_report_enabled"
+CONF_AI_REPORT_ENTITY = "ai_report_entity"
+
 # Config entry keys – PV forecast (charge delay)
 CONF_PV_BIAS_CORRECTION_ENABLED = "pv_bias_correction_enabled"
 CONF_PV_FORECAST_ENABLED = "pv_forecast_enabled"

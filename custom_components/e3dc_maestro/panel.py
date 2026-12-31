@@ -72,6 +72,7 @@ WS_TARIFF_REPLAY_GET = f"{DOMAIN}/tariff_replay_get"
 WS_TARIFF_REPLAY_RUN = f"{DOMAIN}/tariff_replay_run"
 WS_MONTHLY_REPORT_GET = f"{DOMAIN}/monthly_report_get"
 WS_MONTHLY_REPORT_RUN = f"{DOMAIN}/monthly_report_run"
+WS_MONTHLY_REPORT_AI = f"{DOMAIN}/monthly_report_ai"
 _CSV_MAX = 20 * 1024 * 1024
 _CSV_TOTAL_MAX = 60 * 1024 * 1024
 
@@ -799,6 +800,42 @@ async def _ws_monthly_report_run(
     connection.send_result(msg["id"], coordinator.monthly_report_payload(msg.get("lang", "de")))
 
 
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_MONTHLY_REPORT_AI,
+        vol.Required("month"): str,
+        vol.Optional("lang", default="de"): vol.In(["de", "en"]),
+    }
+)
+@websocket_api.async_response
+async def _ws_monthly_report_ai(
+    hass: HomeAssistant, connection: Any, msg: dict[str, Any]
+) -> None:
+    """KI-Text zum Bericht schreiben lassen. Braucht die Zustimmung in den Optionen."""
+    from .assist import loaded_coordinator
+    from .coordinator_monthly_report import AiReportError
+
+    coordinator = loaded_coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "Maestro is not loaded")
+        return
+    if msg["month"] not in coordinator.selectable_report_months():
+        connection.send_error(msg["id"], "invalid_month", "month out of range")
+        return
+    lang = msg.get("lang", "de")
+    try:
+        await coordinator.async_ai_report_run(msg["month"], lang)
+    except AiReportError as err:
+        connection.send_error(msg["id"], err.code, str(err))
+        return
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning("KI-Bericht fehlgeschlagen: %s", err)
+        connection.send_error(msg["id"], "failed", str(err))
+        return
+    connection.send_result(msg["id"], coordinator.monthly_report_payload(lang))
+
+
 @websocket_api.websocket_command({vol.Required("type"): WS_NEWS_FEED})
 @websocket_api.async_response
 async def _ws_news_feed(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
@@ -987,6 +1024,7 @@ async def async_register_panel(hass: HomeAssistant) -> None:
         websocket_api.async_register_command(hass, _ws_tariff_replay_run)
         websocket_api.async_register_command(hass, _ws_monthly_report_get)
         websocket_api.async_register_command(hass, _ws_monthly_report_run)
+        websocket_api.async_register_command(hass, _ws_monthly_report_ai)
         hass.data[_WS_FLAG] = True
     module_url = await async_panel_module_url(hass)
     title = effective_sidebar_title(hass)

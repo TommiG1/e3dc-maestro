@@ -11,6 +11,7 @@ einen eigenen Versionsabschnitt verschieben.
 
 ### Neu
 - **Monatsbericht unter Tools.** Am Ersten des Monats rechnet Maestro ab 6 Uhr den Vormonat aus deinen gespeicherten Messwerten: Kosten, Energie, Autarkie und PV-Prognose, dazu der Vergleich mit Vormonat und Vorjahr. Auffälligkeiten wie teure Netzladung oder ein besonders teurer Tag stehen als Sätze darunter. Den laufenden Monat und die zwölf Monate davor kannst du auch von Hand berechnen lassen.
+- **KI-Bericht zum Monatsbericht.** Auf Wunsch schreibt deine eigene KI aus dem Monatsbericht eine Analyse mit konkreten Schritten, zum Beispiel zu Dauerlast, Akku, Auto, Prognose, Tarif und Ausbau. Maestro rechnet alle Werte, legt die Rangfolge fest und prüft den Text. Der KI-Bericht ist ab Werk aus. Vor dem Einschalten siehst du genau, welche Werte an die KI gehen. Du brauchst Home Assistant ab 2025.7 und eine eingerichtete KI-Aufgabe.
 
 ### Behoben
 - **Tarif-Zeitmaschine rechnet deinen dynamischen Tarif mit den echten Preisen.** Die gespeicherten Werte des Preis-Sensors wurden bisher nicht gelesen. Der aktuelle Tarif lief deshalb immer über Börsenpreis plus Aufschlag. Decken die gespeicherten Preise mindestens die Hälfte des Zeitraums ab, nutzt Maestro sie jetzt.

@@ -172,10 +172,16 @@ class _Coord(cmr.CoordinatorMonthlyReportMixin):
         self.hass = MagicMock()
         self.entry = SimpleNamespace(entry_id="e1", options={})
         self._pv_bias_samples = []
+        self._params = SimpleNamespace(battery_capacity_kwh=10.0)
+        self.data = None
+        self.soh_forecast = self.sizing_analysis = self.tariff_replay_result = None
         self.tasks: list = []
 
     def _tariff_replay_tz(self) -> ZoneInfo:
         return BERLIN
+
+    def pv_bias_correction_enabled(self) -> bool:
+        return False
 
     def _create_background_task(self, coro, name) -> None:
         self.tasks.append(coro)
@@ -235,6 +241,9 @@ async def test_auto_run_reads_unix_rows_and_stores_the_report(monkeypatch):
     monkeypatch.setattr(cmr.er, "async_get", lambda _h: registry, raising=False)
 
     def during_period(_h, start, end, ids, period, units, types):
+        if types == {"mean"}:
+            assert ids == {"sensor.current_soc"}
+            return {"sensor.current_soc": [{"start": start.timestamp(), "mean": 80.0}]}
         assert (period, units, types) == ("hour", {"energy": "kWh"}, {"change"})
         if start != mr.month_bounds("2026-11", BERLIN)[0]:
             return {}
@@ -261,6 +270,9 @@ async def test_auto_run_reads_unix_rows_and_stores_the_report(monkeypatch):
     payload = coord.monthly_report_payload("en")
     assert payload["months"][0] == "2026-12" and len(payload["months"]) == 13
     assert payload["reports"]["2026-11"]["text"]["title"] == "November 2026"
+    assert payload["reports"]["2026-11"]["analysis"]["facts"]["soc_mean"] == 80.0
+    assert payload["reports"]["2026-11"]["ai"] is None
+    assert not coord.hass.services.async_call.called
 
 
 @pytest.mark.asyncio

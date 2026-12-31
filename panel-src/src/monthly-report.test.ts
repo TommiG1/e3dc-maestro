@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatReportValue, monthlyReportError, shownMonth, type MonthlyReport } from "./monthly-report";
+import { formatReportValue, monthlyReportError, shownMonth, socLines, type MonthlyReport, type ReportDay } from "./monthly-report";
 
 const report = (month: string, partial: boolean) => ({ month, partial }) as MonthlyReport;
 
@@ -22,7 +22,17 @@ describe("monthly report", () => {
     expect(formatReportValue(null, "kwh", "de")).toBe("–");
   });
 
+  it("breaks the battery line at missing days", () => {
+    const day = (soc: number | null) => ({ day: "2026-11-01", cost: 1, grid: 1, car: 0, soc }) as ReportDay;
+    expect(socLines([day(100), day(50), day(null), day(20), day(0)])).toEqual(["0.00,0.00 25.00,50.00", "75.00,80.00 100.00,100.00"]);
+    expect(socLines([day(null), day(40)])).toEqual([]);
+    expect(socLines([])).toEqual([]);
+  });
+
   it("maps backend errors to texts", () => {
+    expect(monthlyReportError({ code: "ai_invalid" }, true)).toBe("aiReportInvalid");
+    expect(monthlyReportError({ code: "ai_failed" }, true)).toBe("aiReportFailed");
+    expect(monthlyReportError({ code: "ai_unavailable" }, true)).toBe("aiReportUnavailable");
     expect(monthlyReportError({ code: "no_data" }, true)).toBe("monthlyReportNoData");
     expect(monthlyReportError({ code: "unauthorized" }, true)).toBe("monthlyReportForbidden");
     expect(monthlyReportError(new Error("x"), true)).toBe("monthlyReportFailed");
