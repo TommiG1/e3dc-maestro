@@ -162,6 +162,7 @@ import {
   toolsHeading,
   toolsView,
   isToolPage,
+  AUDIT,
   MONTHLY_REPORT,
   TARIFF_REPLAY,
 } from "./settings";
@@ -178,6 +179,7 @@ import {
   type TariffReplayPayload,
 } from "./tariff-replay";
 import { fetchMonthlyReport, monthlyReportError, runAiReport, runMonthlyReport, type MonthlyReportPayload } from "./monthly-report";
+import { fetchAudit, runAudit, type AuditPayload } from "./audit";
 import { bodyForCompare, syncEditorFromPayload, type TariffReplayUiCtx } from "./tariff-replay-view";
 import { isPlantRoom, plantHeading, plantView } from "./plant";
 import { surplusPoints, WALLBOX_ICON, wallboxView, type WallboxData } from "./wallbox";
@@ -373,6 +375,10 @@ class MaestroPanel extends LitElement {
   private _modul3Zones: Modul3Zones = modul3ZonesFrom(undefined);
   private _modul3Dirty = false;
   private _modul3Quarter = 0;
+  private _audit?: AuditPayload;
+  private _auditNotice?: string;
+  private _auditReserve?: [number, number];
+  private _auditPoll?: number;
   private _monthlyReport?: MonthlyReportPayload;
   private _monthlyReportMonth?: string;
   private _monthlyReportBusy = false;
@@ -482,6 +488,8 @@ class MaestroPanel extends LitElement {
     this._optionsRetry = undefined;
     window.clearInterval(this._tariffReplayPoll);
     this._tariffReplayPoll = undefined;
+    window.clearTimeout(this._auditPoll);
+    this._auditPoll = undefined;
     cancelAnimationFrame(this._flowRaf);
     document.removeEventListener("visibilitychange", this._onNewsVisibility);
     this.removeEventListener("chart-error", this._onChartError as EventListener);
@@ -1290,6 +1298,26 @@ class MaestroPanel extends LitElement {
     }
   }
 
+  /** Load the audit, or start a new one. While it runs, ask again every two seconds. */
+  private async _loadAudit(run = false): Promise<void> {
+    const hass = this._hass;
+    if (!hass) return;
+    window.clearTimeout(this._auditPoll);
+    this._auditPoll = undefined;
+    if (run) this._auditReserve = undefined;
+    try {
+      this._audit = await (run ? runAudit : fetchAudit)(hass);
+      this._auditNotice = undefined;
+      if (this._audit.running && this.isConnected) {
+        this._auditPoll = window.setTimeout(() => void this._loadAudit(), 2000);
+      }
+    } catch (err) {
+      const code = (err as { code?: unknown } | null)?.code;
+      this._auditNotice = makeI18n(hass.language).t(code === "unauthorized" ? "auditForbidden" : "auditLoadFailed");
+    }
+    this.requestUpdate();
+  }
+
   private _tariffReplayPollManage(running: boolean | undefined): void {
     if (!running) {
       if (this._tariffReplayPoll !== undefined) {
@@ -1365,6 +1393,7 @@ class MaestroPanel extends LitElement {
     this._settingsGroup = undefined;
     if (id === TARIFF_REPLAY.id) void this._refreshTariffReplay();
     if (id === MONTHLY_REPORT.id) void this._loadMonthlyReport();
+    if (id === AUDIT.id) void this._loadAudit();
     history.pushState({ maestroGroup: true }, "", `#tools/${id}`);
     this.requestUpdate();
   }
@@ -2195,6 +2224,14 @@ class MaestroPanel extends LitElement {
       },
       onSaveModul3Zones: () => void this._setOption("modul3_zones", this._modul3Zones),
       onRunSizing: () => this._press(E.btnSizing),
+      audit: this._audit,
+      auditNotice: this._auditNotice,
+      auditReserve: this._auditReserve,
+      onAuditRun: () => void this._loadAudit(true),
+      onAuditReserve: (value) => {
+        this._auditReserve = value;
+        this.requestUpdate();
+      },
       monthlyReport: this._monthlyReport,
       monthlyReportMonth: this._monthlyReportMonth,
       monthlyReportBusy: this._monthlyReportBusy,
@@ -2794,6 +2831,9 @@ class MaestroPanel extends LitElement {
     }
     if (this._hass && this._screen === "tools" && this._toolsGroup === MONTHLY_REPORT.id && !this._monthlyReport && !this._monthlyReportNotice) {
       void this._loadMonthlyReport();
+    }
+    if (this._hass && this._screen === "tools" && this._toolsGroup === AUDIT.id && !this._audit && !this._auditNotice) {
+      void this._loadAudit();
     }
     if (this._hass && !this._newsFetchedAt) void this._loadNews(false);
     if (this._screen === "settings" && this._settingsGroup === CLASSIC_DASHBOARD.id && !this._classic) {

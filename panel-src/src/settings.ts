@@ -26,6 +26,7 @@ import {
 } from "./options-view";
 import { assistSettingsSection, type AssistSettingsCtx } from "./assist-settings";
 import { tariffReplaySection, type TariffReplayUiCtx } from "./tariff-replay-view";
+import { auditSection, type AuditUiCtx } from "./audit-view";
 import { monthlyReportSection, type MonthlyReportUiCtx } from "./monthly-report-view";
 import { settingTip } from "./setting-tips";
 import { pauseStatus } from "./pause";
@@ -317,14 +318,23 @@ export const MONTHLY_REPORT = {
   icon: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M8 17v-3M12 17v-4M16 17v-2"/>',
 };
 
+/** Checks settings against a year of readings. Lives under Tools. */
+export const AUDIT = {
+  id: "audit",
+  title: "auditTitle" as const,
+  hint: "auditHint" as const,
+  icon: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="m8.5 11 1.5 1.5 2.5-3M8.5 16.5 10 18l2.5-3M15 11.5h1M15 17h1"/>',
+};
+
 /** Pages that sit under the Tools screen. */
 export const isToolPage = (id: string | undefined): boolean =>
-  id === SIZING.id || id === TARIFF_REPLAY.id || id === MONTHLY_REPORT.id;
+  id === SIZING.id || id === TARIFF_REPLAY.id || id === MONTHLY_REPORT.id || id === AUDIT.id;
 
 export const toolsHeading = (id: string | undefined): { title: Key; hint: Key } | undefined => {
   if (id === SIZING.id) return SIZING;
   if (id === TARIFF_REPLAY.id) return TARIFF_REPLAY;
   if (id === MONTHLY_REPORT.id) return MONTHLY_REPORT;
+  if (id === AUDIT.id) return AUDIT;
   return undefined;
 };
 
@@ -386,6 +396,7 @@ export function matchingSettings(
     { id: SIZING.id, title: "setSizingTile", hint: "setSizingTileHint" },
     { id: TARIFF_REPLAY.id, title: TARIFF_REPLAY.title, hint: TARIFF_REPLAY.hint },
     { id: MONTHLY_REPORT.id, title: MONTHLY_REPORT.title, hint: MONTHLY_REPORT.hint },
+    { id: AUDIT.id, title: AUDIT.title, hint: AUDIT.hint },
     { id: CLASSIC_DASHBOARD.id, title: CLASSIC_DASHBOARD.title, hint: CLASSIC_DASHBOARD.hint },
     { id: ENERGY_DASHBOARD.id, title: ENERGY_DASHBOARD.title, hint: ENERGY_DASHBOARD.hint },
   ];
@@ -1955,8 +1966,12 @@ export function toolsView(c: SettingsCtx): TemplateResult {
   if (c.groupId === MONTHLY_REPORT.id) {
     return html`<div class="settings-detail">${monthlyReportSection(c.options as MonthlyReportUiCtx)}</div>`;
   }
+  if (c.groupId === AUDIT.id) {
+    return html`<div class="settings-detail">${auditSection(c.options as AuditUiCtx)}</div>`;
+  }
   return html`<div class="settings-tiles">
     ${tile(c, MONTHLY_REPORT.id, MONTHLY_REPORT.icon, MONTHLY_REPORT.title, MONTHLY_REPORT.hint)}
+    ${tile(c, AUDIT.id, AUDIT.icon, AUDIT.title, AUDIT.hint)}
     ${tile(c, SIZING.id, SIZING.icon, "setSizingTile", "setSizingTileHint")}
     ${tile(c, TARIFF_REPLAY.id, TARIFF_REPLAY.icon, TARIFF_REPLAY.title, TARIFF_REPLAY.hint)}
   </div>`;

@@ -11,6 +11,8 @@ einen eigenen Versionsabschnitt verschieben.
 
 ### Neu
 - **Monatsbericht unter Tools.** Am Ersten des Monats rechnet Maestro ab 6 Uhr den Vormonat aus deinen gespeicherten Messwerten: Kosten, Energie, Autarkie und PV-Prognose, dazu der Vergleich mit Vormonat und Vorjahr. Auffälligkeiten wie teure Netzladung oder ein besonders teurer Tag stehen als Sätze darunter. Den laufenden Monat und die zwölf Monate davor kannst du auch von Hand berechnen lassen.
+- **Audit unter Tools.** Maestro prüft Messwerte, Anlagendaten, Notstromreserven und das Laden aus der Sonne. Dazu spielt es deine gemessenen Stunden der letzten zwölf Monate mit der echten Regellogik durch und zeigt, was eine Änderung gebracht hätte. Empfohlen wird nur, was auch in der Gegenprobe hilft. Mit zwei Reglern siehst du, was deine Notstromreserve im Winter und im Sommer kostet. Das Audit startet nur auf Knopfdruck und ändert keine Einstellung.
+- **Spendenhinweis in den Berichten.** Unter Monatsbericht, KI-Bericht und Audit steht jetzt, wie du das Projekt unterstützen kannst, wenn dir ein Bericht geholfen hat.
 - **KI-Bericht zum Monatsbericht.** Auf Wunsch schreibt deine eigene KI aus dem Monatsbericht eine Analyse mit konkreten Schritten, zum Beispiel zu Dauerlast, Akku, Auto, Prognose, Tarif und Ausbau. Maestro rechnet alle Werte, legt die Rangfolge fest und prüft den Text. Der KI-Bericht ist ab Werk aus. Vor dem Einschalten siehst du genau, welche Werte an die KI gehen. Du brauchst Home Assistant ab 2025.7 und eine eingerichtete KI-Aufgabe.
 
 ### Behoben

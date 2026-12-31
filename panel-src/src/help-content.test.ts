@@ -53,6 +53,7 @@ describe("help", () => {
     expect(helpAnchor("tools", "sizing")).toBe("tools-sizing");
     expect(helpAnchor("tools", "tariff-replay")).toBe("tools-tariff-replay");
     expect(helpAnchor("tools", "monthly-report")).toBe("tools-monthly-report");
+    expect(helpAnchor("tools", "audit")).toBe("tools-audit");
     for (const id of [
       ...SETTINGS_GROUPS.map((group) => group.id),
       SETUP.id,

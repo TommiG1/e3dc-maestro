@@ -1,6 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 
 import { aiReportBody, aiReportCard, aiReportStyles } from "./ai-report-view";
+import { donateHint } from "./donate-hint";
 import type { OptionCtx } from "./options-view";
 import {
   formatReportValue,
@@ -80,7 +81,7 @@ export function monthlyReportSection(c: MonthlyReportUiCtx): TemplateResult {
     ${notice}
     ${report
       ? html`${report.ai ? aiReportBody(c, report, report.ai) : aiReportCard(c, report)}
-          ${reportBody(c, report)} ${report.ai ? aiReportCard(c, report) : nothing}`
+          ${reportBody(c, report)} ${donateHint(t)} ${report.ai ? aiReportCard(c, report) : nothing}`
       : html`<p>${t("monthlyReportNone")}</p>`}
   </div>`;
 }

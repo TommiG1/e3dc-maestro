@@ -15,7 +15,9 @@ from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Callable
 
 from .const import (
+    FEED_IN_TRIGGER_EXCESS_W,
     PHASE_EMERGENCY,
+    PHASE_FEED_IN_LIMIT,
     PHASE_GRID_CHARGE,
     PHASE_MORNING_DISCHARGE,
     PHASE_RESERVE_PROTECTION,
@@ -29,6 +31,7 @@ from .control_engine import (
     MaestroDecision,
     MaestroParams,
     MaestroState,
+    _curtailment_floor_w,
     decide,
     reserve_hold_soc,
 )
@@ -98,6 +101,8 @@ def simulate_next_24h(
     price_fn: Callable[[datetime], float | None] | None = None,
     grid_charged_today_kwh: float = 0.0,
     live_state: MaestroState | None = None,
+    round_trip_efficiency: float = 1.0,
+    live_guards: bool = False,
 ) -> ForecastResult:
     """Simulate the next 24 hours in 15-minute steps (96 quarters) starting from *soc* %.
 
@@ -151,6 +156,12 @@ def simulate_next_24h(
         Current measured state. Its consumption statistics and storm warning are
         carried into every simulated step, so the adaptive and storm reserves
         match the live control.
+    round_trip_efficiency:
+        Charge times discharge efficiency (0-1], split evenly over both
+        directions. All powers stay on the AC side. 1.0 = lossless.
+    live_guards:
+        Also apply what the live loop decides from measured feed-in: the feed-in
+        limit phase and the curtailment guard hysteresis. Used by the audit.
     """
     _STEP_MINUTES = 15
     _STEP_H = _STEP_MINUTES / 60.0  # 0.25 h per step
@@ -167,6 +178,8 @@ def simulate_next_24h(
         battery_capacity_kwh = 15.0
     capacity_wh = battery_capacity_kwh * 1000.0
     max_disch_w = max_discharge_power or params.inverter_power
+    eta = math.sqrt(min(1.0, max(0.5, round_trip_efficiency)))
+    guard_active = False
 
     # Round to current 15-min quarter
     _tz = now.tzinfo or timezone.utc
@@ -323,11 +336,18 @@ def simulate_next_24h(
             state.consumption_data_days = live_state.consumption_data_days
             state.storm_warning = live_state.storm_warning
 
+        if live_guards and params.curtailment_guard_enabled:
+            guard_floor_w = _curtailment_floor_w(state, params)
+            guard_active = guard_floor_w >= (
+                params.curtailment_release_w if guard_active else params.curtailment_activation_w
+            )
+
         decision: MaestroDecision = decide(
             state,
             params,
             sim_now,
             regelung_aktiv=regelung_aktiv,
+            curtailment_guard_active=guard_active,
             current_price=price_fn(sim_now) if price_fn else None,
             grid_charged_today_kwh=charged_kwh,
             previous_reserve_charging=(
@@ -402,28 +422,36 @@ def simulate_next_24h(
             and decision.power_mode == POWER_MODE_CHARGE
             and decision.target_soc is not None
         ):
-            headroom_wh = (decision.target_soc - current_soc) / 100.0 * capacity_wh
+            headroom_wh = (decision.target_soc - current_soc) / 100.0 * capacity_wh / eta
             bat_net_w = min(bat_net_w, max(0.0, headroom_wh / _STEP_H))
         # Emergency charging only runs while SoC is below the charge threshold.
         if phase == PHASE_EMERGENCY and bat_net_w > 0:
-            headroom_wh = (params.charge_threshold - current_soc) / 100.0 * capacity_wh
+            headroom_wh = (params.charge_threshold - current_soc) / 100.0 * capacity_wh / eta
             bat_net_w = min(bat_net_w, max(0.0, headroom_wh / _STEP_H))
         reserve = reserve_hold_soc(state, params, sim_now)
         if reserve is not None and bat_net_w < 0 and current_soc >= reserve:
-            floor_wh = (current_soc - reserve) / 100.0 * capacity_wh
+            floor_wh = (current_soc - reserve) / 100.0 * capacity_wh * eta
             bat_net_w = max(bat_net_w, -floor_wh / _STEP_H)
         # Below the charge threshold emergency charging kicks in within one live
         # cycle, so the battery effectively stops discharging there.
         if bat_net_w < 0 and current_soc >= params.charge_threshold:
-            floor_wh = (current_soc - params.charge_threshold) / 100.0 * capacity_wh
+            floor_wh = (current_soc - params.charge_threshold) / 100.0 * capacity_wh * eta
             bat_net_w = max(bat_net_w, -floor_wh / _STEP_H)
 
+        # Feed-in limit phase: the live loop raises the charge power by whatever
+        # still exceeds the limit after the battery took its share.
+        if live_guards and phase != PHASE_FEED_IN_LIMIT:
+            excess_w = pv_surplus_w - bat_net_w - feed_in_limit_w
+            if excess_w >= FEED_IN_TRIGGER_EXCESS_W and bat_net_w < params.max_charge_power:
+                bat_net_w = min(params.max_charge_power, bat_net_w + excess_w)
+                phase = PHASE_FEED_IN_LIMIT
+
         # ── SoC update (15-min step = 0.25 h) ──────────────────────────────
-        delta_wh = bat_net_w * _STEP_H
+        delta_wh = bat_net_w * _STEP_H * (eta if bat_net_w > 0 else 1.0 / eta)
         raw_soc = current_soc + delta_wh / capacity_wh * 100.0
         # Clamp to [0, 100] and track rejected charge (battery full)
         if raw_soc > 100.0:
-            rejected_wh = (raw_soc - 100.0) / 100.0 * capacity_wh
+            rejected_wh = (raw_soc - 100.0) / 100.0 * capacity_wh / eta
             bat_net_w -= rejected_wh / _STEP_H  # adjust power for grid accounting
             current_soc = 100.0
         elif raw_soc < 0.0:
@@ -431,7 +459,7 @@ def simulate_next_24h(
             # aus dem Netz kommen. Ohne diese Korrektur würde grid_draw_wh
             # auf 0 stehen, obwohl Hausverbrauch >0 ist (Self-Sufficiency
             # wäre fälschlich 100%).
-            deficit_wh = (0.0 - raw_soc) / 100.0 * capacity_wh
+            deficit_wh = (0.0 - raw_soc) / 100.0 * capacity_wh * eta
             bat_net_w += deficit_wh / _STEP_H  # bat_net_w war negativ → wird Richtung 0 korrigiert
             current_soc = 0.0
         else:

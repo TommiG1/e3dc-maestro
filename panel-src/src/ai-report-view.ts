@@ -3,8 +3,6 @@ import { css, html, nothing, svg, type TemplateResult } from "lit";
 import { CAR_DAY_KWH, formatReportValue, socLines, type AiReport, type MonthlyReport, type ReportDay } from "./monthly-report";
 import type { MonthlyReportUiCtx } from "./monthly-report-view";
 
-const DONATE_URL = "https://www.paypal.com/paypalme/tommigraf";
-
 const shortDay = (day: string, lang: string): string => {
   const [y, m, d] = day.split("-").map(Number);
   return new Date(y, m - 1, d).toLocaleDateString(lang, { day: "numeric", month: "short" });
@@ -90,7 +88,6 @@ export function aiReportBody(c: MonthlyReportUiCtx, report: MonthlyReport, ai: A
     ${ai.skips ? html`<section class="card mr-text"><h4>${t("aiReportSkips")}</h4><p>${ai.skips}</p></section>` : nothing}
     <section class="card mr-text"><h4>${t("aiReportOutlook")}</h4><p>${ai.outlook}</p><p><b>${ai.question}</b></p></section>
     <p class="ai-note">${t("aiReportMethod")}</p>
-    <p class="ai-note">${t("aiReportDonate")} <a href=${DONATE_URL} target="_blank" rel="noopener noreferrer">${t("aiReportDonateLink")}</a></p>
   </article>`;
 }
 
@@ -133,7 +130,6 @@ export const aiReportStyles = css`
   .ai-report { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-block); }
   .ai-report .mr-text p { color: var(--text); }
   .monthly-report .ai-note { font-size: 13px; color: var(--secondary); }
-  .ai-note a { color: inherit; text-decoration: underline; }
   .ai-report ol { margin: 0; padding-inline-start: 20px; display: grid; gap: 8px; }
   .ai-chart { margin: 0; display: grid; gap: 8px; }
   .ai-chart figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }

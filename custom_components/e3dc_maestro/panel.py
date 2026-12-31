@@ -73,6 +73,8 @@ WS_TARIFF_REPLAY_RUN = f"{DOMAIN}/tariff_replay_run"
 WS_MONTHLY_REPORT_GET = f"{DOMAIN}/monthly_report_get"
 WS_MONTHLY_REPORT_RUN = f"{DOMAIN}/monthly_report_run"
 WS_MONTHLY_REPORT_AI = f"{DOMAIN}/monthly_report_ai"
+WS_AUDIT_GET = f"{DOMAIN}/audit_get"
+WS_AUDIT_RUN = f"{DOMAIN}/audit_run"
 _CSV_MAX = 20 * 1024 * 1024
 _CSV_TOTAL_MAX = 60 * 1024 * 1024
 
@@ -836,6 +838,37 @@ async def _ws_monthly_report_ai(
     connection.send_result(msg["id"], coordinator.monthly_report_payload(lang))
 
 
+@websocket_api.websocket_command(
+    {vol.Required("type"): WS_AUDIT_GET, vol.Optional("lang", default="de"): str}
+)
+@websocket_api.async_response
+async def _ws_audit_get(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
+    from .assist import loaded_coordinator
+
+    coordinator = loaded_coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "Maestro is not loaded")
+        return
+    connection.send_result(msg["id"], coordinator.audit_payload(msg.get("lang", "de")))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): WS_AUDIT_RUN, vol.Optional("lang", default="de"): str}
+)
+@websocket_api.async_response
+async def _ws_audit_run(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
+    """Audit im Hintergrund starten. Den Fortschritt liefert ``audit_get``."""
+    from .assist import loaded_coordinator
+
+    coordinator = loaded_coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "Maestro is not loaded")
+        return
+    coordinator.start_audit()
+    connection.send_result(msg["id"], coordinator.audit_payload(msg.get("lang", "de")))
+
+
 @websocket_api.websocket_command({vol.Required("type"): WS_NEWS_FEED})
 @websocket_api.async_response
 async def _ws_news_feed(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
@@ -1025,6 +1058,8 @@ async def async_register_panel(hass: HomeAssistant) -> None:
         websocket_api.async_register_command(hass, _ws_monthly_report_get)
         websocket_api.async_register_command(hass, _ws_monthly_report_run)
         websocket_api.async_register_command(hass, _ws_monthly_report_ai)
+        websocket_api.async_register_command(hass, _ws_audit_get)
+        websocket_api.async_register_command(hass, _ws_audit_run)
         hass.data[_WS_FLAG] = True
     module_url = await async_panel_module_url(hass)
     title = effective_sidebar_title(hass)

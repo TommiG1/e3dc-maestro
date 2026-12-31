@@ -61,6 +61,11 @@ export interface OptionCtx {
   onModul3Zones: (zones: Modul3Zones) => void;
   onSaveModul3Zones: () => void;
   onRunSizing: () => void;
+  audit?: import("./audit").AuditPayload;
+  auditNotice?: string;
+  auditReserve?: [number, number];
+  onAuditRun?: () => void;
+  onAuditReserve?: (value: [number, number]) => void;
   monthlyReport?: import("./monthly-report").MonthlyReportPayload;
   monthlyReportMonth?: string;
   monthlyReportBusy?: boolean;
