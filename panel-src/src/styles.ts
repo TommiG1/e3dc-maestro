@@ -4061,6 +4061,10 @@ export const styles = css`
     background: var(--glass);
     scroll-margin-top: 12px;
   }
+  .setting-flash {
+    animation: ladder-flash 1.6s ease;
+    border-radius: var(--radius-sm);
+  }
   .ladder.ladder-flash {
     animation: ladder-flash 1.1s ease;
   }

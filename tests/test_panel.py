@@ -551,6 +551,8 @@ async def test_websocket_command_registered_once(ha_frontend, monkeypatch):
         panel._ws_monthly_report_ai,
         panel._ws_audit_get,
         panel._ws_audit_run,
+        panel._ws_audit_apply,
+        panel._ws_audit_undo,
     ]
 
 

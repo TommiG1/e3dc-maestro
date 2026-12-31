@@ -1,11 +1,13 @@
 """Audit: fertige Sätze aus den Ergebnissen von ``audit.run_audit`` (de/en)."""
 from __future__ import annotations
 
-from collections.abc import Mapping
-from datetime import date
+from collections.abc import Callable, Mapping
+from datetime import date, datetime
 from typing import Any
 
 from .audit import MIN_GAIN_EUR, MIN_GAIN_KWH
+from . import audit_text_more as more
+from .audit_base import HOT_CELL, same_setting
 
 AREAS = {
     "de": {"1": "Datenbasis", "2": "Anlagendaten", "3": "Notstrom und Reserven", "4": "Laden aus der Sonne"},
@@ -58,6 +60,7 @@ _NAMES = {
         "two_tier_enabled": "Spät-Ladung", "curtailment_guard_enabled": "Abregelschutz",
         "morning_cap_enabled": "Morning-Cap", "morning_discharge_mode": "Vorentladungs-Modus",
         "astro_enabled": "Astro-Modus",
+        "battery_capacity_kwh": "Nutzbare Akkukapazität", "feed_in_limit_percent": "Einspeisegrenze",
     },
     "en": {
         "soc_sensor": "battery level", "pv_power_sensor": "PV power", "house_power_sensor": "house consumption",
@@ -80,6 +83,7 @@ _NAMES = {
         "two_tier_enabled": "Late charging", "curtailment_guard_enabled": "Curtailment guard",
         "morning_cap_enabled": "Morning-Cap", "morning_discharge_mode": "Pre-discharge mode",
         "astro_enabled": "Astro mode",
+        "battery_capacity_kwh": "Usable battery capacity", "feed_in_limit_percent": "Feed-in limit",
     },
 }
 
@@ -104,7 +108,6 @@ _STEPS = {
         "late_off": ("Spät-Ladung ausschalten", "Sie bringt bei dir mehr Kosten als Nutzen."),
         "guard_on": ("Abregelschutz einschalten", "Er lädt den Akku genau dann, wenn sonst Sonne verloren ginge."),
         "guard_off": ("Abregelschutz ausschalten", "Er greift bei dir zu früh ein."),
-        "morning_on": ("Morning-Cap einschalten", "Morgens bleibt Platz im Akku für die Mittagsspitze über deiner Einspeisegrenze."),
         "morning_off": ("Morning-Cap ausschalten", "Der Deckel am Morgen kostet bei dir Ladung, ohne Abregelung zu verhindern."),
         "unload_off": ("Vorentladung am Morgen ausschalten", "Der entladene Strom fehlt dir später."),
         "astro_on": ("Astro-Modus einschalten", "Die Ladezeiten folgen dann der Sonne statt festen Uhrzeiten."),
@@ -124,7 +127,6 @@ _STEPS = {
         "late_off": ("Turn off late charging", "For you it costs more than it brings."),
         "guard_on": ("Turn on the curtailment guard", "It charges the battery exactly when sun would otherwise be lost."),
         "guard_off": ("Turn off the curtailment guard", "For you it steps in too early."),
-        "morning_on": ("Turn on Morning-Cap", "This keeps room in the morning for the noon peak above your feed-in limit."),
         "morning_off": ("Turn off Morning-Cap", "The morning cap costs you charge without preventing curtailment."),
         "unload_off": ("Turn off the morning pre-discharge", "You miss the discharged power later."),
         "astro_on": ("Turn on Astro mode", "Charging times then follow the sun instead of fixed hours."),
@@ -150,7 +152,7 @@ _T: dict[str, dict[str, str]] = {
         "counter_previous_year": "Gegenprobe mit dem Jahr davor: {v}.",
         "counter_efficiency": "Die Gegenprobe mit höheren Akkuverlusten bestätigt das: {v}.",
         "counter_plain": "Die Gegenprobe bestätigt das.",
-        "method": "Grundlage sind deine stündlichen Messwerte aus Home Assistant und dieselbe Regellogik, die deinen Akku steuert. Je Umladung rechnet Maestro mit {eff} Wirkungsgrad{eff_src}. Preisplan, Prognosen von damals und die Steuerung von Auto und Wärmepumpe sind noch nicht enthalten. Die Zahlen zeigen, was mit dem Wetter und Verbrauch dieses Zeitraums passiert wäre. Sie sind keine Garantie.",
+        "method": "Grundlage sind deine stündlichen Messwerte aus Home Assistant und dieselbe Regellogik, die deinen Akku steuert. Je Umladung rechnet Maestro mit {eff} Wirkungsgrad{eff_src}. In der Jahresrechnung fehlen der Preisplan, die Prognosen von damals und die Steuerung von Auto und Wärmepumpe. Diese Bereiche prüft das Audit mit deinen Messwerten. Die Zahlen zeigen, was mit dem Wetter und Verbrauch dieses Zeitraums passiert wäre. Sie sind keine Garantie.",
         "eff_measured": ", gemessen an deinem Akku",
         "sensors_ok": "Alle {count} Pflichtsensoren liefern aktuelle Werte in der richtigen Einheit.",
         "sensors_bad": "Bitte prüfen: {list}.",
@@ -254,7 +256,7 @@ _T: dict[str, dict[str, str]] = {
         "counter_previous_year": "Cross-check with the year before: {v}.",
         "counter_efficiency": "The cross-check with higher battery losses confirms this: {v}.",
         "counter_plain": "The cross-check confirms this.",
-        "method": "This is based on your hourly readings from Home Assistant and the same rules that control your battery. Maestro assumes {eff} round-trip efficiency{eff_src}. The price plan, past forecasts and the control of car and heat pump are not included yet. The figures show what would have happened with the weather and consumption of this period. They are not a guarantee.",
+        "method": "This is based on your hourly readings from Home Assistant and the same rules that control your battery. Maestro assumes {eff} round-trip efficiency{eff_src}. The yearly calculation leaves out the price plan, past forecasts and the control of car and heat pump. The audit checks those areas with your readings. The figures show what would have happened with the weather and consumption of this period. They are not a guarantee.",
         "eff_measured": ", measured on your battery",
         "sensors_ok": "All {count} required sensors deliver current values in the right unit.",
         "sensors_bad": "Please check: {list}.",
@@ -343,6 +345,20 @@ _T: dict[str, dict[str, str]] = {
     },
 }
 
+# Einheit je Einstellung, sonst Prozent. ":" steht für eine Uhrzeit.
+_UNITS = {
+    "battery_capacity_kwh": "kWh", "max_charge_power": "W", "inverter_power": "W", "min_charge_power": "W",
+}
+
+# Die Bereiche 5 bis 11 stehen in ``audit_text_more``.
+for _lang in ("de", "en"):
+    AREAS[_lang] |= more.AREAS[_lang]
+    TITLES[_lang] |= more.TITLES[_lang]
+    _NAMES[_lang] |= more.NAMES[_lang]
+    _STEPS[_lang] |= more.STEPS[_lang]
+    _T[_lang] |= more.T[_lang]
+_UNITS |= more.UNITS
+
 _PCT = frozenset({
     "share", "better", "extra", "rest", "fit", "soc", "low", "high", "hold", "reserve",
     "target", "threshold", "full_share",
@@ -352,7 +368,8 @@ _PCT = frozenset({
 class _Text:
     """Baut Sätze für ein Ergebnis in einer Sprache."""
 
-    def __init__(self, result: Mapping[str, Any], lang: str) -> None:
+    def __init__(self, result: Mapping[str, Any], lang: str, current: Callable[[str], Any]) -> None:
+        self.current = current
         self.lang = lang if lang in _T else "de"
         self.t = _T[self.lang]
         self.result = result
@@ -397,9 +414,34 @@ class _Text:
         """Eine Einstellung so, wie sie eingetragen wird."""
         if isinstance(value, bool):
             return self.t["on" if value else "off"]
+        if value is None:
+            return self.t["off"]
         if isinstance(value, (int, float)):
-            return self.pct(value)
+            unit = _UNITS.get(key, "%")
+            if unit == "%":
+                return self.pct(value)
+            if unit == ":":
+                return f"{int(value):02d}:{round(value % 1 * 60):02d}"
+            digits = 0 if value == round(value) else 3 if unit == "€/kWh" else 1
+            return f"{self.num(value, digits)} {unit}".strip()
+        if key == "grid_charge_strategy":
+            return more.STRATEGIES[self.lang].get(value, str(value))
         return self.t["off"] if value == "off" else str(value)
+
+    def changes(self, wanted: Mapping[str, Any]) -> list[dict[str, Any]]:
+        """Neue Werte neben den heutigen. ``now`` geht zum Abgleich ans Übernehmen zurück."""
+        return [
+            {
+                "key": k,
+                "label": _NAMES[self.lang].get(k, k),
+                "value": self.value(k, val),
+                "before": self.value(k, now),
+                "now": now,
+                "done": same_setting(now, val),
+            }
+            for k, val in wanted.items()
+            for now in (self.current(k),)
+        ]
 
     def day(self, iso: str) -> str:
         d = date.fromisoformat(iso)
@@ -409,6 +451,8 @@ class _Text:
         code, v, t, names = item["code"], dict(item["values"]), self.t, _NAMES[self.lang]
         if code == "charge":
             return self._charge(item["id"], v)
+        if int(item["id"].split(".")[0]) >= 5:
+            return self._more(code, v)
         fmt: dict[str, Any] = {k: self.pct(x) if k in _PCT and not isinstance(x, str) else x for k, x in v.items()}
         for key in ("configured", "measured", "day_kwh", "real", "model"):
             if isinstance(v.get(key), (int, float)):
@@ -464,7 +508,68 @@ class _Text:
                 if better
                 else ""
             )
-        return t[code].format(**fmt)
+        text = t[code].format(**fmt)
+        return f"{text} {self._storm(v)}".strip() if item["id"] == "3.4" else text
+
+    def _storm(self, v: Mapping[str, Any]) -> str:
+        """Frühere Warnungen und Preis eines Warntags, soweit bekannt."""
+        t, parts = self.t, []
+        if v.get("seen_days"):
+            code = "storm_seen" if v["warnings"] else "storm_seen_none"
+            parts.append(t[code].format(warnings=v["warnings"], seen_days=v["seen_days"]))
+            if v["warnings"] and v.get("start_soc") is not None:
+                parts.append(t["storm_seen_soc"].format(start_soc=self.pct(v["start_soc"])))
+        if (v.get("day_eur") or 0) >= 0.05:
+            parts.append(t["storm_day"].format(v=self.eur(v["day_eur"])))
+        return " ".join(parts)
+
+    def eur(self, value: float) -> str:
+        return f"{self.num(value, 2 if abs(value) < 10 else 0)} €"
+
+    def _unit(self, key: str, value: Any) -> Any:
+        """Wert nach der Endung seines Namens formatieren."""
+        if key == "names_list":
+            return ", ".join(_NAMES[self.lang][k] for k in value)
+        if key == "zones":
+            return ", ".join(z.upper() for z in value)
+        if not isinstance(value, (int, float)):
+            return value
+        unit = key.rsplit("_", 1)[-1]
+        if unit == "points":
+            return self.num(abs(value), 1)
+        formats: dict[str, Callable[[float], str]] = {
+            "pct": self.pct, "kwh": self.kwh, "eur": self.eur, "w": self.watt, "h": self.hours, "n": self.num,
+            "ct": lambda x: f"{self.num(x * 100, 1)} ct/kWh",
+            "cent": lambda x: f"{self.num(x * 100, 1)} ct",
+            "temp": lambda x: f"{self.num(x)} °C",
+            "ykwh": lambda x: self.span(self.kwh(x)),
+            "yeur": lambda x: self.span(self.eur(x)),
+        }
+        return formats[unit](value) if unit in formats else value
+
+    def _more(self, code: str, v: Mapping[str, Any]) -> str:
+        t = self.t
+        fmt = {k: self._unit(k, x) for k, x in v.items()}
+        if code == "stages":
+            phases = more.PHASES[self.lang]
+            fmt["top"] = ", ".join(f"{phases[ph]} {self.pct(share)}" for ph, share in v["top"])
+        elif code == "care_limit":
+            fmt["price"] = self.effect(v["gain"], v["gain_kwh"])
+            better = (v["gain"] if self.euro else v["gain_kwh"]) > 0
+            if not better or not self.noticeable(v["gain"], v["gain_kwh"]):
+                code = "care_limit_free"
+        parts = [t[code].format(**fmt)]
+        if code == "stages" and v["never"]:
+            parts.append(t["stages_never"].format(never=", ".join(_NAMES[self.lang][k] for k in v["never"])))
+        elif code in ("soh_ok", "soh_spread"):
+            parts += [t[c].format(**fmt) for c, k in (("soh_rate", "loss_points"), ("soh_eta", "eta")) if v.get(k)]
+        elif code == "soc_time" and v.get("warm_temp") is not None:
+            parts.append(t["soc_temp"].format(**fmt))
+            if v["warm_temp"] >= HOT_CELL:
+                parts.append(t["soc_hot"])
+        elif code == "base_load" and abs(v.get("change_points") or 0) >= 5:
+            parts.append(t["base_more" if v["change_points"] > 0 else "base_less"].format(**fmt))
+        return " ".join(parts)
 
     def _charge(self, check: str, v: Mapping[str, Any]) -> str:
         t = self.t
@@ -484,6 +589,8 @@ class _Text:
             lines.append(t["charge_4.5"].format(kwh=self.span(self.kwh(v["kwh"]))) if lost else t["charge_4.5_none"])
         elif check == "4.6" and not v["active"]:
             lines.append(t["charge_4.6_off"])
+        elif v.get("intro"):
+            lines.append(t[v["intro"]].format(kwh=self.span(self.kwh(v["kwh"]))))
         for item in v["effects"]:
             name = _STEPS[self.lang][item["id"]][0]
             value = item["gain"] if self.euro else item["gain_kwh"]
@@ -509,10 +616,7 @@ class _Text:
             "title": title,
             "text": f"{why} {counter}",
             "gain": self.effect(step["gain"], step["gain_kwh"]),
-            "changes": [
-                {"key": k, "label": _NAMES[self.lang].get(k, k), "value": self.value(k, val)}
-                for k, val in step["changes"].items()
-            ],
+            "changes": self.changes(step["changes"]),
         }
 
     def head(self) -> tuple[str, str]:
@@ -531,9 +635,21 @@ class _Text:
         return t["head_gain"].format(n=steps, gain=gain), t["sub_gain"].format(days=r["days"])
 
 
-def audit_view(result: Mapping[str, Any], lang: str) -> dict[str, Any]:
-    """Ergebnis mit fertigen Texten für das Panel."""
-    text = _Text(result, lang)
+def applied_title(ref: str, lang: str) -> str:
+    """Überschrift einer übernommenen Änderung: ``step:<id>`` oder ``check:<nr>``."""
+    lang = lang if lang in _T else "de"
+    kind, _, item = ref.partition(":")
+    return _STEPS[lang].get(item, (item,))[0] if kind == "step" else TITLES[lang].get(item, item)
+
+
+def audit_view(
+    result: Mapping[str, Any],
+    lang: str,
+    current: Callable[[str], Any] = lambda _key: None,
+    applied: list[Mapping[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Ergebnis mit fertigen Texten für das Panel. ``current`` liest eine Einstellung von jetzt."""
+    text = _Text(result, lang, current)
     t = text.t
     headline, lead = text.head()
     notes = []
@@ -549,6 +665,21 @@ def audit_view(result: Mapping[str, Any], lang: str) -> dict[str, Any]:
         "headline": headline,
         "lead": lead,
         "notes": notes,
+        "applied": [
+            {
+                "id": a["id"],
+                "title": applied_title(a["ref"], lang),
+                "at": a["at"],
+                "changes": [
+                    {"label": _NAMES[text.lang].get(k, k), "before": text.value(k, a["old"][k]),
+                     "value": text.value(k, val)}
+                    for k, val in a["new"].items()
+                ],
+                "undo": all(same_setting(current(k), val) for k, val in a["new"].items()),
+            }
+            for a in applied or []
+        ],
+        "outdated": any(datetime.fromisoformat(a["at"]) > datetime.fromisoformat(result["created"]) for a in applied or []),
         "now": result.get("now"),
         "combined": result.get("combined"),
         "steps": [text.step(step) for step in result["steps"]],
@@ -563,6 +694,8 @@ def audit_view(result: Mapping[str, Any], lang: str) -> dict[str, Any]:
                         "title": TITLES[text.lang][c["id"]],
                         "status": c["status"],
                         "text": text.check(c),
+                        "keys": c["keys"],
+                        "changes": text.changes(c.get("fix") or {}),
                     }
                     for c in result["checks"]
                     if c["id"].startswith(f"{area}.")

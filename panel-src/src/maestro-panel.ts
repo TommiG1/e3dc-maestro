@@ -165,6 +165,8 @@ import {
   AUDIT,
   MONTHLY_REPORT,
   TARIFF_REPLAY,
+  settingPlace,
+  type SettingPlace,
 } from "./settings";
 import {
   fetchAssistStatus,
@@ -179,7 +181,7 @@ import {
   type TariffReplayPayload,
 } from "./tariff-replay";
 import { fetchMonthlyReport, monthlyReportError, runAiReport, runMonthlyReport, type MonthlyReportPayload } from "./monthly-report";
-import { fetchAudit, runAudit, type AuditPayload } from "./audit";
+import { applyAudit, auditChangeError, fetchAudit, runAudit, undoAudit, type AuditPayload } from "./audit";
 import { bodyForCompare, syncEditorFromPayload, type TariffReplayUiCtx } from "./tariff-replay-view";
 import { isPlantRoom, plantHeading, plantView } from "./plant";
 import { surplusPoints, WALLBOX_ICON, wallboxView, type WallboxData } from "./wallbox";
@@ -379,6 +381,11 @@ class MaestroPanel extends LitElement {
   private _auditNotice?: string;
   private _auditReserve?: [number, number];
   private _auditPoll?: number;
+  private _auditAsk?: string;
+  private _auditBusy = false;
+  private _auditDone?: string;
+  /** Setting to scroll to once its page is on screen. */
+  private _focusSetting?: SettingPlace;
   private _monthlyReport?: MonthlyReportPayload;
   private _monthlyReportMonth?: string;
   private _monthlyReportBusy = false;
@@ -1304,7 +1311,11 @@ class MaestroPanel extends LitElement {
     if (!hass) return;
     window.clearTimeout(this._auditPoll);
     this._auditPoll = undefined;
-    if (run) this._auditReserve = undefined;
+    if (run) {
+      this._auditReserve = undefined;
+      this._auditAsk = undefined;
+      this._auditDone = undefined;
+    }
     try {
       this._audit = await (run ? runAudit : fetchAudit)(hass);
       this._auditNotice = undefined;
@@ -1316,6 +1327,59 @@ class MaestroPanel extends LitElement {
       this._auditNotice = makeI18n(hass.language).t(code === "unauthorized" ? "auditForbidden" : "auditLoadFailed");
     }
     this.requestUpdate();
+  }
+
+  /** Apply a finding or take a change back. The answer carries the page with the new values. */
+  private async _changeAudit(call: (hass: Hass) => Promise<AuditPayload>, done: Key): Promise<void> {
+    const hass = this._hass;
+    if (!hass || this._auditBusy) return;
+    const { t } = makeI18n(hass.language);
+    this._auditBusy = true;
+    this._auditNotice = undefined;
+    this._auditDone = undefined;
+    this.requestUpdate();
+    try {
+      this._audit = await call(hass);
+      this._auditDone = this._audit.reloaded ? `${t(done)} ${t("auditDoneReload")}` : t(done);
+      // The stored options and, after a reload, the entities behind the settings pages are old now.
+      this._optionsReady = false;
+      if (this._audit.reloaded) {
+        this._resolvedAt = 0;
+        void this._resolveEntities();
+      }
+    } catch (err) {
+      await this._loadAudit();
+      this._auditNotice = t(auditChangeError(err));
+    } finally {
+      this._auditBusy = false;
+      this._auditAsk = undefined;
+      this.requestUpdate();
+    }
+  }
+
+  private _openSetting(keys: readonly string[]): void {
+    const place = keys.map(settingPlace).find((item) => !!item);
+    if (!place) return;
+    if (place.expert) this._expert = true;
+    if (place.fold) this._pvOpen = new Set(this._pvOpen).add(place.fold);
+    this._openGroup(place.page);
+    this._focusSetting = place;
+  }
+
+  /** Scroll to the setting and flash it. Options may still load, so the row can appear a little later. */
+  private _revealSetting(): void {
+    const place = this._focusSetting;
+    if (!place) return;
+    const rowOf = (selector: string) => this.renderRoot.querySelector<HTMLElement>(selector);
+    const exact = rowOf(place.selectors[0]);
+    if (!exact && !this._optionsReady) return;
+    const row = exact ?? place.selectors.map(rowOf).find((item) => !!item);
+    this._focusSetting = undefined;
+    if (!row) return;
+    row.scrollIntoView({ block: "center" });
+    row.classList.add("setting-flash");
+    row.addEventListener("animationend", () => row.classList.remove("setting-flash"), { once: true });
+    row.querySelector<HTMLElement>("input, select, button.switch, button.btn")?.focus({ preventScroll: true });
   }
 
   private _tariffReplayPollManage(running: boolean | undefined): void {
@@ -2227,6 +2291,19 @@ class MaestroPanel extends LitElement {
       audit: this._audit,
       auditNotice: this._auditNotice,
       auditReserve: this._auditReserve,
+      auditAsk: this._auditAsk,
+      auditBusy: this._auditBusy,
+      auditDone: this._auditDone,
+      auditHasPlace: (key) => !!settingPlace(key),
+      onAuditOpen: (keys) => this._openSetting(keys),
+      onAuditAsk: (ref) => {
+        this._auditAsk = ref;
+        this._auditDone = undefined;
+        this.requestUpdate();
+        if (ref) void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>("[data-audit-confirm]")?.focus());
+      },
+      onAuditApply: (ref, changes) => void this._changeAudit((hass) => applyAudit(hass, ref, changes), "auditDoneApply"),
+      onAuditUndo: (id) => void this._changeAudit((hass) => undoAudit(hass, id), "auditDoneUndo"),
       onAuditRun: () => void this._loadAudit(true),
       onAuditReserve: (value) => {
         this._auditReserve = value;
@@ -2814,6 +2891,7 @@ class MaestroPanel extends LitElement {
         this.renderRoot.querySelector(".nav-btn.active")?.scrollIntoView({ inline: "nearest", block: "nearest" });
       }
     }
+    this._revealSetting();
     if (this._scrollToLadder) {
       this._scrollToLadder = false;
       const ladder = this.renderRoot.querySelector<HTMLElement>("#regelleiter");

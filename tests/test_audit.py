@@ -340,8 +340,8 @@ def test_view_has_no_open_placeholders(result, busy_result, lang):
         texts = [view["headline"], view["lead"], view["method"], *view["notes"]]
         texts += [c["text"] for a in view["areas"] for c in a["checks"]] + [s["text"] for s in view["steps"]]
         assert all(texts) and not any("{" in t or "–" in t or "None" in t for t in texts)
-        assert [a["id"] for a in view["areas"]] == ["1", "2", "3", "4"]
-        assert sum(len(a["checks"]) for a in view["areas"]) == 26
+        assert [a["id"] for a in view["areas"]] == [str(n) for n in range(1, 12)]
+        assert sum(len(a["checks"]) for a in view["areas"]) == 65
 
 
 # --------------------------------------------------------------- Koordinator
@@ -383,7 +383,8 @@ class _Coord(ca.CoordinatorAuditMixin):
 async def test_background_run_stores_the_result_once(monkeypatch):
     store = SimpleNamespace(async_load=AsyncMock(return_value=None), async_save=AsyncMock())
     coord = _Coord(monkeypatch, store)
-    monkeypatch.setattr(ca, "dt_util", SimpleNamespace(now=lambda: NOW))
+    monkeypatch.setattr(ca, "dt_util", SimpleNamespace(now=lambda: NOW, as_utc=lambda d: d.astimezone(UTC)))
+    monkeypatch.setattr(coord, "_audit_own_entity", lambda _key: None)
     monkeypatch.setattr(
         ca, "SizingDataLoader",
         lambda *_a: SimpleNamespace(load_hourly_records=AsyncMock(return_value=_records(10))),

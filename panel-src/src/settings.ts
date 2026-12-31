@@ -363,6 +363,43 @@ export const settingsHeading = (id: string | undefined): { title: Key; hint: Key
   return SETTINGS_GROUPS.find((group) => group.id === id);
 };
 
+export interface SettingPlace {
+  /** Settings area or tool page. */
+  page: string;
+  /** Folded section that has to be open. */
+  fold?: string;
+  /** Row is only shown in the expert view. */
+  expert: boolean;
+  /** CSS selectors, first match wins. A hidden row falls back to the switch above it. */
+  selectors: string[];
+}
+
+const EDITORS: Record<string, string> = { tariff_slots: "#tariff-slots", modul3_zones: "#tariff-modul3" };
+
+/** Where a setting can be changed. Undefined when the panel has no row for it. */
+export function settingPlace(key: string): SettingPlace | undefined {
+  const parent = Object.keys(SWITCH_FIELDS).find((name) => SWITCH_FIELDS[name].includes(key));
+  const selectors = [key, parent].filter((name) => !!name).map((name) => `[data-setting="${name}"]`);
+  if (EDITORS[key]) return { page: "tariff", expert: false, selectors: [EDITORS[key]] };
+  if (key === "adaptive_reserve_enabled") return { page: "safety", expert: false, selectors };
+  for (const group of SETTINGS_GROUPS) {
+    const section = group.sections.find((item) => item.rows.includes(key));
+    if (!section) continue;
+    if (group.id === "tariff") selectors.push('[data-setting="grid_charge_strategy"]');
+    const expert =
+      group.id === "pv"
+        ? pvRowVisible(key, { expert: true }) && !pvRowVisible(key, { expert: false })
+        : group.id === "tariff" &&
+          STRATEGIES.some((strategy) => rowVisible(key, { strategy, expert: true })) &&
+          !STRATEGIES.some((strategy) => rowVisible(key, { strategy, expert: false }));
+    return { page: group.id, fold: section.fold ? section.title : undefined, expert, selectors };
+  }
+  const block = OPTION_BLOCKS.find((item) => item.fields.some((field) => field.key === key));
+  if (!block) return (SIZING_PRICES as readonly string[]).includes(key) ? { page: SIZING.id, expert: false, selectors } : undefined;
+  if (block.title === "secModul3") selectors.push("#tariff-modul3");
+  return { page: block.area, expert: false, selectors };
+}
+
 export interface SettingsHit {
   /** Stable key for the list. */
   id: string;
@@ -679,7 +716,7 @@ function settingRow(c: ControlCtx, key: string, quiet = false, plain = false): T
   const tip = settingTip(c.hass.language, key);
   const paused = key === "regelung_aktiv" ? pauseStatus(c.i18n.t, entity) : undefined;
   const dim = locked || (quiet && !plain);
-  return html`<div class="${plain ? "setting-line" : "ctrl setting-row"} ${plain && domain === "number" ? "stack" : ""} ${dim ? "locked" : ""}">
+  return html`<div class="${plain ? "setting-line" : "ctrl setting-row"} ${plain && domain === "number" ? "stack" : ""} ${dim ? "locked" : ""}" data-setting=${key}>
     <div class="txt">
       <span class="name"><b>${label}</b>${tip ? html`<maestro-setting-tip .text=${tip} .label=${c.i18n.t("settingHelp")}></maestro-setting-tip>` : nothing}</span>
       ${paused ? html`<span>${paused}</span>` : nothing}

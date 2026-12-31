@@ -66,6 +66,14 @@ export interface OptionCtx {
   auditReserve?: [number, number];
   onAuditRun?: () => void;
   onAuditReserve?: (value: [number, number]) => void;
+  auditAsk?: string;
+  auditBusy?: boolean;
+  auditDone?: string;
+  auditHasPlace?: (key: string) => boolean;
+  onAuditOpen?: (keys: readonly string[]) => void;
+  onAuditAsk?: (ref: string | undefined) => void;
+  onAuditApply?: (ref: string, changes: readonly import("./audit").AuditChange[]) => void;
+  onAuditUndo?: (id: string) => void;
   monthlyReport?: import("./monthly-report").MonthlyReportPayload;
   monthlyReportMonth?: string;
   monthlyReportBusy?: boolean;
@@ -98,8 +106,8 @@ const focused = (el: HTMLInputElement): boolean => {
 };
 
 /** `wide` stacks the control under the label so long entity ids get the full row. */
-const row = (label: string, control: TemplateResult, locked: boolean, wide = false, plain = false): TemplateResult =>
-  html`<div class="${plain ? "setting-line stack" : "ctrl setting-row"} ${locked && !plain ? "locked" : ""} ${wide && !plain ? "wide" : ""}">
+const row = (key: string, label: string, control: TemplateResult, locked: boolean, wide = false, plain = false): TemplateResult =>
+  html`<div class="${plain ? "setting-line stack" : "ctrl setting-row"} ${locked && !plain ? "locked" : ""} ${wide && !plain ? "wide" : ""}" data-setting=${key}>
     <div class="txt"><span class="name"><b>${label}</b></span></div>
     ${control}
   </div>`;
@@ -523,6 +531,7 @@ function fieldRow(c: OptionCtx, field: OptionField, plain = false): TemplateResu
   if (field.kind === "bool") {
     const on = c.options[field.key] === true;
     return row(
+      field.key,
       label,
       html`<button class="switch ${on ? "on" : ""}" role="switch" aria-checked=${on} aria-label=${label} ?disabled=${locked || c.pending.has(field.key)} @click=${() => c.onChange(field.key, !on)}></button>`,
       locked,
@@ -530,12 +539,13 @@ function fieldRow(c: OptionCtx, field: OptionField, plain = false): TemplateResu
       plain,
     );
   }
-  if (field.kind === "number") return row(label, numberField(c, field, label), locked, field.unit === "%", plain);
+  if (field.kind === "number") return row(field.key, label, numberField(c, field, label), locked, field.unit === "%", plain);
   if (field.kind === "select") {
     const choices = field.choices ?? [];
     const value = selectValue(c.options[field.key], choices);
     const { t } = c.i18n;
     return row(
+      field.key,
       label,
       html`<select aria-label=${label} .value=${value} ?disabled=${locked} @change=${(e: Event) => c.onChange(field.key, (e.target as HTMLSelectElement).value)}>
         ${choices.map((choice) => {
@@ -551,6 +561,7 @@ function fieldRow(c: OptionCtx, field: OptionField, plain = false): TemplateResu
   }
   if (field.kind === "time") {
     return row(
+      field.key,
       label,
       html`<input type="time" aria-label=${label} .value=${timeValue(c.options[field.key])} ?disabled=${locked} @change=${(e: Event) => c.onChange(field.key, (e.target as HTMLInputElement).value)} />`,
       locked,
@@ -562,6 +573,7 @@ function fieldRow(c: OptionCtx, field: OptionField, plain = false): TemplateResu
     const value = typeof c.options[field.key] === "string" ? (c.options[field.key] as string) : "";
     const maxLength = field.maxLength ?? 64;
     return row(
+      field.key,
       label,
       html`<input
         aria-label=${label}
@@ -577,9 +589,9 @@ function fieldRow(c: OptionCtx, field: OptionField, plain = false): TemplateResu
       plain,
     );
   }
-  if (field.kind === "action") return row(label, actionField(c, field), locked, true, plain);
-  if (field.kind === "notify") return row(label, notifyField(c, field), locked, true, plain);
-  return row(label, entityField(c, field, label, field.kind === "entities"), locked, true, plain);
+  if (field.kind === "action") return row(field.key, label, actionField(c, field), locked, true, plain);
+  if (field.kind === "notify") return row(field.key, label, notifyField(c, field), locked, true, plain);
+  return row(field.key, label, entityField(c, field, label, field.kind === "entities"), locked, true, plain);
 }
 
 const shown = (entity: HassEntity | undefined): string =>

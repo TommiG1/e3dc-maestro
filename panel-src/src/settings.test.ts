@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SETTING_TIPS } from "./setting-tips";
 import { makeI18n } from "./i18n";
-import { PLAN_CONTROLS, SETTINGS_GROUPS, bundleRows, matchingSettings, pvRowVisible, resolveSettingsArea, rowQuiet, rowVisible } from "./settings";
+import { PLAN_CONTROLS, SETTINGS_GROUPS, bundleRows, matchingSettings, pvRowVisible, resolveSettingsArea, rowQuiet, rowVisible, settingPlace } from "./settings";
 
 describe("SETTINGS_GROUPS", () => {
   const rows = SETTINGS_GROUPS.flatMap((group) => group.rows);
@@ -173,5 +173,36 @@ describe("SETTING_TIPS", () => {
       expect(tip?.de.length, key).toBeGreaterThan(20);
       expect(tip?.en.length, key).toBeGreaterThan(20);
     }
+  });
+});
+
+describe("settingPlace", () => {
+  // Settings the audit names in its results (audit.py and audit_more.py).
+  const named = [
+    "adaptive_reserve_enabled", "additional_generation_sensor", "astro_enabled", "battery_capacity_kwh",
+    "charge_end_sunset_offset_h", "charge_ramp_disabled", "charge_target", "charge_threshold",
+    "curtailment_guard_enabled", "dynamic_tariff_enabled", "evcc_charging_entity", "evcc_mode_entity",
+    "fast_charge_floor_enabled", "feed_in_limit_percent", "fixed_reserve_enabled", "forward_looking_enabled",
+    "grid_charge_strategy", "grid_power_invert", "hard_soc_limit_enabled", "hp_switch_entity", "ht_enabled",
+    "inverter_power", "low_slot_grid_charge_enabled", "low_slot_target_soc", "lower_corridor_pause_enabled",
+    "max_charge_power", "morning_cap_enabled", "morning_cap_soc", "morning_discharge_mode",
+    "price_plan_active", "pv_bias_correction_enabled", "pv_forecast_enabled", "pv_forecast_sensor",
+    "pv_forecast_sensor_day2", "pv_forecast_sensor_day3", "pv_forecast_today_sensor",
+    "reserve_equinox_percent", "reserve_winter_percent", "seasonal_grid_charge_enabled",
+    "seasonal_reserve_enabled", "sizing_battery_charge_energy_sensor",
+    "sizing_battery_discharge_energy_sensor", "sizing_electricity_price_eur_kwh",
+    "sizing_feed_in_price_eur_kwh", "sizing_grid_export_energy_sensor", "sizing_grid_import_energy_sensor",
+    "sizing_pv_energy_sensor", "soc_sensor", "spreading_enabled", "spreading_target_soc", "summer_charge_end",
+    "tomorrow_pv_sensor", "two_tier_enabled", "upper_corridor", "wallbox_current_entity",
+    "wallbox_energy_sensor", "wallbox_included_in_house", "wallbox_phases_entity", "wallbox_plug_entity",
+    "wallbox_power_sensor", "wallbox_soc_sensor", "watchdog_timeout", "winter_minimum_hour",
+  ];
+
+  it("finds a place for every setting the audit can name", () => {
+    expect(named.filter((key) => !settingPlace(key))).toEqual([]);
+  });
+
+  it("knows no place for unknown keys", () => {
+    expect(settingPlace("does_not_exist")).toBeUndefined();
   });
 });

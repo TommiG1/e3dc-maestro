@@ -146,13 +146,20 @@ Ohne Prüfung bleiben `ai_report_enabled`, `ai_report_entity` und `sidebar_title
 
 `forecast.simulate_next_24h` ruft die echte Regellogik `decide()` auf. `year_replay.run_year` hängt die Tage aneinander, damit läuft ein ganzes Jahr in etwa zwei Sekunden je Variante (auf einem Mac gemessen). `audit.run_audit` rechnet damit alle Varianten, `audit_text` baut die Sätze.
 
-**Umgesetzt sind die Bereiche 1 bis 4.** Dazu gehören Akkuverluste, Einspeisegrenze und Abregelschutz in der Simulation, die Rangfolge, die beste Kombination und die Gegenprobe mit dem Vorjahr oder mit höheren Akkuverlusten.
+**Umgesetzt sind alle elf Bereiche mit 65 Prüfungen.** Die Bereiche 1 bis 4 stehen in `audit.py`, 5 bis 11 in `audit_more.py`. Dazu gehören Akkuverluste, Einspeisegrenze und Abregelschutz in der Simulation, die Rangfolge, die beste Kombination und die Gegenprobe mit dem Vorjahr oder mit höheren Akkuverlusten.
 
-Einige Punkte prüft Maestro bisher nur teilweise:
+Jeder Befund nennt seine Einstellungen. „Zur Einstellung“ springt dorthin. Schritte und eindeutige Befunde (`changes` und `fix`) lassen sich nach einer Bestätigung übernehmen und wieder rückgängig machen. Die Werte kommen dabei nur aus dem gespeicherten Ergebnis, geprüft wird gegen den Stand, den der Dialog gezeigt hat.
 
-- 3.4: Einrichtung und Wirkung der Unwetterreserve. Anzahl, Vorlauf und Kosten früherer Warnungen fehlen, weil Home Assistant sie nicht lange genug aufhebt
-- 4.1 bis 4.4: gerechnet werden die Schalter und das Ladeende-Ziel, noch nicht die Uhrzeiten und die Grenzen des Ladekorridors
-- 4.6: gerechnet wird An gegen Aus, noch nicht die beste Höhe
+Einige Punkte prüft Maestro nur so weit, wie Daten da sind:
+
+- 3.4: Warnungen zählen nur, solange der Recorder sie aufhebt, meist zehn Tage
+- 4.1: gerechnet wird das Ladeende zwei Stunden früher und später, 4.6 mit den Höhen 30, 50 und 70 %
+- 5.3 und 5.5: geprüft werden Einrichtung und Nutzen im Alltag. Einen Betrag gibt es nicht, weil die Prognosen von damals fehlen
+- 6.5 und 6.7: Beträge gibt es nur mit bekannten Preisunterschieden, also mit Preissensor oder Modul 3. Prognosebasierte Netzladung bekommt keinen Betrag
+- 6.2, 6.6 und 11.2: nutzen den letzten Lauf von Tarif-Zeitmaschine und Ausbaurechner
+- 7.3 und 8.2: Herkunft des Stroms je Stunde geschätzt, nicht gemessen
+- 10.3: die letzten sieben Tage, 10.5 die 70 Tage des Tagebuchs
+- 11.3: Vergleich mit dem Vorjahr für die ganze Anlage. Einzelne Strings und Wetterdaten sind nicht enthalten
 
 In der Simulation fehlen noch:
 

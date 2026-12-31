@@ -543,6 +543,11 @@ def validate_panel_options(hass: HomeAssistant, values: dict[str, Any]) -> tuple
     return cleaned, errors
 
 
+def option_errors(hass: HomeAssistant, values: dict[str, Any]) -> dict[str, str]:
+    """Range and type errors for the keys this module knows. Other keys are left out."""
+    return validate_panel_options(hass, {k: v for k, v in values.items() if k in _SPECS})[1]
+
+
 def _loaded_entry(hass: HomeAssistant):
     entries = hass.config_entries.async_entries(DOMAIN)
     return next((entry for entry in entries if entry.state == ConfigEntryState.LOADED), None)

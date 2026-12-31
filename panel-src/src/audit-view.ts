@@ -1,6 +1,16 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 
-import { nearestLevel, reservePrice, STATUS_LABEL, type AuditNumbers, type AuditPayload, type AuditReserve, type AuditResult } from "./audit";
+import {
+  nearestLevel,
+  openChanges,
+  reservePrice,
+  STATUS_LABEL,
+  type AuditChange,
+  type AuditNumbers,
+  type AuditPayload,
+  type AuditReserve,
+  type AuditResult,
+} from "./audit";
 import { donateHint } from "./donate-hint";
 import { formatReportValue } from "./monthly-report";
 import type { OptionCtx } from "./options-view";
@@ -10,8 +20,63 @@ export interface AuditUiCtx extends OptionCtx {
   auditNotice?: string;
   /** Slider positions for winter and summer, unset until the user moves one. */
   auditReserve?: [number, number];
+  /** Finding whose changes wait for confirmation. */
+  auditAsk?: string;
+  auditBusy?: boolean;
+  /** Good news after a change, e.g. that it was applied. */
+  auditDone?: string;
+  auditHasPlace: (key: string) => boolean;
+  onAuditOpen: (keys: readonly string[]) => void;
+  onAuditAsk: (ref: string | undefined) => void;
+  onAuditApply: (ref: string, changes: readonly AuditChange[]) => void;
+  onAuditUndo: (id: string) => void;
   onAuditRun: () => void;
   onAuditReserve: (value: [number, number]) => void;
+}
+
+/** Jump, apply and the confirmation with old and new values. Same block for steps and checks. */
+function actions(c: AuditUiCtx, ref: string, title: string, keys: readonly string[], changes: readonly AuditChange[]): TemplateResult | typeof nothing {
+  const { t } = c.i18n;
+  const places = keys.filter((key) => c.auditHasPlace(key));
+  const open = openChanges(changes);
+  const locked = !!c.auditBusy || !!c.audit?.running;
+  if (c.isAdmin && open.length && c.auditAsk === ref) {
+    return html`<div class="audit-ask" role="group" aria-label=${t("auditAsk")}>
+      <b>${t("auditAsk")}</b>
+      <ul>${open.map((change) => html`<li>${change.label}: ${change.before} → <b>${change.value}</b></li>`)}</ul>
+      <div class="audit-act">
+        <button type="button" class="btn primary" data-audit-confirm ?disabled=${locked} @click=${() => c.onAuditApply(ref, changes)}>${t("auditConfirm")}</button>
+        <button type="button" class="btn" ?disabled=${!!c.auditBusy} @click=${() => c.onAuditAsk(undefined)}>${t("auditCancel")}</button>
+      </div>
+    </div>`;
+  }
+  if (!places.length && !changes.length) return nothing;
+  return html`<div class="audit-act">
+    ${c.isAdmin && open.length
+      ? html`<button type="button" class="btn" ?disabled=${locked} aria-label="${t("auditApply")}: ${title}" @click=${() => c.onAuditAsk(ref)}>${t("auditApply")}</button>`
+      : nothing}
+    ${changes.length && !open.length ? html`<span class="audit-chip is-ok">${t("auditApplied")}</span>` : nothing}
+    ${places.length
+      ? html`<button type="button" class="text-link" aria-label="${t("auditJump")}: ${title}" @click=${() => c.onAuditOpen(places)}>${t("auditJump")}</button>`
+      : nothing}
+  </div>`;
+}
+
+function applied(c: AuditUiCtx, r: AuditResult): TemplateResult | typeof nothing {
+  if (!r.applied.length) return nothing;
+  const { t } = c.i18n;
+  const lang = c.hass.language || "de";
+  const when = (at: string) => new Date(at).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" });
+  return html`<section class="card mr-text">
+    <h4>${t("auditAppliedTitle")}</h4>
+    ${r.outdated ? html`<p>${t("auditOutdated")}</p>` : nothing}
+    <ul class="audit-checks">${r.applied.map((item) => html`<li>
+      <div><b>${item.title}</b>${item.undo && c.isAdmin
+        ? html`<button type="button" class="btn" ?disabled=${!!c.auditBusy} aria-label="${t("auditUndo")}: ${item.title}" @click=${() => c.onAuditUndo(item.id)}>${t("auditUndo")}</button>`
+        : nothing}</div>
+      <p>${item.changes.map((change) => `${change.label}: ${change.before} → ${change.value}`).join(", ")}. ${when(item.at)}.${item.undo ? "" : ` ${t("auditMovedOn")}`}</p>
+    </li>`)}</ul>
+  </section>`;
 }
 
 function numbers(c: AuditUiCtx, r: AuditResult, now: AuditNumbers): TemplateResult {
@@ -44,6 +109,7 @@ function steps(c: AuditUiCtx, r: AuditResult): TemplateResult | typeof nothing {
       ${step.wish ? html`<span class="audit-chip is-choose">${t("auditChoose")}</span>` : nothing}
       <p>${step.text}</p>
       <ul class="audit-changes" aria-label=${t("auditSet")}>${step.changes.map((change) => html`<li>${change.label}: <b>${change.value}</b></li>`)}</ul>
+      ${actions(c, `step:${step.id}`, step.title, step.changes.map((change) => change.key), step.changes)}
     </li>`)}</ol>
     ${r.steps.length > 1 ? html`<p>${t("auditTogether")}</p>` : nothing}
   </section>`;
@@ -85,6 +151,7 @@ function auditBody(c: AuditUiCtx, r: AuditResult): TemplateResult {
   const lang = c.hass.language || "de";
   return html`
     <section class="card mr-text"><h3>${r.headline}</h3><p>${r.lead}</p>${r.notes.map((note) => html`<p>${note}</p>`)}</section>
+    ${applied(c, r)}
     ${steps(c, r)}
     ${r.now ? numbers(c, r, r.now) : nothing}
     ${r.reserve ? reserve(c, r, r.reserve) : nothing}
@@ -94,7 +161,8 @@ function auditBody(c: AuditUiCtx, r: AuditResult): TemplateResult {
         <summary><h4>${area.title}</h4><span>${open ? t("auditOpen", { n: open }) : t("auditNoOpen")}</span></summary>
         <ul class="audit-checks">${area.checks.map((check) => html`<li>
           <div><b>${check.title}</b><span class="audit-chip is-${check.status}">${t(STATUS_LABEL[check.status])}</span></div>
-          <p>${check.text}</p></li>`)}</ul>
+          <p>${check.text}</p>
+          ${actions(c, `check:${check.id}`, check.title, check.keys, check.changes)}</li>`)}</ul>
       </details></section>`;
     })}
     ${donateHint(t)}
@@ -117,6 +185,7 @@ export function auditSection(c: AuditUiCtx): TemplateResult {
           ${t(payload.result ? "auditRedo" : "auditStart")}</button></div>
           ${c.isAdmin ? nothing : html`<p>${t("auditForbidden")}</p>`}`}
     ${notice}
+    ${c.auditDone ? html`<p class="mr-notice" role="status">${c.auditDone}</p>` : nothing}
     ${payload.error && !payload.running ? html`<p class="mr-notice" role="alert">${t("auditFailed")}</p>` : nothing}
     ${payload.result ? auditBody(c, payload.result) : nothing}
   </div>`;
@@ -144,6 +213,11 @@ export const auditStyles = css`
   .audit-checks li { padding: 12px 0; border-top: 1px solid var(--stroke); display: grid; gap: 4px; }
   .audit-checks li > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .audit-checks b { color: var(--text); }
+  .audit-checks li > .audit-act, .audit-act { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 8px 14px; margin-top: 6px; }
+  .audit-act .text-link { margin: 0; min-height: 32px; font-size: 14px; }
+  .audit-act .btn, .audit-checks .btn { min-height: 36px; }
+  .audit-checks li > .audit-ask, .audit-ask { display: grid; justify-content: stretch; gap: 8px; margin-top: 8px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--accent-wash); }
+  .mr-text .audit-ask ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; color: var(--text); }
   .audit-slider { display: grid; gap: 4px; }
   .audit-slider span { display: flex; justify-content: space-between; color: var(--text); }
   .audit-slider input { width: 100%; min-height: 32px; accent-color: var(--accent); }

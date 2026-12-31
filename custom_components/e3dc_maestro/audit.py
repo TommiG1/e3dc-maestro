@@ -1,4 +1,6 @@
-"""Audit: feste Prüfungen, eigene Ergebnisse je Anlage (Bereiche 1 bis 4).
+"""Audit: feste Prüfungen, eigene Ergebnisse je Anlage.
+
+Hier stehen die Bereiche 1 bis 4 und die Jahresrechnung, ``audit_more`` ergänzt 5 bis 11.
 
 Der Katalog steht in ``docs/audit-pruefkatalog.md``. Jede Prüfung liefert Fakten
 und einen Status, die Sätze dazu baut ``audit_text``. Wirkungen in Euro kommen
@@ -11,38 +13,47 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone, tzinfo
 from typing import TYPE_CHECKING, Any
 
+from .audit_base import (
+    CHANGE,
+    CHOOSE,
+    INFO,
+    OK,
+    SKIPPED,
+    TIDY,
+    YEAR_DAYS,
+    AuditInput,
+)
+from .audit_base import make_check as _check
+from .audit_more import more_checks
 from .capacity_estimate import MISMATCH_RATIO
 from .const import (
     DEFAULT_RESERVE_EQUINOX_PERCENT,
     DEFAULT_RESERVE_WINTER_PERCENT,
+    GRID_CHARGE_OFF,
     PHASE_EMERGENCY,
     PHASE_RESERVE_PROTECTION,
     TARIFF_MODE_DYNAMIC,
 )
 from .control_engine import MaestroParams, reserve_band
+from .grid_charge_strategy import strategy_updates
 from .year_replay import ReplayDay, YearResult, build_days, reserve_on, run_year
 
 if TYPE_CHECKING:
     from .battery_sizing import HourlyRecord
 
-OK = "ok"
-CHANGE = "change"
-TIDY = "tidy"
-CHOOSE = "choose"
-INFO = "info"
-SKIPPED = "skipped"
-
-YEAR_DAYS = 365
 FULL_YEAR_MIN_DAYS = 330
 MIN_DAYS = 60
 MIN_GAIN_EUR = 10.0
 MIN_GAIN_KWH = 40.0
 MAX_STEPS = 5
 RESERVE_LEVELS = (0, 10, 20, 30, 40, 60, 80)
+_CAP_LEVELS = (30, 50, 70)
+# Varianten derselben Einstellung: Gezeigt wird nur die beste.
+_VARIANTS = ("cap_", "end_", "slot_")
 _WINTER = frozenset({"10", "11", "12", "01", "02", "03"})
 _FIT_GOOD_PCT = 5.0
 _FIT_MAX_PCT = 15.0
@@ -53,41 +64,6 @@ _CLOSED_SHARE_OK = 0.8
 _MIN_BALANCE_HOURS = 48
 _GRID_LOW = re.compile(r"Netz\s+L([123])\s*Min", re.IGNORECASE)
 
-Hourly = Mapping[datetime, float]
-
-
-@dataclass
-class AuditInput:
-    """Alles, was die Prüfungen brauchen. Fehlende Werte bleiben ``None`` oder leer."""
-
-    params: MaestroParams
-    options: Mapping[str, Any]
-    records: list[HourlyRecord]
-    tz: tzinfo
-    now: datetime
-    max_discharge_w: float
-    default_efficiency: float = 0.92
-    measured_capacity_kwh: float | None = None
-    # chargeMax/acMax in W, installedPeak in kWp, deratePercent in %
-    device: Mapping[str, float] = field(default_factory=dict)
-    has_emergency_power: bool = False
-    rescue_battery_on: bool | None = None
-    # key, state, unit, age_min je Pflichtsensor
-    sensors: list[Mapping[str, Any]] = field(default_factory=list)
-    # Stundenmittel in W der letzten 30 Tage: pv, additional, house, grid, battery, wallbox
-    power: Mapping[str, Hourly] = field(default_factory=dict)
-    # Stundenzuwachs in kWh der letzten 30 Tage: pv, house, charge, discharge
-    counters: Mapping[str, Hourly] = field(default_factory=dict)
-    consumers: list[Hourly] = field(default_factory=list)
-    consumer_count: int = 0
-    has_additional_total: bool = False
-    home: tuple[float, float] | None = None
-    prices: Mapping[datetime, float] | None = None
-    device_log: list[Mapping[str, Any]] | None = None
-    journal: Mapping[str, Any] = field(default_factory=dict)
-    storm_sensor_ok: bool | None = None
-    control_active: bool = True
-
 
 @dataclass
 class _Lever:
@@ -97,16 +73,11 @@ class _Lever:
     id: str
     changes: dict[str, Any]
     wish: bool = False
+    # Nur als Preisschild: wird gerechnet, aber nie als Schritt empfohlen
+    offer: bool = True
     gain: float = 0.0
     gain_kwh: float = 0.0
     result: YearResult | None = None
-
-
-def _check(
-    check: str, status: str, code: str, keys: tuple[str, ...] = (), **values: Any
-) -> dict[str, Any]:
-    clean = {k: round(v, 3) if isinstance(v, float) else v for k, v in values.items()}
-    return {"id": check, "status": status, "code": code, "keys": list(keys), "values": clean}
 
 
 # ------------------------------------------------------- Bereich 1: Datenbasis
@@ -166,8 +137,9 @@ def check_balance(inp: AuditInput) -> dict[str, Any]:
     }
     best = max(others, key=lambda k: others[k])
     if others[best] >= share + 0.2:
+        fix = {} if best == "additional_generation_sensor" else {best: not inp.options.get(best, False)}
         return _check(
-            "1.2", CHANGE, "balance_fix", (best,), share=share * 100, better=others[best] * 100, key=best
+            "1.2", CHANGE, "balance_fix", (best,), fix, share=share * 100, better=others[best] * 100, key=best
         )
     return _check("1.2", INFO, "balance_open", keys, share=share * 100)
 
@@ -286,7 +258,7 @@ def check_capacity(inp: AuditInput) -> dict[str, Any]:
         return _check("2.1", OK, "capacity_ok", keys, configured=configured, measured=measured)
     return _check(
         "2.1", CHANGE if off > MISMATCH_RATIO else TIDY, "capacity_off", keys,
-        configured=configured, measured=measured, off=off * 100,
+        {"battery_capacity_kwh": round(measured, 1)}, configured=configured, measured=measured, off=off * 100,
     )
 
 
@@ -305,7 +277,8 @@ def check_power_limits(inp: AuditInput) -> dict[str, Any]:
     off = [[k, own, dev] for k, own, dev in known if abs(own - dev) > 0.1 * dev]
     if off:
         low = any(own < dev for _, own, dev in off)
-        return _check("2.2", CHANGE if low else TIDY, "limits_off", tuple(o[0] for o in off), off=off)
+        return _check("2.2", CHANGE if low else TIDY, "limits_off", tuple(o[0] for o in off),
+                      {k: float(round(dev)) for k, _, dev in off}, off=off)
     return _check("2.2", OK, "limits_ok", keys)
 
 
@@ -336,7 +309,8 @@ def check_feed_in(inp: AuditInput) -> dict[str, Any]:
     if limit_kw > 0 and peak > limit_kw * 1.05:
         return _check("2.4", CHANGE, "limit_exceeded", keys, limit=limit_kw, peak=peak)
     if device is not None and abs(device - p.feed_in_limit_percent) > 1:
-        return _check("2.4", CHANGE, "limit_device", keys, own=p.feed_in_limit_percent, device=device)
+        return _check("2.4", CHANGE, "limit_device", keys,
+                      {"feed_in_limit_percent": round(device, 1)}, own=p.feed_in_limit_percent, device=device)
     if peak <= 0:
         return _check("2.4", SKIPPED, "need_history", keys)
     return _check("2.4", OK, "limit_ok", keys, limit=limit_kw, peak=peak, percent=p.feed_in_limit_percent)
@@ -357,6 +331,17 @@ def check_location(inp: AuditInput) -> dict[str, Any]:
 
 
 def check_storm(inp: AuditInput, reserve_now: float) -> dict[str, Any]:
+    """Einrichtung der Unwetterreserve, dazu die Warnungen, die Home Assistant noch kennt."""
+    result = _storm_setup(inp, reserve_now)
+    seen = inp.facts.get("storm")
+    if seen and result["code"] != "storm_no_sensor":
+        result["values"] |= {"warnings": seen["count"], "seen_days": round(seen["days"])}
+        if seen.get("soc") is not None:
+            result["values"]["start_soc"] = round(seen["soc"], 1)
+    return result
+
+
+def _storm_setup(inp: AuditInput, reserve_now: float) -> dict[str, Any]:
     p = inp.params
     keys = ("storm_reserve_enabled", "storm_reserve_soc", "storm_grid_charge_enabled", "storm_warning_sensor")
     if not p.storm_reserve_enabled:
@@ -410,9 +395,10 @@ def check_reserve_conflicts(inp: AuditInput, reserve_max: float) -> dict[str, An
     p = inp.params
     keys = ("fixed_reserve_enabled", "seasonal_reserve_enabled", "adaptive_reserve_enabled")
     if p.fixed_reserve_enabled and p.seasonal_reserve_enabled:
-        return _check("3.7", TIDY, "reserve_fixed_wins", keys, soc=float(p.fixed_reserve_soc))
+        return _check("3.7", TIDY, "reserve_fixed_wins", keys,
+                      {"seasonal_reserve_enabled": False}, soc=float(p.fixed_reserve_soc))
     if p.adaptive_reserve_enabled and not p.seasonal_reserve_enabled:
-        return _check("3.7", TIDY, "adaptive_idle", keys)
+        return _check("3.7", TIDY, "adaptive_idle", keys, {"adaptive_reserve_enabled": False})
     ceiling = min(p.charge_target, p.hard_soc_limit if p.hard_soc_limit_enabled else 100.0)
     if reserve_max > ceiling:
         return _check("3.7", CHANGE, "reserve_above_target", keys, reserve=reserve_max, target=float(ceiling))
@@ -424,12 +410,17 @@ def check_reserve_conflicts(inp: AuditInput, reserve_max: float) -> dict[str, An
 # ------------------------------------------------------------ Hebel zum Rechnen
 
 
-def _levers(p: MaestroParams, reserve_max: float, limit_binding: bool) -> list[_Lever]:
+def _shift(value: float, by: float, low: float, high: float) -> float:
+    return min(high, max(low, float(value) + by))
+
+
+def _levers(p: MaestroParams, reserve_max: float, limit_binding: bool, priced: bool = False) -> list[_Lever]:
     """Was gegen den heutigen Stand gerechnet wird. Nur, was einen Unterschied machen kann."""
     levers: list[_Lever] = []
 
-    def add(check: str, lever_id: str, *, wish: bool = False, **changes: Any) -> None:
-        levers.append(_Lever(check, lever_id, changes, wish))
+    def add(check: str, lever_id: str, *, wish: bool = False, offer: bool = True, **changes: Any) -> None:
+        if any(getattr(p, k) != v for k, v in changes.items()):
+            levers.append(_Lever(check, lever_id, changes, wish, offer))
 
     default = {
         "fixed_reserve_enabled": False,
@@ -444,6 +435,13 @@ def _levers(p: MaestroParams, reserve_max: float, limit_binding: bool) -> list[_
         add("3.3", "reserve_grid_off", wish=True, seasonal_grid_charge_enabled=False)
     if p.charge_target < 100 and not p.hard_soc_limit_enabled:
         add("4.1", "target_full", charge_target=100.0)
+    if not p.charge_ramp_disabled:
+        for lever_id, by in (("end_early", -2.0), ("end_late", 2.0)):
+            if p.astro_enabled:
+                add("4.1", lever_id, charge_end_sunset_offset_h=_shift(p.charge_end_sunset_offset_h, by, -8, 2))
+            else:
+                add("4.1", lever_id, winter_minimum_hour=_shift(p.winter_minimum_hour, by, 6, 18),
+                    summer_charge_end=_shift(p.summer_charge_end, by, 12, 23))
     if p.charge_threshold > 0:
         add("4.2", "threshold_zero", charge_threshold=0.0)
     if not p.charge_ramp_disabled:
@@ -452,8 +450,11 @@ def _levers(p: MaestroParams, reserve_max: float, limit_binding: bool) -> list[_
             add("4.3", "floor_on", fast_charge_floor_enabled=True)
         if p.lower_corridor_pause_enabled:
             add("4.3", "corridor_off", lower_corridor_pause_enabled=False)
+        if p.advanced_corridor and p.upper_corridor < p.max_charge_power:
+            add("4.3", "corridor_wide", upper_corridor=float(p.max_charge_power))
     if p.spreading_enabled and not p.charge_ramp_disabled:
         add("4.4", "spreading_off", spreading_enabled=False)
+        add("4.4", "spreading_full", spreading_target_soc=100.0)
     elif limit_binding:
         add("4.4", "spreading_on", spreading_enabled=True, charge_ramp_disabled=False)
     add("4.4", "late_off" if p.two_tier_enabled else "late_on", two_tier_enabled=not p.two_tier_enabled)
@@ -463,11 +464,22 @@ def _levers(p: MaestroParams, reserve_max: float, limit_binding: bool) -> list[_
         add("4.5", "guard_on", curtailment_guard_enabled=True)
     if p.morning_cap_enabled:
         add("4.6", "morning_off", morning_cap_enabled=False)
-    elif limit_binding:
-        add("4.6", "morning_on", morning_cap_enabled=True)
+    if p.morning_cap_enabled or limit_binding:
+        for level in _CAP_LEVELS:
+            add("4.6", f"cap_{level}", morning_cap_enabled=True, morning_cap_soc=float(level))
     if p.morning_discharge_mode != "off":
         add("4.6", "unload_off", morning_discharge_mode="off")
     add("4.7", "astro_off" if p.astro_enabled else "astro_on", astro_enabled=not p.astro_enabled)
+    # Ohne bekannte Preisunterschiede sähe jede Netzladung wie ein Verlust aus.
+    # Den Bedarf aus den Prognosen von damals kennt die Jahresrechnung nicht und lüde zu viel.
+    if priced and p.low_slot_grid_charge_enabled and not p.low_slot_forecast_based:
+        add("6.5", "grid_charge_off", **strategy_updates(GRID_CHARGE_OFF, p))
+        for lever_id, by in (("slot_less", -20.0), ("slot_more", 20.0)):
+            add("6.5", lever_id, low_slot_target_soc=_shift(p.low_slot_target_soc, by, 10, 100))
+    if priced and p.ht_enabled:
+        add("6.7", "ht_off", ht_enabled=False)
+    if p.hard_soc_limit_enabled:
+        add("9.3", "hard_off", offer=False, hard_soc_limit_enabled=False)
     return levers
 
 
@@ -534,7 +546,7 @@ def run_audit(
     progress: Callable[[int], None] | None = None,
     stop: Callable[[], bool] | None = None,
 ) -> dict[str, Any]:
-    """Alle Prüfungen der Bereiche 1 bis 4. Ergebnis ist speicherbar (JSON)."""
+    """Alle Prüfungen. Ergebnis ist speicherbar (JSON)."""
     p = inp.params
     every = build_days(
         inp.records, lookback_days=p.adaptive_reserve_lookback_days, tz=inp.tz, prices=inp.prices
@@ -583,12 +595,13 @@ def run_audit(
     if len(days) < MIN_DAYS:
         checks.append(_check("1.7", INFO, "history_short", days=len(days), needed=MIN_DAYS))
         checks += [_check(c, SKIPPED, "need_history") for c in _SIMULATED]
+        checks += more_checks(inp, days, capacity, efficiency)
         return {**base, "fit": None, "checks": _sorted(checks + static), "steps": [], "reserve": None}
 
     scale = YEAR_DAYS / len(days) if base["full_year"] else 1.0
     limit_kw = p.feed_in_limit_percent / 100 * p.installed_kwp
     binding = limit_kw > 0 and _peak_hour_kw(inp, "grid_out_kwh") >= 0.9 * limit_kw
-    levers = _levers(p, max(reserves), binding)
+    levers = _levers(p, max(reserves), binding, any(d.price_q is not None for d in days))
     total_runs = 2 + len(RESERVE_LEVELS) + len(levers) + 3 * MAX_STEPS
     done = 0
 
@@ -618,9 +631,15 @@ def run_audit(
     )
     picked = {step["id"] for step in steps}
     reserve = _reserve_view(level_runs, hours_per_pct, reserves, scale)
+    if p.storm_reserve_enabled and euro and trusted:
+        static[0]["values"]["day_eur"] = _storm_day_cost(reserve, p.storm_reserve_soc, reserve_now)
     checks += static
     checks += _reserve_checks(inp, now_run, level_runs[0], reserves, hours_per_pct, scale, levers, picked, trusted)
     checks += _charge_checks(inp, now_run, levers, picked, scale, binding, trusted, len(days))
+    checks += more_checks(
+        inp, days, capacity, efficiency, now_run=now_run, scale=scale, binding=binding, trusted=trusted,
+        effects={c: _effects(levers, c) for c in ("6.5", "6.7", "9.3")}, picked={s["check"] for s in steps},
+    )
     return {
         **base,
         "fit": round(fit, 1),
@@ -637,7 +656,7 @@ _SIMULATED = ("3.1", "3.2", "3.3", "4.1", "4.2", "4.3", "4.4", "4.5", "4.6", "4.
 
 
 def _sorted(checks: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return sorted(checks, key=lambda c: c["id"])
+    return sorted(checks, key=lambda c: [int(part) for part in c["id"].split(".")])
 
 
 def _numbers(run: YearResult, scale: float, capacity: float) -> dict[str, float]:
@@ -690,6 +709,8 @@ def _pick_steps(
 ) -> tuple[list[dict[str, Any]], YearResult | None]:
     """Beste Schritte zusammen rechnen. Jeder muss auch in der Gegenprobe helfen."""
     limit = MIN_GAIN_EUR if euro else MIN_GAIN_KWH
+    levers = [lv for lv in levers if lv.offer]
+    touched: dict[str, Any] = {}
 
     def value(run: YearResult) -> float:
         return run.net_eur if euro else run.import_kwh
@@ -708,7 +729,8 @@ def _pick_steps(
         if len(steps) >= MAX_STEPS or alone < limit or control is None:
             break
         trial_params = replace(params, **lever.changes)
-        if trial_params == params:
+        # Zwei Schritte dürfen dieselbe Einstellung nicht gegeneinander verändern.
+        if trial_params == params or any(touched.get(k, v) != v for k, v in lever.changes.items()):
             continue
         trial = simulate(trial_params)
         if (value(current) - value(trial)) * scale < limit:
@@ -722,13 +744,17 @@ def _pick_steps(
                 "id": lever.id,
                 "check": lever.check,
                 "wish": lever.wish,
-                "changes": {k: v for k, v in lever.changes.items() if getattr(params, k) != v},
+                # Gegen heute und gegen die Schritte davor: Jeder Schritt lässt sich auch einzeln übernehmen.
+                "changes": {
+                    k: v for k, v in lever.changes.items() if getattr(params, k) != v or getattr(p, k) != v
+                },
                 "gain": round((current.net_eur - trial.net_eur) * scale, 1) if euro else None,
                 "gain_kwh": round((current.import_kwh - trial.import_kwh) * scale, 1),
                 "counter": "previous_year" if previous_year else "efficiency",
                 "counter_gain": round((control.net_eur - counter.net_eur) * scale, 1) if euro else None,
             }
         )
+        touched.update(lever.changes)
         params, current, control = trial_params, trial, counter
     return steps, current if steps else None
 
@@ -814,13 +840,38 @@ def _journal_kwh(journal: Mapping[str, Any], phase: str) -> float:
     return float(sum(day["grid_kwh"].get(phase, 0.0) for day in journal.values()))
 
 
+def _effects(levers: list[_Lever], check: str) -> list[dict[str, Any]]:
+    """Wirkung je Änderung. Von mehreren Werten derselben Einstellung bleibt der beste."""
+    out: dict[str, _Lever] = {}
+    for lever in levers:
+        if lever.check != check:
+            continue
+        group = next((v for v in _VARIANTS if lever.id.startswith(v)), lever.id)
+        if group not in out or (lever.gain, lever.gain_kwh) > (out[group].gain, out[group].gain_kwh):
+            out[group] = lever
+    return [{"id": lv.id, "gain": round(lv.gain, 1), "gain_kwh": round(lv.gain_kwh, 1)} for lv in out.values()]
+
+
+def _storm_day_cost(reserve: Mapping[str, Any], storm: float, now: float) -> float:
+    """Was ein Wintertag mit der Unwetterreserve statt der üblichen kostet, in Euro."""
+    levels, prices = reserve["levels"], reserve["winter"]
+
+    def price(level: float) -> float:
+        for low, high, a, b in zip(levels, levels[1:], prices, prices[1:], strict=False):
+            if level <= high:
+                return a + (b - a) * (level - low) / (high - low)
+        return prices[-1]
+
+    return round(max(0.0, price(storm) - price(now)) / 182, 2)
+
+
 _CHARGE_KEYS: dict[str, tuple[str, ...]] = {
-    "4.1": ("charge_target", "winter_minimum_hour", "summer_charge_end"),
+    "4.1": ("charge_target", "winter_minimum_hour", "summer_charge_end", "charge_end_sunset_offset_h"),
     "4.2": ("charge_threshold",),
-    "4.3": ("charge_ramp_disabled", "fast_charge_floor_enabled", "lower_corridor_pause_enabled"),
-    "4.4": ("spreading_enabled", "two_tier_enabled"),
+    "4.3": ("charge_ramp_disabled", "fast_charge_floor_enabled", "lower_corridor_pause_enabled", "upper_corridor"),
+    "4.4": ("spreading_enabled", "spreading_target_soc", "two_tier_enabled"),
     "4.5": ("curtailment_guard_enabled", "feed_in_limit_percent"),
-    "4.6": ("morning_cap_enabled", "morning_discharge_mode"),
+    "4.6": ("morning_cap_enabled", "morning_cap_soc", "morning_discharge_mode"),
     "4.7": ("astro_enabled",),
 }
 
@@ -848,11 +899,7 @@ def _charge_checks(
         if not trusted:
             out.append(_check(check, SKIPPED, "model_untrusted", keys))
             continue
-        effects = [
-            {"id": lv.id, "gain": round(lv.gain, 1), "gain_kwh": round(lv.gain_kwh, 1)}
-            for lv in levers
-            if lv.check == check
-        ]
+        effects = _effects(levers, check)
         status = CHANGE if any(e["id"] in picked for e in effects) else OK
         out.append(_check(check, status, "charge", keys, effects=effects, **facts[check]))
     return out
