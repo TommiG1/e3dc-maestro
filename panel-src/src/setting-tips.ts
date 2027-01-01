@@ -537,8 +537,8 @@ export const SETTING_TIPS: Record<string, { de: string; en: string }> = {
     en: "SoC change Maestro ignores so control does not hunt.",
   },
   reserve_release_margin: {
-    de: "Abstand über der Reserve-Sperrgrenze, ab dem die Entladung nach dem Nachladen wieder freigegeben wird (fängt E3DC-SoC-Nachkorrekturen ab).",
-    en: "Margin above the reserve hold level before discharge is released again after a grid top-up (absorbs upward E3DC SoC adjustments).",
+    de: "Abstand über der Reserve-Sperrgrenze, ab dem die Entladung nach dem Nachladen wieder freigegeben wird (fängt E3DC-SoC-Nachkorrekturen ab). Unter 3 % kann die Regelung nach dem Nachladen zwischen Laden und Entladen pendeln.",
+    en: "Margin above the reserve hold level before discharge is released again after a grid top-up (absorbs upward E3DC SoC adjustments). Below 3 % control may alternate between charging and discharging after a top-up.",
   },
   charge_ramp_w_per_cycle: {
     de: "Wie schnell die Ladeleistung pro Takt ansteigen darf.",

@@ -12,6 +12,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, time
 from typing import Any
 
+from .const import MIN_RESERVE_RELEASE_MARGIN
 from .control_tariff import (  # noqa: F401
     TARIFF_HIGH,
     TARIFF_LOW,
@@ -1637,15 +1638,16 @@ def reserve_band(reserve: float, hysteresis: float) -> tuple[float, float]:
     return hold - band, hold
 
 
-
-def held_reserve_release_soc(hold: float, hysteresis: float, charge_target: float, margin: float = RESERVE_RELEASE_MARGIN) -> float:
+def held_reserve_release_soc(
+    hold: float, hysteresis: float, charge_target: float, margin: float = RESERVE_RELEASE_MARGIN
+) -> float:
     """SoC (%) from which a held reserve frees the discharge again.
 
     Never above what the battery can reach: a charge target (or 100 %) just
     above ``hold`` would otherwise keep the discharge locked for good.
     """
     return min(
-        hold + max(margin, hysteresis),
+        hold + max(margin, hysteresis, MIN_RESERVE_RELEASE_MARGIN),
         max(charge_target, hold + hysteresis),
         100.0,
     )

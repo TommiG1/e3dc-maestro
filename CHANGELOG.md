@@ -18,16 +18,15 @@ einen eigenen Versionsabschnitt verschieben.
 - **Ladevorgang, Stromherkunft und Wallbox-Modus.** Der Wallbox-Tab zeigt, wie viel seit dem Anstecken geladen wurde und wie viel davon aus Sonne, Akku und Netz kam, live und für den ganzen Ladevorgang. Dazu kommt der Modus, der an der Wallbox eingestellt ist. Das funktioniert mit openWB und E3DC-Wallbox gleich und ändert nichts an der Regelung.
 - **Anlage als Bild.** Der Tab Anlage zeigt oben PV, Speicher, Haus und Netz rund um dein Gerät, mit laufenden Energieflüssen, Akkustand, Notstromreserve und Tageswerten. Du kannst zwischen Anlagenbild, Röntgenblick und Tagesring wechseln. Der Röntgenblick zeigt Messwerte an Wechselrichter und Batterie, zum Beispiel PV-Strings, Abregelung, Temperaturen und Zellspreizung. Der Tagesring zeigt den heutigen Tag aus Verlauf und Prognose.
 - **Passende Zeichnung zu deinem Gerät.** Zur Wahl stehen S10 E, S10 E Pro, S10 Compact, S10 X, S20 X und One. Maestro erkennt das Modell, wenn das Gerät es meldet, sonst wählst du es selbst.
-
 - **Tools mit KI auf einen Blick.** Der Tools-Bereich trennt jetzt zwischen „Berechnen und prüfen“ und „Mit KI-Unterstützung“. Monatsbericht und Servicefall tragen am Symbol die Fahne „AI inside“, und ein Satz sagt, was deine KI dort beiträgt. Beide arbeiten auch ohne KI. Ist noch keine eingerichtet, steht das daneben und die Fahne ist grau.
+- **Abstand der Entladefreigabe einstellbar.** Nach dem Nachladen der Notstromreserve bleibt die Entladung gesperrt, bis der Akku ein Stück über der Reserve liegt. Dieser Abstand ist jetzt ein Regler unter Einstellungen → System, Standard bleiben 3 %. Danke an @blue-bean (PR 73).
 
 ### Geändert
 - **Neue Reihenfolge in der Navigation.** Anlage und Wallbox stehen jetzt direkt unter Live, danach folgen Prognose, Preisplan, Entscheidung, Tools und Einstellungen. Das gilt auch für die Leiste auf dem Handy.
-
-### Geändert
 - **Hilfe zu den Berichten ergänzt.** Unter „Fragen und Antworten“ steht jetzt Schritt für Schritt, wie du eine KI für den KI-Bericht einrichtest und was hilft, wenn er nicht geschrieben wird.
 
 ### Behoben
+- **Nachladen der Notstromreserve stoppt rechtzeitig.** Übersprang der Akkustand die Zielmarke, zum Beispiel von 31 auf 33 % bei 30 % Reserve, lud Maestro bis 35 % aus dem Netz weiter. Jetzt endet das Laden sofort, die Entladung bleibt wie bisher bis zur Freigabe gesperrt. Danke an @blue-bean (PR 74).
 - **Zeitmessung für langsame Sensor-Updates erfasst jetzt jede Speicherbereinigung (Issue #67).** Bisher fehlten Läufe von Python, die beim Zusammenstellen der Prognosekurven auftraten, `full gc runs 0` war dort also nicht aussagekräftig. Die Protokollzeile `Slow state write` nennt jetzt Dauer und Anzahl der Läufe (`gc`) und die Rechenzeit (`cpu`). Sie erscheint auch dann, wenn sich am Sensor nichts geändert hat. An der Regelung ändert sich nichts.
 
 ---

@@ -55,6 +55,12 @@ def test_first_value_after_restart_is_taken_as_is():
 def test_without_held_reserve_only_the_dead_band_applies():
     assert _run([50, 51, 52, 51, 50], reserve=None) == [50, 50, 52, 52, 50]
 
+
+def test_skipping_the_hold_level_ends_the_top_up():
+    # 31 % → 33 %: the engine must see 32 % (charge done), not 31 % until the release level.
+    assert _run([31, 33, 34, 35]) == [31, 32, 32, 35]
+
+
 def test_custom_reserve_release_margin():
     # reserve=30, hysteresis=2 -> hold=32; margin=4 -> release at 36 %
     assert held_reserve_release_soc(32.0, 2.0, 100.0, margin=4.0) == 36.0
@@ -62,3 +68,5 @@ def test_custom_reserve_release_margin():
     # margin=0 falls back to hysteresis (hold + hysteresis = 34 %)
     assert held_reserve_release_soc(32.0, 2.0, 100.0, margin=0.0) == 34.0
     assert _run([32, 33, 34], margin=0.0) == [32, 32, 34]
+    # Without any margin and dead-band the release still stays above the hold level.
+    assert held_reserve_release_soc(31.0, 0.0, 100.0, margin=0.0) == 32.0
