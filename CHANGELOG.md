@@ -16,6 +16,10 @@ einen eigenen Versionsabschnitt verschieben.
 - **Lademodus in der Hero-Karte.** Die Knöpfe steuern das Gerät, das gerade regelt: Maestro, die openWB oder den Sonnenmodus der E3DC-Wallbox.
 - **Dein Auto im Wallbox-Tab.** Ein animiertes Fahrzeug zeigt Akkustand, Stecker und Ladung. Sechs Fahrzeugtypen stehen zur Wahl, vom Kompaktwagen bis zum Sportwagen. Die Punkte im Ladekabel haben die Farbe der Stromquelle. Bei einer openWB kommen Name, Akkustand und Ladeziel automatisch, Reichweite, Akkugröße und bis zu vier weitere Fahrzeugwerte wählst du in den Einstellungen.
 - **Ladevorgang, Stromherkunft und Wallbox-Modus.** Der Wallbox-Tab zeigt, wie viel seit dem Anstecken geladen wurde und wie viel davon aus Sonne, Akku und Netz kam, live und für den ganzen Ladevorgang. Dazu kommt der Modus, der an der Wallbox eingestellt ist. Das funktioniert mit openWB und E3DC-Wallbox gleich und ändert nichts an der Regelung.
+- **Tools mit KI auf einen Blick.** Der Tools-Bereich trennt jetzt zwischen „Berechnen und prüfen“ und „Mit KI-Unterstützung“. Monatsbericht und Servicefall tragen am Symbol die Fahne „AI inside“, und ein Satz sagt, was deine KI dort beiträgt. Beide arbeiten auch ohne KI. Ist noch keine eingerichtet, steht das daneben und die Fahne ist grau.
+
+### Geändert
+- **Neue Reihenfolge in der Navigation.** Anlage und Wallbox stehen jetzt direkt unter Live, danach folgen Prognose, Preisplan, Entscheidung, Tools und Einstellungen. Das gilt auch für die Leiste auf dem Handy.
 
 ---
 

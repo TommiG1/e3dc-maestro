@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { aiInsideStyles } from "./ai-inside";
 import { auditStyles } from "./audit-view";
 import { serviceCaseStyles } from "./service-case-view";
 import { donateHintStyles } from "./donate-hint";
@@ -4589,6 +4590,7 @@ export const styles = css`
   }
   ${tariffReplayStyles}
   ${monthlyReportStyles}
+  ${aiInsideStyles}
   ${auditStyles}
   ${serviceCaseStyles}
   ${donateHintStyles}
