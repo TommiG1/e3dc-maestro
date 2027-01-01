@@ -85,6 +85,7 @@ _SPECS: dict[str, _Spec] = {
     "lower_corridor": _n(0, 5000),
     "upper_corridor": _n(0, 15000),
     "soc_hysteresis_percent": _n(0, 10),
+    "reserve_release_margin": _n(0, 10),
     "charge_ramp_w_per_cycle": _n(0, 2000),
     # Season and reserve
     "charge_threshold": _n(0, 50),

@@ -536,6 +536,10 @@ export const SETTING_TIPS: Record<string, { de: string; en: string }> = {
     de: "SoC-Änderung, die Maestro ignoriert, damit die Regelung nicht pendelt.",
     en: "SoC change Maestro ignores so control does not hunt.",
   },
+  reserve_release_margin: {
+    de: "Abstand über der Reserve-Sperrgrenze, ab dem die Entladung nach dem Nachladen wieder freigegeben wird (fängt E3DC-SoC-Nachkorrekturen ab).",
+    en: "Margin above the reserve hold level before discharge is released again after a grid top-up (absorbs upward E3DC SoC adjustments).",
+  },
   charge_ramp_w_per_cycle: {
     de: "Wie schnell die Ladeleistung pro Takt ansteigen darf.",
     en: "How fast charge power may rise per cycle.",

@@ -245,7 +245,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   ]),
   area("system", "setSystem", "setSystemHint", '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>', [
     sec("secRun", "secRunHint", ["regelung_aktiv", "force_discharge", "force_discharge_power_w", "discharge_lock", "discharge_lock_power_w"]),
-    sec("secPace", "secPaceHint", ["soc_hysteresis_percent", "charge_ramp_w_per_cycle", "update_interval"]),
+    sec("secPace", "secPaceHint", ["soc_hysteresis_percent", "reserve_release_margin", "charge_ramp_w_per_cycle", "update_interval"]),
     sec("secDiag", "secDiagHint", ["debug", "reset_stats", "clear_limits"]),
   ]),
 ];

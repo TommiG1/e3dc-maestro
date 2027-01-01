@@ -48,6 +48,7 @@
           "lower_corridor": "Unterer Ladekorridor (W)",
           "upper_corridor": "Oberer Ladekorridor (W)",
           "soc_hysteresis_percent": "SoC-Hysterese (%)",
+          "reserve_release_margin": "Entlade-Freigabe-Abstand über Reserve (%)",
           "charge_ramp_w_per_cycle": "Ladeleistungs-Anlauf (W/Zyklus)"
         },
         "data_description": {
@@ -357,6 +358,7 @@
           "lower_corridor": "Unterer Ladekorridor (W)",
           "upper_corridor": "Oberer Ladekorridor (W)",
           "soc_hysteresis_percent": "SoC-Hysterese (%)",
+		  "reserve_release_margin": "Entlade-Freigabe-Abstand über Reserve (%)",
           "charge_ramp_w_per_cycle": "Ladeleistungs-Anlauf (W/Zyklus)"
         },
         "data_description": {
@@ -365,6 +367,7 @@
           "lower_corridor": "Untere Ladeleistung in Watt. Mit erweitertem Korridor ist das die kleinste angeforderte Leistung. Mit Pause stoppt die Korridorladung darunter.",
           "upper_corridor": "Obere Ladeleistung in Watt. Gilt nur mit erweitertem Korridor.",
           "soc_hysteresis_percent": "Verhindert ständiges Ein-/Ausschalten bei SoC-Schwellenwerten. Maestro schaltet erst wieder, wenn der SoC um diesen Wert über-/unterschritten wurde.",
+		  "reserve_release_margin": "Abstand in Prozentpunkten über der Reserve-Sperrgrenze, ab dem die Entladung nach dem Nachladen wieder freigegeben wird (fängt E3DC-SoC-Nachkorrekturen nach oben ab).",
           "charge_ramp_w_per_cycle": "Ladeleistung wird je Zyklus um diesen Wert hochgefahren statt sofort auf Maximum zu springen. Reduziert WR-Stress.",
           "update_interval": "Intervall in Sekunden, in dem Maestro neue Daten liest und eine Regelentscheidung trifft. Standardwert 30 s."
         }

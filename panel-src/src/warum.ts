@@ -460,6 +460,7 @@ export const SETTING_GROUP: Record<string, string> = {
   storm_warning_sensor: "safety",
   storm_warning_advance_sensor: "safety",
   pv_bias_correction_enabled: "pv",
+  reserve_release_margin: "system",
 };
 
 export function settingGroupFor(key: string | null | undefined): string | undefined {

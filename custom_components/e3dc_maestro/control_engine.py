@@ -47,6 +47,12 @@ from .grid_charge_need import (
 _LOGGER = logging.getLogger(__name__)
 
 
+# E3DC corrects the SoC by up to 2 % after a charge ends, without any battery
+# current (Issue #69). A held reserve therefore releases discharge only from
+# this many % above the hold level.
+RESERVE_RELEASE_MARGIN = 3.0
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Data structures
 # ──────────────────────────────────────────────────────────────────────────────
@@ -229,6 +235,7 @@ class MaestroParams:
     watchdog_timeout: int = 10
     # A1: SoC hysteresis (applied in coordinator before calling decide)
     soc_hysteresis_percent: float = 2.0
+    reserve_release_margin: float = RESERVE_RELEASE_MARGIN
     # A2: Charge-power ramp (applied in coordinator after calling decide)
     charge_ramp_w_per_cycle: int = 200
     # B1: Seasonal emergency reserve
@@ -1630,20 +1637,15 @@ def reserve_band(reserve: float, hysteresis: float) -> tuple[float, float]:
     return hold - band, hold
 
 
-# E3DC corrects the SoC by up to 2 % after a charge ends, without any battery
-# current (Issue #69). A held reserve therefore releases discharge only from
-# this many % above the hold level.
-RESERVE_RELEASE_MARGIN = 3.0
 
-
-def held_reserve_release_soc(hold: float, hysteresis: float, charge_target: float) -> float:
+def held_reserve_release_soc(hold: float, hysteresis: float, charge_target: float, margin: float = RESERVE_RELEASE_MARGIN) -> float:
     """SoC (%) from which a held reserve frees the discharge again.
 
     Never above what the battery can reach: a charge target (or 100 %) just
     above ``hold`` would otherwise keep the discharge locked for good.
     """
     return min(
-        hold + max(RESERVE_RELEASE_MARGIN, hysteresis),
+        hold + max(margin, hysteresis),
         max(charge_target, hold + hysteresis),
         100.0,
     )
@@ -1656,6 +1658,7 @@ def dampened_soc(
     *,
     hold: float | None,
     charge_target: float,
+    margin: float = RESERVE_RELEASE_MARGIN,
 ) -> float:
     """SoC the rule engine sees: ``stable`` until the change is significant.
 
@@ -1670,7 +1673,7 @@ def dampened_soc(
         if soc <= hold:
             return soc
         if stable <= hold:
-            release = held_reserve_release_soc(hold, hysteresis, charge_target)
+            release = held_reserve_release_soc(hold, hysteresis, charge_target, margin)
             # Keep reported SoC pinned at hold until release is reached
             return soc if soc >= release else max(stable, hold)
     return soc if abs(soc - stable) >= hysteresis else stable

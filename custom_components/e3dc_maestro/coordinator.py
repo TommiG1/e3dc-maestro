@@ -936,6 +936,7 @@ class E3DCMaestroCoordinator(
                 default=None,
             ),
             charge_target=self._params.charge_target,
+            margin=self._params.reserve_release_margin,
         )
 
         # Feed dampened SoC to rule engine
