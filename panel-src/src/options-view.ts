@@ -79,6 +79,8 @@ export interface OptionCtx {
   onServiceCaseBuild?: () => void;
   onServiceCaseAi?: () => void;
   onServiceCasePrint?: () => void;
+  onProbePrepare?: () => void;
+  onProbeRun?: () => void;
   monthlyReport?: import("./monthly-report").MonthlyReportPayload;
   monthlyReportMonth?: string;
   monthlyReportBusy?: boolean;

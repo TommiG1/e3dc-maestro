@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { buildServiceCase, emptyServiceCase, localDay, noteChanged, openServiceCase, serviceCaseError, writeServiceCase, type ServiceCaseDoc } from "./service-case";
+import { adoptClaim, buildServiceCase, emptyServiceCase, localDay, noteChanged, openServiceCase, prepareProbe, serviceCaseError, stepProbe, writeServiceCase, type ProbeView, type ServiceCaseDoc } from "./service-case";
 import type { Hass } from "./entities";
 
 const section = (id: string, missing: boolean, optional = false) => ({ id, title: id, head: [], rows: [], text: [], missing, optional });
@@ -37,14 +37,36 @@ describe("service case", () => {
     const state = { ...emptyServiceCase(), doc, letter: "L", hide: ["yield"] };
     const callWS = vi.fn().mockResolvedValueOnce({ path: "/api/x" }).mockResolvedValueOnce({ path: "/api/x?authSig=1" });
     await openServiceCase(hassWith(callWS), state);
-    expect(callWS).toHaveBeenNthCalledWith(1, { type: "e3dc_maestro/service_case_print", doc: "d1", letter: "L", hide: ["yield"] });
+    expect(callWS).toHaveBeenNthCalledWith(1, { type: "e3dc_maestro/service_case_print", doc: "d1", letter: "L", hide: ["yield"], add: [] });
     expect(tab.location.href).toBe("/api/x?authSig=1");
     await expect(openServiceCase(hassWith(vi.fn().mockRejectedValue({ code: "expired" })), state)).rejects.toBeTruthy();
     expect(tab.close).toHaveBeenCalledOnce();
   });
 
+  it("prepares with the allowed groups and answers questions in order", async () => {
+    const view = { status: "asking", questions: ["A?", "B?"], evidence: [], claims: [] } as unknown as ProbeView;
+    const callWS = vi.fn().mockResolvedValue(view);
+    const state = { ...emptyServiceCase(), doc, groups: ["messages" as const], add: ["E1"] };
+    const patch = await prepareProbe(hassWith(callWS), state);
+    expect(callWS).toHaveBeenCalledWith({ type: "e3dc_maestro/service_case_probe", doc: "d1", groups: ["messages"] });
+    expect(patch).toMatchObject({ probe: view, add: [], adopted: [] });
+    await stepProbe(hassWith(callWS), { ...state, ...patch, answers: ["ja"] });
+    expect(callWS).toHaveBeenLastCalledWith({ type: "e3dc_maestro/service_case_probe_step", doc: "d1", answers: ["ja", ""] });
+  });
+
+  it("puts a cause in front of the closing paragraph and leaves internal evidence out", () => {
+    const claim = { text: "Kalt.", state: "supported" as const, evidence: ["E1", "E2", "E3"] };
+    const evidence = [{ ...section("E1", false), source: "" }, { ...section("E2", false, true), source: "" }, { ...section("E3", true), source: "" }];
+    const probe = { evidence } as unknown as ProbeView;
+    const state = { ...emptyServiceCase(), doc: { ...doc, anchor: "Bitte" }, letter: "Hallo\n\nBitte prüfen", probe };
+    expect(adoptClaim(state, claim, "Ursache")).toEqual({ letter: "Hallo\n\nUrsache\n\nBitte prüfen", add: ["E1"], adopted: ["Kalt."] });
+    expect(adoptClaim({ ...state, letter: "Eigener Text" }, claim, "Ursache").letter).toBe("Eigener Text\n\nUrsache");
+  });
+
   it("maps errors to texts", () => {
     expect(serviceCaseError({ code: "ai_invalid" })).toBe("serviceCaseAiInvalid");
+    expect(serviceCaseError({ code: "ai_invalid" }, true)).toBe("probeInvalid");
+    expect(serviceCaseError({ code: "expired" }, true)).toBe("serviceCaseExpired");
     expect(serviceCaseError(new Error("x"))).toBe("serviceCaseFailed");
   });
 });

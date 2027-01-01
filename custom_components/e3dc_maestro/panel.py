@@ -80,6 +80,8 @@ WS_AUDIT_UNDO = f"{DOMAIN}/audit_undo"
 WS_SERVICE_CASE_BUILD = f"{DOMAIN}/service_case_build"
 WS_SERVICE_CASE_PRINT = f"{DOMAIN}/service_case_print"
 WS_SERVICE_CASE_AI = f"{DOMAIN}/service_case_ai"
+WS_SERVICE_CASE_PROBE = f"{DOMAIN}/service_case_probe"
+WS_SERVICE_CASE_PROBE_STEP = f"{DOMAIN}/service_case_probe_step"
 _CSV_MAX = 20 * 1024 * 1024
 _CSV_TOTAL_MAX = 60 * 1024 * 1024
 
@@ -956,6 +958,7 @@ async def _ws_service_case_build(hass: HomeAssistant, connection: Any, msg: dict
         vol.Required("doc"): str,
         vol.Required("letter"): str,
         vol.Optional("hide", default=[]): [str],
+        vol.Optional("add", default=[]): [str],
     }
 )
 @callback
@@ -968,7 +971,7 @@ def _ws_service_case_print(hass: HomeAssistant, connection: Any, msg: dict[str, 
     if coordinator is None:
         connection.send_error(msg["id"], "not_loaded", "Maestro is not loaded")
         return
-    if not coordinator.service_case_select(msg["doc"], msg["letter"], msg.get("hide", [])):
+    if not coordinator.service_case_select(msg["doc"], msg["letter"], msg.get("hide", []), msg.get("add", [])):
         connection.send_error(msg["id"], "expired", "Document is gone")
         return
     connection.send_result(msg["id"], {"path": service_case_path(msg["doc"])})
@@ -998,6 +1001,52 @@ async def _ws_service_case_ai(hass: HomeAssistant, connection: Any, msg: dict[st
         connection.send_error(msg["id"], err.code, str(err))
         return
     connection.send_result(msg["id"], {"text": text})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_SERVICE_CASE_PROBE,
+        vol.Required("doc"): str,
+        vol.Optional("groups", default=[]): [str],
+    }
+)
+@websocket_api.async_response
+async def _ws_service_case_probe(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
+    """Untersuchung vorbereiten: Grundbelege und der erste Auftrag zum Nachlesen."""
+    await _send_probe(hass, connection, msg, lambda c: c.async_service_case_probe(msg["doc"], msg.get("groups", [])))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_SERVICE_CASE_PROBE_STEP,
+        vol.Required("doc"): str,
+        vol.Optional("answers", default=[]): [str],
+    }
+)
+@websocket_api.async_response
+async def _ws_service_case_probe_step(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
+    """Eine Runde der Untersuchung. Das Panel ruft sie auf, bis sie fertig ist oder etwas fragt."""
+    await _send_probe(
+        hass, connection, msg, lambda c: c.async_service_case_probe_step(msg["doc"], msg.get("answers", []))
+    )
+
+
+async def _send_probe(hass: HomeAssistant, connection: Any, msg: dict[str, Any], call: Any) -> None:
+    from .assist import loaded_coordinator
+    from .coordinator_monthly_report import AiReportError
+
+    coordinator = loaded_coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "Maestro is not loaded")
+        return
+    try:
+        view = await call(coordinator)
+    except AiReportError as err:
+        connection.send_error(msg["id"], err.code, str(err))
+        return
+    connection.send_result(msg["id"], view)
 
 
 @websocket_api.websocket_command({vol.Required("type"): WS_NEWS_FEED})
@@ -1196,6 +1245,8 @@ async def async_register_panel(hass: HomeAssistant) -> None:
         websocket_api.async_register_command(hass, _ws_service_case_build)
         websocket_api.async_register_command(hass, _ws_service_case_print)
         websocket_api.async_register_command(hass, _ws_service_case_ai)
+        websocket_api.async_register_command(hass, _ws_service_case_probe)
+        websocket_api.async_register_command(hass, _ws_service_case_probe_step)
         hass.data[_WS_FLAG] = True
     module_url = await async_panel_module_url(hass)
     title = effective_sidebar_title(hass)

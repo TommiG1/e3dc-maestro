@@ -556,6 +556,8 @@ async def test_websocket_command_registered_once(ha_frontend, monkeypatch):
         panel._ws_service_case_build,
         panel._ws_service_case_print,
         panel._ws_service_case_ai,
+        panel._ws_service_case_probe,
+        panel._ws_service_case_probe_step,
     ]
 
 

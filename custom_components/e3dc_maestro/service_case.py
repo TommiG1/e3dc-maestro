@@ -505,6 +505,8 @@ def build_case(inp: CaseInput, case: str, note: str, lang: str) -> dict[str, Any
         "findings": findings,
         "notice": doc.notice(case),
         "letter": doc.letter(case, note[:MAX_NOTE], findings),
+        # Vor diesem Absatz fügt das Panel übernommene Ursachen ein.
+        "anchor": doc.t["please"],
         "sections": [makers[s]() for s in _SECTIONS[case]],
         "footer": doc.t["footer"].format(when=doc.stamp(inp.now)),
     }

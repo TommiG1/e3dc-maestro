@@ -134,6 +134,16 @@ def on_day(items: list[dict[str, Any]], day: date, tz: tzinfo) -> list[dict[str,
     return [i for i in items if (when := _when(i)) is not None and when.astimezone(tz).date() == day]
 
 
+def before_day(items: list[dict[str, Any]], day: date, tz: tzinfo) -> list[dict[str, Any]]:
+    """Der letzte Eintrag vor dem Tag, falls es einen gibt."""
+    return [i for i in items if (when := _when(i)) is not None and when.astimezone(tz).date() < day][-1:]
+
+
+def first_entry(items: list[dict[str, Any]]) -> datetime | None:
+    """Beginn des Protokolls."""
+    return next((when for i in items if (when := _when(i)) is not None), None)
+
+
 def limits_on_day(
     items: list[dict[str, Any]], day: date, tz: tzinfo, now: datetime
 ) -> tuple[dict[str, list[tuple[datetime, datetime]]], bool, bool]:

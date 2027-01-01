@@ -1,7 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 
 import type { OptionCtx } from "./options-view";
-import { localDay, noteChanged, SERVICE_CASES, type ServiceCaseDoc, type ServiceCaseSection, type ServiceCaseState } from "./service-case";
+import { adoptClaim, localDay, noProbe, noteChanged, PROBE_GROUPS, SERVICE_CASES, type ProbeClaim, type ProbeView, type ServiceCaseDoc, type ServiceCaseSection, type ServiceCaseState } from "./service-case";
 
 export interface ServiceCaseUiCtx extends OptionCtx {
   serviceCase: ServiceCaseState;
@@ -9,6 +9,8 @@ export interface ServiceCaseUiCtx extends OptionCtx {
   onServiceCaseBuild: () => void;
   onServiceCaseAi: () => void;
   onServiceCasePrint: () => void;
+  onProbePrepare: () => void;
+  onProbeRun: () => void;
 }
 
 function form(c: ServiceCaseUiCtx, s: ServiceCaseState): TemplateResult {
@@ -49,13 +51,14 @@ function ai(c: ServiceCaseUiCtx, s: ServiceCaseState, doc: ServiceCaseDoc): Temp
   </details></section>`;
 }
 
-function evidence(c: ServiceCaseUiCtx, s: ServiceCaseState, section: ServiceCaseSection): TemplateResult {
+function evidence(
+  c: ServiceCaseUiCtx, section: ServiceCaseSection, shown: boolean, onToggle: () => void, label = "",
+): TemplateResult {
   const { t } = c.i18n;
-  const shown = !s.hide.includes(section.id);
   return html`<li class=${shown ? "" : "is-off"}>
     <label><input type="checkbox" .checked=${shown} aria-label="${t("serviceCaseInclude")}: ${section.title}"
-      @change=${() => c.onServiceCaseChange({ hide: shown ? [...s.hide, section.id] : s.hide.filter((id) => id !== section.id) })} />
-      <b>${section.title}</b></label>
+      @change=${onToggle} />
+      <b>${label}${section.title}</b></label>
     ${section.text.map((line) => html`<p>${line}</p>`)}
     ${section.rows.length
       ? html`<div class="sc-table" tabindex="0" role="region" aria-label=${section.title}><table>
@@ -65,6 +68,84 @@ function evidence(c: ServiceCaseUiCtx, s: ServiceCaseState, section: ServiceCase
       : nothing}
     ${section.source ? html`<small>${section.source}</small>` : nothing}
   </li>`;
+}
+
+const toggled = <T>(list: readonly T[], item: T): T[] => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
+
+const STATE_TEXT = { supported: "probeSupported", refuted: "probeRefuted", open: "probeOpen" } as const;
+
+function claim(c: ServiceCaseUiCtx, s: ServiceCaseState, p: ProbeView, item: ProbeClaim): TemplateResult {
+  const { t } = c.i18n;
+  const adopted = s.adopted.includes(item.text);
+  const names = p.evidence.filter((e) => item.evidence.includes(e.id)).map((e) => `${e.id} ${e.title}`);
+  return html`<li>
+    <span class="sc-state is-${item.state}">${t(STATE_TEXT[item.state])}</span>
+    <p>${item.text}</p>
+    <small>${names.length ? `${t("probeBasis")}: ${names.join(", ")}` : t("probeNoBasis")}</small>
+    ${s.busy || p.status === "asking" ? nothing : html`<button type="button" class="btn" ?disabled=${adopted}
+      @click=${() => c.onServiceCaseChange(adoptClaim(s, item, `${t("probeLetter")} (${t(STATE_TEXT[item.state])}): ${item.text.replace(/\s*\(?\bE\d+(?:\s*(?:,|und|and)\s*E\d+)*\b\)?/g, "")}`))}>
+      ${t(adopted ? "probeAdopted" : "probeAdopt")}</button>`}
+  </li>`;
+}
+
+function probeStart(c: ServiceCaseUiCtx, s: ServiceCaseState): TemplateResult {
+  const { t } = c.i18n;
+  return html`<p>${t("probeLead")}</p>
+    <fieldset ?disabled=${!!s.busy}><legend>${t("probeGroups")}</legend>
+      <div class="sc-topics">${PROBE_GROUPS.map(({ id, label }) => html`<label>
+        <input type="checkbox" .checked=${s.groups.includes(id)}
+          @change=${() => c.onServiceCaseChange({ groups: toggled(s.groups, id) })} /><span>${t(label)}</span></label>`)}</div></fieldset>
+    <p>${t("probeAlways")}</p>
+    <div><button type="button" class="btn primary" ?disabled=${!!s.busy || !s.groups.length || noteChanged(s)} @click=${() => c.onProbePrepare()}>
+      ${t(s.busy === "prepare" ? "serviceCaseBusy" : "probePrepare")}</button></div>`;
+}
+
+function probeNext(c: ServiceCaseUiCtx, s: ServiceCaseState, p: ProbeView): TemplateResult | typeof nothing {
+  const { t } = c.i18n;
+  if (s.busy === "probe") {
+    return html`<div class="mr-bar"><span role="status">${t("probeRound")} ${Math.min(p.round + 1, p.rounds)} / ${p.rounds} …</span>
+      <button type="button" class="btn" ?disabled=${!!s.probeStop} @click=${() => c.onServiceCaseChange({ probeStop: true })}>
+        ${t(s.probeStop ? "probeStopping" : "probeStop")}</button></div>`;
+  }
+  if (p.status === "asking") {
+    return html`<h5>${t("probeQuestions")}</h5>
+      ${p.questions.map((q, n) => html`<label class="sc-field"><span>${q}</span>
+        <textarea rows="2" maxlength="500" .value=${s.answers[n] ?? ""} @input=${(e: Event) => {
+          const answers = p.questions.map((_, i) => s.answers[i] ?? "");
+          answers[n] = (e.target as HTMLTextAreaElement).value;
+          c.onServiceCaseChange({ answers });
+        }}></textarea></label>`)}
+      <p>${t("probeAnswerHint")}</p>
+      <div><button type="button" class="btn primary" ?disabled=${!!s.busy} @click=${() => c.onProbeRun()}>${t("probeAnswer")}</button></div>`;
+  }
+  if (p.status === "done") return nothing;
+  return html`${p.round ? nothing : html`<p>${t("probePreview")}</p>`}
+    <pre class="sc-prompt" tabindex="0">${p.prompt}</pre>
+    <div><button type="button" class="btn primary" ?disabled=${!!s.busy} @click=${() => c.onProbeRun()}>
+      ${t(p.round ? "probeContinue" : "serviceCaseAiSend")}</button></div>`;
+}
+
+function probe(c: ServiceCaseUiCtx, s: ServiceCaseState, doc: ServiceCaseDoc): TemplateResult {
+  const { t } = c.i18n;
+  const p = s.probe;
+  return html`<section class="card mr-text sc-probe"><h4>${t("probeTitle")}</h4>
+    ${!doc.ai ? html`<p>${t("serviceCaseAiNone")}</p>` : p ? probeNext(c, s, p) : probeStart(c, s)}
+    ${p?.claims.length
+      ? html`<h5>${t(p.status === "done" ? "probeResult" : "probeInterim")}</h5>
+          <ul class="sc-evidence">${p.claims.map((item) => claim(c, s, p, item))}</ul>
+          <p class="ai-note">${t("probeNote")}</p>`
+      : nothing}
+    ${p
+      ? html`<details><summary><h4>${t("probeEvidence")} (${p.evidence.length})</h4></summary><p>${t("probeEvidenceHint")}</p>
+            <ul class="sc-evidence">${p.evidence.map((e) =>
+              evidence(c, e, s.add.includes(e.id), () => c.onServiceCaseChange({ add: toggled(s.add, e.id) }), `${e.id} `))}</ul></details>
+          ${p.sent.length
+            ? html`<details><summary><h4>${t("probeSent")} (${p.sent.length})</h4></summary>
+                ${p.sent.map((text) => html`<pre class="sc-prompt" tabindex="0">${text}</pre>`)}</details>`
+            : nothing}
+          ${s.busy ? nothing : html`<div><button type="button" class="btn" @click=${() => c.onServiceCaseChange(noProbe())}>${t("probeAgain")}</button></div>`}`
+      : nothing}
+  </section>`;
 }
 
 export function serviceCaseSection(c: ServiceCaseUiCtx): TemplateResult {
@@ -77,6 +158,7 @@ export function serviceCaseSection(c: ServiceCaseUiCtx): TemplateResult {
     ${s.notice ? html`<p class="mr-notice" role="alert">${t(s.notice)}</p>` : nothing}
     ${doc
       ? html`${doc.notice ? html`<section class="card mr-text sc-own" role="status"><h4>${t("serviceCaseOwn")}</h4><p>${doc.notice}</p></section>` : nothing}
+          ${probe(c, s, doc)}
           ${ai(c, s, doc)}
           <section class="card mr-text">
             <label class="sc-field"><h4>${t("serviceCaseLetter")}</h4><span>${t("serviceCaseLetterHint")}</span>
@@ -84,7 +166,8 @@ export function serviceCaseSection(c: ServiceCaseUiCtx): TemplateResult {
                 @input=${(e: Event) => c.onServiceCaseChange({ letter: (e.target as HTMLTextAreaElement).value })}></textarea></label>
           </section>
           <section class="card mr-text"><h4>${t("serviceCaseEvidence")}</h4>
-            <ul class="sc-evidence">${doc.sections.map((section) => evidence(c, s, section))}</ul></section>
+            <ul class="sc-evidence">${doc.sections.map((section) =>
+              evidence(c, section, !s.hide.includes(section.id), () => c.onServiceCaseChange({ hide: toggled(s.hide, section.id) })))}</ul></section>
           <div class="mr-bar"><button type="button" class="btn primary" ?disabled=${!!s.busy} @click=${() => c.onServiceCasePrint()}>${t("serviceCasePrint")}</button>
             <span>${t("serviceCasePrintHint")}</span></div>
           <p class="ai-note">${doc.footer}</p>`
@@ -112,7 +195,14 @@ export const serviceCaseStyles = css`
   .sc-evidence li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 0; border-top: 1px solid var(--stroke); }
   .sc-evidence label { display: flex; align-items: center; gap: 10px; min-height: 32px; color: var(--text); cursor: pointer; }
   .sc-evidence .is-off .sc-table { display: none; }
+  .sc-probe .is-off .sc-table { display: block; }
+  .sc-evidence input { flex: none; }
   .sc-evidence small { color: var(--secondary); font-size: 12px; }
+  .sc-probe { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .sc-probe h5 { margin: 4px 0 0; font-size: 14px; }
+  .sc-probe .sc-evidence li > .btn { justify-self: start; }
+  .sc-state { justify-self: start; padding: 2px 10px; border: 1px solid var(--stroke); border-radius: 999px; color: var(--text); font-size: 12px; }
+  .sc-state.is-supported { border-color: var(--accent); background: var(--accent-wash); }
   .service-case .sc-own { border-color: var(--accent); }
   .sc-table { max-height: 320px; overflow: auto; }
   .sc-table table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; overflow-wrap: normal; }

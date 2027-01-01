@@ -182,7 +182,7 @@ import {
   type TariffReplayPayload,
 } from "./tariff-replay";
 import { fetchMonthlyReport, monthlyReportError, runAiReport, runMonthlyReport, type MonthlyReportPayload } from "./monthly-report";
-import { buildServiceCase, emptyServiceCase, openServiceCase, serviceCaseError, writeServiceCase, type ServiceCaseState } from "./service-case";
+import { buildServiceCase, emptyServiceCase, openServiceCase, prepareProbe, serviceCaseError, stepProbe, writeServiceCase, type ServiceCaseState } from "./service-case";
 import { applyAudit, auditChangeError, fetchAudit, runAudit, undoAudit, type AuditPayload } from "./audit";
 import { bodyForCompare, syncEditorFromPayload, type TariffReplayUiCtx } from "./tariff-replay-view";
 import { isPlantRoom, plantHeading, plantView } from "./plant";
@@ -1333,7 +1333,7 @@ class MaestroPanel extends LitElement {
   }
 
   /** Run one step of the service case. Input stays as it is when a step fails. */
-  private async _runServiceCase(busy: "build" | "ai" | "print", call: (hass: Hass, state: ServiceCaseState) => Promise<Partial<ServiceCaseState>>): Promise<void> {
+  private async _runServiceCase(busy: NonNullable<ServiceCaseState["busy"]>, call: (hass: Hass, state: ServiceCaseState) => Promise<Partial<ServiceCaseState>>): Promise<void> {
     const hass = this._hass;
     if (!hass || this._serviceCase.busy) return;
     this._serviceCase = { ...this._serviceCase, busy, notice: undefined };
@@ -1342,10 +1342,19 @@ class MaestroPanel extends LitElement {
       const patch = await call(hass, this._serviceCase);
       this._serviceCase = { ...this._serviceCase, ...patch };
     } catch (err) {
-      this._serviceCase = { ...this._serviceCase, notice: serviceCaseError(err) };
+      this._serviceCase = { ...this._serviceCase, notice: serviceCaseError(err, busy === "probe") };
     }
     this._serviceCase = { ...this._serviceCase, busy: undefined };
     this.requestUpdate();
+  }
+
+  /** Rounds of the investigation until it is done, asks something, fails or is stopped. */
+  private async _runProbe(): Promise<void> {
+    if (this._serviceCase.busy) return;
+    this._serviceCase = { ...this._serviceCase, probeStop: false };
+    do {
+      await this._runServiceCase("probe", stepProbe);
+    } while (this.isConnected && !this._serviceCase.notice && !this._serviceCase.probeStop && this._serviceCase.probe?.status === "ready");
   }
 
   /** Apply a finding or take a change back. The answer carries the page with the new values. */
@@ -2314,6 +2323,8 @@ class MaestroPanel extends LitElement {
       },
       onServiceCaseBuild: () => void this._runServiceCase("build", buildServiceCase),
       onServiceCaseAi: () => void this._runServiceCase("ai", writeServiceCase),
+      onProbePrepare: () => void this._runServiceCase("prepare", prepareProbe),
+      onProbeRun: () => void this._runProbe(),
       onServiceCasePrint: () => void this._runServiceCase("print", openServiceCase),
       audit: this._audit,
       auditNotice: this._auditNotice,
