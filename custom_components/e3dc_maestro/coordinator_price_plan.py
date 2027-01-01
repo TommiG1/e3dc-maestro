@@ -23,6 +23,7 @@ from .octopus_prices import merge_octopus_rate_attrs, related_octopus_rate_entit
 from .ostrom_prices import normalize_ostrom_curve_attrs
 from .price_curve import PriceHorizon, price_at, read_price_horizon
 from .price_plan_runner import STATUS_OK, PricePlanSnapshot, compute_price_plan
+from .spot_history import price_unit_factor
 from .tibber_prices import is_tibber_electricity_price, price_slots_for_home
 
 if TYPE_CHECKING:
@@ -114,13 +115,20 @@ class CoordinatorPricePlanMixin:
         return self._current_price_from_sensor(sensor_id, now)
 
     def _current_price_from_sensor(self, sensor_id: str, now: datetime) -> float | None:
-        """Numerischer State, sonst Slotpreis aus Octopus-/Kurven-Attributen."""
+        """Preis in €/kWh: numerischer State, sonst Slotpreis aus Octopus-/Kurven-Attributen.
+
+        Der State wird nach seiner Einheit umgerechnet (ct/kWh, €/MWh). Ohne
+        bekannte Einheit gilt er wie bisher als €/kWh.
+        """
         st = self.hass.states.get(sensor_id)
         if st is not None and st.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN, None, ""):
             try:
-                return float(st.state)
+                price = float(st.state)
             except (TypeError, ValueError):
                 pass
+            else:
+                factor = price_unit_factor(str(st.attributes.get("unit_of_measurement") or ""))
+                return price if factor is None else round(price * factor, 6)
         attrs = self._price_curve_attrs(sensor_id)
         octopus = read_octopus_germany(attrs, now)
         return price_at({"prices": octopus.slots} if octopus else attrs, now)

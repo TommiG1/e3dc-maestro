@@ -9,6 +9,9 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
+### Behoben
+- **Preis-Sensor in Cent wird richtig gerechnet.** Liefert der Preis-Sensor ct/kWh oder €/MWh, rechnet Maestro den aktuellen Preis jetzt in €/kWh um. Bisher galten 25 ct als 25 €, und Kosten, Ersparnis und Preisgrenzen stimmten nicht. Bereits aufgezeichnete Tage bleiben unverändert.
+
 ---
 
 ## [0.8.0-beta.11] – Anlagenbild, neuer Wallbox-Tab und Servicefall (2027-01-01)

@@ -209,3 +209,36 @@ def test_sensor_price_ignores_dynamic_tariff_switch():
     opts = {"price_sensor": "sensor.octopus_strompreis", "dynamic_tariff_enabled": False}
     assert fake._sensor_price(opts, NOW) == 0.18
     assert fake._sensor_price({}, NOW) is None
+
+
+@pytest.mark.parametrize(
+    ("state", "unit", "expected"),
+    [
+        ("25.82", "ct/kWh", 0.2582),
+        ("25.82", "Cent/kWh", 0.2582),
+        ("-1.5", "ct/kWh", -0.015),
+        ("258.2", "EUR/MWh", 0.2582),
+        ("0.2582", "€/kWh", 0.2582),
+        ("0.2582", "EUR/kWh", 0.2582),
+        ("0.2582", None, 0.2582),
+        ("0.2582", "GBP/kWh", 0.2582),
+    ],
+)
+def test_live_price_follows_sensor_unit(state, unit, expected):
+    fake = CoordinatorPricePlanMixin()
+    attrs = {} if unit is None else {"unit_of_measurement": unit}
+    st = SimpleNamespace(state=state, attributes=attrs)
+    fake.hass = SimpleNamespace(states=SimpleNamespace(get=lambda _eid: st))
+    assert fake._sensor_price({"price_sensor": "sensor.preis"}, NOW) == pytest.approx(expected)
+
+
+def test_slot_price_from_attributes_keeps_eur():
+    """Ohne numerischen State kommt der Preis aus der Kurve, die schon €/kWh führt."""
+    fake = CoordinatorPricePlanMixin()
+    slot = {"start": NOW - dt.timedelta(minutes=5), "end": NOW + dt.timedelta(hours=1), "price": 0.21}
+    st = SimpleNamespace(
+        state="2026-12-24T00:00:00+00:00",
+        attributes={"prices": [slot], "unit_of_measurement": "ct/kWh"},
+    )
+    fake.hass = SimpleNamespace(states=SimpleNamespace(get=lambda _eid: st))
+    assert fake._sensor_price({"price_sensor": "sensor.preis"}, NOW) == 0.21
