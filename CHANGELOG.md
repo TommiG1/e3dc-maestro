@@ -9,6 +9,9 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
+### Geändert
+- **Hilfe zu den Berichten ergänzt.** Unter „Fragen und Antworten“ steht jetzt Schritt für Schritt, wie du eine KI für den KI-Bericht einrichtest und was hilft, wenn er nicht geschrieben wird.
+
 ---
 
 ## [0.8.0-beta.10] – Monatsbericht, KI-Bericht und Audit (2026-12-31)

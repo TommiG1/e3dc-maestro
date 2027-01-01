@@ -127,6 +127,10 @@ export const HELP: readonly HelpChapter[] = [
         actions: [{ label: "helpOpenTools", action: { kind: "screen", screen: "tools", group: "monthly-report" } }],
       }),
       section("tools-ai-report", "aiReportTitle", "helpSetAiReportBody", {
+        links: [
+          { id: "faq-ai-setup", label: "helpFaqAiSetup" },
+          { id: "faq-ai-fail", label: "helpFaqAiFail" },
+        ],
         actions: [{ label: "helpOpenTools", action: { kind: "screen", screen: "tools", group: "monthly-report" } }],
       }),
       section("tools-audit", "auditTitle", "helpSetAuditBody", {
@@ -253,6 +257,13 @@ export const HELP: readonly HelpChapter[] = [
       section("faq-old", "helpFaqOld", "helpFaqOldBody"),
       section("faq-balance-stats", "helpFaqBalanceStats", "helpFaqBalanceStatsBody", {
         links: [{ id: "trouble-history", label: "helpTroubleHistory" }],
+      }),
+      section("faq-ai-setup", "helpFaqAiSetup", "helpFaqAiSetupBody", {
+        links: [{ id: "tools-ai-report", label: "aiReportTitle" }],
+        actions: [{ label: "helpOpenTools", action: { kind: "screen", screen: "tools", group: "monthly-report" } }],
+      }),
+      section("faq-ai-fail", "helpFaqAiFail", "helpFaqAiFailBody", {
+        links: [{ id: "faq-ai-setup", label: "helpFaqAiSetup" }],
       }),
       section("faq-dump", "helpFaqDump", "helpFaqDumpBody", {
         links: [{ id: "decision", label: "helpChDecision" }],
