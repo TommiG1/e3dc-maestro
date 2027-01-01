@@ -9,6 +9,12 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
+---
+
+## [0.8.0-beta.12] – Preis-Sensor in Cent (2027-01-01)
+
+Hotfix nach 0.8.0-beta.11. Ausführlich: [docs/release-notes/v0.8.0-beta.12.md](docs/release-notes/v0.8.0-beta.12.md).
+
 ### Behoben
 - **Preis-Sensor in Cent wird richtig gerechnet.** Liefert der Preis-Sensor ct/kWh oder €/MWh, rechnet Maestro den aktuellen Preis jetzt in €/kWh um. Bisher galten 25 ct als 25 €, und Kosten, Ersparnis und Preisgrenzen stimmten nicht. Bereits aufgezeichnete Tage bleiben unverändert.
 
