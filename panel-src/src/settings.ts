@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { E, S, isOn, isSettingDisabled, num, type Hass, type HassEntity } from "./entities";
+import { aiMast, aiReady, aiStatus } from "./ai-inside";
 import type { ClassicStatus } from "./classic";
 import type { EnergyDashboardStatus, EnergyApplyMode, EnergyOrigin, EnergyRole } from "./energy-dashboard";
 import {
@@ -755,11 +756,16 @@ const groupHasRows = (c: SettingsCtx, group: SettingsGroup): boolean =>
     return !!id && (!!c.hass.states[id] || isSettingDisabled(key));
   });
 
-const tile = (c: SettingsCtx, id: string, icon: string, title: Key, hint: Key) => html`<button type="button" class="settings-tile" @click=${() => c.onOpenGroup(id)}>
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" .innerHTML=${icon}></svg>
-  <b>${c.i18n.t(title)}</b>
-  <span>${c.i18n.t(hint)}</span>
+const tile = (c: SettingsCtx, id: string, icon: string, title: Key, hint: Key, ai?: Key) => {
+  const { t } = c.i18n;
+  const symbol = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" .innerHTML=${icon}></svg>`;
+  return html`<button type="button" class="settings-tile" @click=${() => c.onOpenGroup(id)}>
+  ${ai ? aiMast(t, symbol) : symbol}
+  <b>${t(title)}</b>
+  <span>${t(hint)}</span>
+  ${ai ? html`<span class="ai-line">${t(ai)}</span>` : nothing}
 </button>`;
+};
 
 function dep(c: SettingsCtx, name: Key, installed: boolean | undefined): TemplateResult {
   const { t } = c.i18n;
@@ -2021,11 +2027,21 @@ export function toolsView(c: SettingsCtx): TemplateResult {
   if (c.groupId === SERVICE_CASE.id) {
     return html`<div class="settings-detail">${serviceCaseSection(c.options as ServiceCaseUiCtx)}</div>`;
   }
-  return html`<div class="settings-tiles">
-    ${tile(c, MONTHLY_REPORT.id, MONTHLY_REPORT.icon, MONTHLY_REPORT.title, MONTHLY_REPORT.hint)}
-    ${tile(c, AUDIT.id, AUDIT.icon, AUDIT.title, AUDIT.hint)}
-    ${tile(c, SIZING.id, SIZING.icon, "setSizingTile", "setSizingTileHint")}
-    ${tile(c, TARIFF_REPLAY.id, TARIFF_REPLAY.icon, TARIFF_REPLAY.title, TARIFF_REPLAY.hint)}
-    ${tile(c, SERVICE_CASE.id, SERVICE_CASE.icon, SERVICE_CASE.title, SERVICE_CASE.hint)}
-  </div>`;
+  const { t } = c.i18n;
+  const ready = aiReady(c.hass);
+  return html`<section class="tools-section">
+    <div class="tools-head"><h2>${t("toolsCalcTitle")}</h2></div>
+    <div class="settings-tiles">
+      ${tile(c, AUDIT.id, AUDIT.icon, AUDIT.title, AUDIT.hint)}
+      ${tile(c, SIZING.id, SIZING.icon, "setSizingTile", "setSizingTileHint")}
+      ${tile(c, TARIFF_REPLAY.id, TARIFF_REPLAY.icon, TARIFF_REPLAY.title, TARIFF_REPLAY.hint)}
+    </div>
+  </section>
+  <section class="tools-section ${ready ? "" : "ai-off"}">
+    <div class="tools-head"><h2>${t("toolsAiTitle")}</h2><p>${t("toolsAiLead")}</p>${aiStatus(t, ready)}</div>
+    <div class="settings-tiles">
+      ${tile(c, MONTHLY_REPORT.id, MONTHLY_REPORT.icon, MONTHLY_REPORT.title, MONTHLY_REPORT.hint, "monthlyReportAiLine")}
+      ${tile(c, SERVICE_CASE.id, SERVICE_CASE.icon, SERVICE_CASE.title, SERVICE_CASE.hint, "serviceCaseAiLine")}
+    </div>
+  </section>`;
 }

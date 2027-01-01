@@ -19,6 +19,11 @@ einen eigenen Versionsabschnitt verschieben.
 - **Anlage als Bild.** Der Tab Anlage zeigt oben PV, Speicher, Haus und Netz rund um dein Gerät, mit laufenden Energieflüssen, Akkustand, Notstromreserve und Tageswerten. Du kannst zwischen Anlagenbild, Röntgenblick und Tagesring wechseln. Der Röntgenblick zeigt Messwerte an Wechselrichter und Batterie, zum Beispiel PV-Strings, Abregelung, Temperaturen und Zellspreizung. Der Tagesring zeigt den heutigen Tag aus Verlauf und Prognose.
 - **Passende Zeichnung zu deinem Gerät.** Zur Wahl stehen S10 E, S10 E Pro, S10 Compact, S10 X, S20 X und One. Maestro erkennt das Modell, wenn das Gerät es meldet, sonst wählst du es selbst.
 
+- **Tools mit KI auf einen Blick.** Der Tools-Bereich trennt jetzt zwischen „Berechnen und prüfen“ und „Mit KI-Unterstützung“. Monatsbericht und Servicefall tragen am Symbol die Fahne „AI inside“, und ein Satz sagt, was deine KI dort beiträgt. Beide arbeiten auch ohne KI. Ist noch keine eingerichtet, steht das daneben und die Fahne ist grau.
+
+### Geändert
+- **Neue Reihenfolge in der Navigation.** Anlage und Wallbox stehen jetzt direkt unter Live, danach folgen Prognose, Preisplan, Entscheidung, Tools und Einstellungen. Das gilt auch für die Leiste auf dem Handy.
+
 ---
 
 ## [0.8.0-beta.10] – Monatsbericht, KI-Bericht und Audit (2026-12-31)
