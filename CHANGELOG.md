@@ -9,7 +9,16 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
+---
+
+## [0.8.0-beta.11] – Anlagenbild, neuer Wallbox-Tab und Servicefall (2027-01-01)
+
+Beta nach 0.8.0-beta.10. Ausführlich: [docs/release-notes/v0.8.0-beta.11.md](docs/release-notes/v0.8.0-beta.11.md).
+
 ### Neu
+- **Servicefall unter Tools.** Stellt zu einem Problem mit Akku, PV-Ertrag, Netz oder Steuerbefehlen die passenden Messwerte zusammen, samt Anschreiben und Druckansicht für den Installateur. Bei jedem Abschnitt steht die Quelle. Maestro verschickt nichts.
+- **Ursache mit der eigenen KI untersuchen.** Im Servicefall kann deine KI auf Wunsch Vermutungen aufstellen und Prüfungen aus einer festen Liste wählen, die Maestro mit deinen Messwerten nachrechnet. Du gibst frei, welche Bereiche sie sehen darf, und liest den ersten Auftrag vor dem Senden.
+- **Warum-Fragen zu früheren Tagen.** Maestro merkt sich Entscheidungen und geänderte Einstellungen 30 Tage lang, auch über einen Neustart. Fragen wie „Warum gestern um 18 Uhr?“ oder „Warum am 2.1. um 7:15?“ greifen darauf zu.
 - **Sofortladen: Akku versorgt nur das Haus.** Lädt eine openWB, evcc oder andere Wallbox sofort, kann die Entladung jetzt laufend dem Hausverbrauch folgen. Der Akku deckt das Haus, das Auto lädt aus PV und Netz. Bisher gab es nur die Sperre oder einen festen Wert. Der neue Schalter ist ab Werk aus und braucht den Leistungssensor der Wallbox.
 - **Wallbox-Tab zeigt ein- oder dreiphasiges Laden.** Meldet ein Sensor die Phasenzahl, steht beim Laden farbig „Lädt 1-phasig“ oder „Lädt 3-phasig“. Bisher blieb der Hinweis immer grau.
 - **Ladestrom auch bei selbst regelnder Wallbox.** Steuert zum Beispiel die openWB, zeigt der Strombalken im Wallbox-Tab jetzt den gemessenen Ladestrom. Dafür braucht Maestro einen Sensor für die Phasenzahl. Bisher blieb der Balken leer.
