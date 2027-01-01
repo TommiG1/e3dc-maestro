@@ -639,7 +639,10 @@ _STR = {
         "failed": "Das passiert gerade nicht, weil nicht alle Bedingungen erfüllt sind.",
         "met_but": "Die Bedingungen wären erfüllt, aber eine andere Regel hatte Vorrang.",
         "no_lookback": "Für diesen Zeitpunkt gibt es keinen Eintrag im Verlauf.",
-        "lookback": "Damals lief {phase}.",
+        "lookback": "Seit {when} galt:",
+        "lookback_time": "Dafür brauche ich eine Uhrzeit, zum Beispiel „Warum gestern um 18:00?“.",
+        "lookback_future": "Dieser Zeitpunkt liegt in der Zukunft.",
+        "lookback_before": "So weit reicht das Protokoll nicht zurück. Der älteste Eintrag ist vom {when}.",
         "fu_discharge": "Warum wird nicht entladen?",
         "fu_grid": "Warum wird nicht aus dem Netz geladen?",
         "fu_price": "Wie sieht der Preisplan aus?",
@@ -653,7 +656,10 @@ _STR = {
         "failed": "This is not happening because not all conditions are met.",
         "met_but": "The conditions would be met, but another rule took priority.",
         "no_lookback": "There is no history entry for that time.",
-        "lookback": "At that time {phase} was active.",
+        "lookback": "Since {when} this applied:",
+        "lookback_time": "I need a time for that, for example “Why yesterday at 18:00?”.",
+        "lookback_future": "That time is in the future.",
+        "lookback_before": "The log does not go back that far. The oldest entry is from {when}.",
         "fu_discharge": "Why is it not discharging?",
         "fu_grid": "Why is it not charging from the grid?",
         "fu_price": "What does the price plan look like?",
@@ -1395,11 +1401,12 @@ def build_answer(
     elif topic == "lookback":
         snap = payload.get("lookback")
         if snap:
-            headline = s["lookback"].format(phase=snap.get("phase") or "?")
-            if snap.get("reason"):
-                bullets = [{"ok": True, "text": str(snap["reason"]), "setting_key": None}]
+            headline = s["lookback"].format(when=_lookback_when(snap.get("timestamp"), lang))
+            bullets = [{"ok": True, "text": str(snap.get("reason") or snap.get("phase") or "?"), "setting_key": None}]
         else:
-            headline = s["no_lookback"]
+            headline = s[payload.get("lookback_issue") or "no_lookback"].format(
+                when=_lookback_when(payload.get("lookback_oldest"), lang)
+            )
 
     keys: list[str] = []
     for b in bullets:
@@ -1539,6 +1546,36 @@ def build_warum_payload(
     return payload
 
 
+def _lookback_when(stamp: Any, lang: str) -> str:
+    try:
+        when = datetime.fromisoformat(str(stamp))
+    except ValueError:
+        return "?"
+    return when.strftime("%d.%m.%Y %H:%M" if lang == "de" else "%Y-%m-%d %H:%M")
+
+
+def _lookback(
+    history: list[dict[str, Any]] | None, at_iso: str, now: datetime | None
+) -> dict[str, Any]:
+    """Eintrag, der zu dem Zeitpunkt galt, oder der Grund, warum es keinen gibt."""
+    try:
+        target = datetime.fromisoformat(at_iso.replace("Z", "+00:00"))
+    except ValueError:
+        return {"lookback": None}
+    if target.tzinfo is None and now is not None:
+        # Das Panel schickt die Uhrzeit so, wie sie getippt wurde.
+        target = target.replace(tzinfo=now.tzinfo)
+    if now is not None and target > now:
+        return {"lookback": None, "lookback_issue": "lookback_future"}
+    snap = find_history_snapshot(history, target.isoformat())
+    if snap is None:
+        return {"lookback": None}
+    when = datetime.fromisoformat(snap["timestamp"].replace("Z", "+00:00"))
+    if when.tzinfo is not None and target.tzinfo is not None and when > target:
+        return {"lookback": None, "lookback_issue": "lookback_before", "lookback_oldest": snap["timestamp"]}
+    return {"lookback": snap}
+
+
 def _build_base_payload(
     *,
     decision: MaestroDecision | None,
@@ -1609,8 +1646,9 @@ def _build_base_payload(
         )
 
     if lookback_at:
-        snap = find_history_snapshot(action_history, lookback_at)
-        payload["lookback"] = snap
+        payload.update(_lookback(action_history, lookback_at, now))
+    else:
+        payload["lookback_issue"] = "lookback_time"
 
     return payload
 

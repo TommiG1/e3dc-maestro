@@ -338,24 +338,46 @@ const INTENT_RULES: { topic: WarumTopic; whyNotPhase?: string; patterns: RegExp[
   },
 ];
 
-function parseLookbackTime(query: string, now = new Date()): string | undefined {
-  const q = query.toLowerCase();
-  const lookbackCue =
-    /\b(warum|why|rückblick|look\s*back|um|at)\b/.test(q) || /\d{1,2}[:.]\d{2}/.test(q);
-  if (!lookbackCue) return undefined;
+const isoDay = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** Day named in the question and the question without it. ``day`` is null for a date that does not exist. */
+function parseLookbackDay(q: string, now: Date): { day: string | null; named: boolean; rest: string } {
+  const back = /\b(vorgestern|day before yesterday)\b/.test(q) ? 2 : /\b(gestern|yesterday)\b/.test(q) ? 1 : 0;
+  if (back) {
+    return { day: isoDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - back)), named: true, rest: q };
+  }
+  const iso = q.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);
+  // "2.1.", "02.01.27" and "2.1.2027". "um 18.30." is a time at the end of a sentence, so it is blanked out.
+  // No lookbehind: Safari before 16.4 would refuse the whole bundle.
+  const dates = q.replace(/\bum\s*\d{1,2}\.\d{2}/g, (time) => " ".repeat(time.length));
+  const dotted = iso ? null : dates.match(/\b(\d{1,2})\.\s?(\d{1,2})\.(\d{4}|\d{2}(?![\d:.]))?/);
+  const m = iso ?? dotted;
+  if (!m) return { day: isoDay(now), named: false, rest: q };
+  const [d, mo] = iso ? [Number(iso[3]), Number(iso[2])] : [Number(m[1]), Number(m[2])];
+  const given = iso ? iso[1] : m[3];
+  let year = given ? Number(given) + (given.length === 2 ? 2000 : 0) : now.getFullYear();
+  if (!given && new Date(year, mo - 1, d) > now) year -= 1;
+  const date = new Date(year, mo - 1, d);
+  const real = date.getMonth() === mo - 1 && date.getDate() === d;
+  return { day: real ? isoDay(date) : null, named: true, rest: q.replace(m[0], " ") };
+}
+
+/** Time asked about. ``at`` is missing when the question names a day without a time. */
+function parseLookback(query: string, now = new Date()): { at?: string } | undefined {
+  const { day, named, rest } = parseLookbackDay(query.toLowerCase(), now);
+  const none = named ? {} : undefined;
+  const half = rest.match(/\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)\b/);
   const m =
-    q.match(/(?:um|at)\s*(\d{1,2})[:.](\d{2})/) ??
-    q.match(/\b(\d{1,2})[:.](\d{2})\b/);
-  if (!m) return undefined;
-  const h = Number(m[1]);
-  const mi = Number(m[2]);
-  if (h > 23 || mi > 59) return undefined;
-  const y = now.getFullYear();
-  const mo = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  const hh = String(h).padStart(2, "0");
-  const mm = String(mi).padStart(2, "0");
-  return `${y}-${mo}-${d}T${hh}:${mm}:00`;
+    half ??
+    rest.match(/(?:um|at)\s*(\d{1,2})[:.](\d{2})/) ??
+    rest.match(/\b(\d{1,2})[:.](\d{2})\b/) ??
+    rest.match(/\b(\d{1,2})\s*uhr(?:\s*(\d{2}))?\b/);
+  if (!m || !day) return none;
+  const h = half ? (Number(m[1]) % 12) + (half[3] === "pm" ? 12 : 0) : Number(m[1]);
+  const mi = Number(m[2] ?? 0);
+  if (h > 23 || mi > 59) return none;
+  return { at: `${day}T${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}:00` };
 }
 
 function parsePhaseFromQuery(query: string): string | undefined {
@@ -370,6 +392,7 @@ function parsePhaseFromQuery(query: string): string | undefined {
 export function parseWarumIntent(
   query: string,
   lang: "de" | "en" = "de",
+  now = new Date(),
 ): WarumParsedIntent | null {
   const trimmed = query.trim();
   if (!trimmed) return null;
@@ -378,9 +401,9 @@ export function parseWarumIntent(
     return { help: true };
   }
 
-  const lookbackAt = parseLookbackTime(trimmed);
-  if (lookbackAt) {
-    return { topic: "lookback", lookbackAt };
+  const lookback = parseLookback(trimmed, now);
+  if (lookback) {
+    return { topic: "lookback", lookbackAt: lookback.at };
   }
 
   const q = trimmed.toLowerCase();

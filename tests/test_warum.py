@@ -1,6 +1,8 @@
 """Tests for the Warum backend helpers (decision path / why-not / what-if)."""
 from __future__ import annotations
 
+from datetime import datetime
+
 from dataclasses import replace
 
 from custom_components.e3dc_maestro.control_engine import MaestroParams, decide
@@ -170,7 +172,7 @@ def test_build_payload_lookback_from_history():
         decision=d,
         state=c.state,
         params=c.params,
-        now=c.now,
+        now=datetime.fromisoformat("2026-11-09T12:00:00+01:00"),
         lookback_at="2026-11-09T06:32:00+01:00",
         action_history=history,
     )
@@ -440,3 +442,26 @@ def test_speech_text_en_units():
     spoken = speech_text(answer, "en")
     assert "60 percent" in spoken
     assert "1.5 kilowatts" in spoken
+
+
+def test_lookback_answers_name_the_time_or_the_reason():
+    from zoneinfo import ZoneInfo
+
+    from custom_components.e3dc_maestro.warum import _lookback, build_answer
+
+    now = datetime(2027, 1, 3, 12, tzinfo=ZoneInfo("Europe/Berlin"))
+    history = [
+        {"timestamp": "2027-01-02T17:40:00+01:00", "phase": "corridor", "reason": "Korridor 1200 W"},
+        {"timestamp": "2027-01-01T08:00:00+01:00", "phase": "idle", "reason": "Kein Bedarf"},
+    ]
+
+    def ask(at):
+        answer = build_answer(_lookback(history, at, now), None, "lookback", "de")
+        return answer["headline"], [b["text"] for b in answer["bullets"]]
+
+    assert ask("2027-01-02T18:00:00") == ("Seit 02.01.2027 17:40 galt:", ["Korridor 1200 W"])
+    assert ask("2027-01-02T16:30:00Z") == ("Seit 01.01.2027 08:00 galt:", ["Kein Bedarf"])
+    assert ask("2027-01-03T18:00:00")[0] == "Dieser Zeitpunkt liegt in der Zukunft."
+    assert ask("2026-12-30T18:00:00")[0].endswith("Der älteste Eintrag ist vom 01.01.2027 08:00.")
+    assert ask("quatsch")[0] == "Für diesen Zeitpunkt gibt es keinen Eintrag im Verlauf."
+    assert "Uhrzeit" in build_answer({"lookback_issue": "lookback_time"}, None, "lookback", "de")["headline"]

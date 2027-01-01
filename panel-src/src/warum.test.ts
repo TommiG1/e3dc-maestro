@@ -74,6 +74,26 @@ describe("parseWarumIntent", () => {
     expect(r?.topic).toBe("wallbox");
   });
 
+  it.each([
+    ["Warum um 6 Uhr?", "2027-01-02T06:00:00"],
+    ["Warum um 18 Uhr 30?", "2027-01-02T18:30:00"],
+    ["Warum um 18.30.", "2027-01-02T18:30:00"],
+    ["Warum gestern um 18:00?", "2027-01-01T18:00:00"],
+    ["Warum vorgestern um 6 Uhr?", "2026-12-31T06:00:00"],
+    ["Warum am 1.1. um 18:00?", "2027-01-01T18:00:00"],
+    ["Warum am 31.12. um 7.15 Uhr?", "2026-12-31T07:15:00"],
+    ["Warum am 02.01.2027 06:30?", "2027-01-02T06:30:00"],
+    ["Warum am 1.1.27 um 9 Uhr?", "2027-01-01T09:00:00"],
+    ["Why on 2026-12-31 at 06:30?", "2026-12-31T06:30:00"],
+    ["Why yesterday at 6 pm?", "2027-01-01T18:00:00"],
+  ])("reads day and time from %s", (query, at) => {
+    expect(parseWarumIntent(query, "de", new Date(2027, 0, 2, 12))).toEqual({ topic: "lookback", lookbackAt: at });
+  });
+
+  it.each(["Warum gestern?", "Warum am 31.2. um 18:00?", "Warum gestern um 25:00?"])("asks for a usable time: %s", (query) => {
+    expect(parseWarumIntent(query, "de", new Date(2027, 0, 2, 12))).toEqual({ topic: "lookback", lookbackAt: undefined });
+  });
+
   it("parses lookback time 06:30", () => {
     const r = parseWarumIntent("Warum um 06:30?", "de");
     expect(r?.topic).toBe("lookback");
