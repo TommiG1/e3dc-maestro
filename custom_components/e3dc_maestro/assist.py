@@ -216,7 +216,8 @@ def build_live_warum_payload(
         params = getattr(coordinator, "_params", None)
 
     now = dt_util.now()
-    history = list(getattr(coordinator, "_action_history", []) or [])
+    log = getattr(coordinator, "decision_history", None)
+    history = log() if callable(log) else list(getattr(coordinator, "_action_history", []) or [])
     hp_explanation = getattr(coordinator, "_hp_last_explanation", None)
     hp_history = list(getattr(coordinator, "_hp_history", []) or [])
     price_plan_info = price_plan_info_from_snapshot(

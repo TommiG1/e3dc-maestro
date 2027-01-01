@@ -1,5 +1,6 @@
 import { css } from "lit";
 import { auditStyles } from "./audit-view";
+import { serviceCaseStyles } from "./service-case-view";
 import { donateHintStyles } from "./donate-hint";
 import { monthlyReportStyles } from "./monthly-report-view";
 import { tariffReplayStyles } from "./tariff-replay-styles";
@@ -4160,6 +4161,7 @@ export const styles = css`
   ${tariffReplayStyles}
   ${monthlyReportStyles}
   ${auditStyles}
+  ${serviceCaseStyles}
   ${donateHintStyles}
   p.hint.warn {
     color: var(--warn, #f97316);

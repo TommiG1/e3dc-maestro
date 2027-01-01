@@ -132,6 +132,9 @@ export const HELP: readonly HelpChapter[] = [
       section("tools-audit", "auditTitle", "helpSetAuditBody", {
         actions: [{ label: "helpOpenTools", action: { kind: "screen", screen: "tools", group: "audit" } }],
       }),
+      section("tools-service-case", "serviceCaseTitle", "helpSetServiceCaseBody", {
+        actions: [{ label: "helpOpenTools", action: { kind: "screen", screen: "tools", group: "service-case" } }],
+      }),
       section("tools-sizing", "helpSetSizing", "helpSetSizingBody", {
         actions: [{ label: "helpOpenTools", action: { kind: "screen", screen: "tools", group: "sizing" } }],
       }),
@@ -281,6 +284,7 @@ export function helpAnchor(screen: string, settingsGroup?: string): string {
     if (settingsGroup === "tariff-replay") return "tools-tariff-replay";
     if (settingsGroup === "monthly-report") return "tools-monthly-report";
     if (settingsGroup === "audit") return "tools-audit";
+    if (settingsGroup === "service-case") return "tools-service-case";
     return "ch-tools";
   }
   if (chapterIds.has(screen)) return `ch-${screen}`;

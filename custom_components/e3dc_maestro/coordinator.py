@@ -139,8 +139,10 @@ from .coordinator_helpers import (
 from .coordinator_price_plan import CoordinatorPricePlanMixin
 from .coordinator_sensors import CoordinatorSensorsMixin
 from .coordinator_pv_bias import CoordinatorPvBiasMixin
+from .coordinator_service_case import CoordinatorServiceCaseMixin
 from .coordinator_sizing import CoordinatorSizingMixin
 from .coordinator_audit import CoordinatorAuditMixin
+from .coordinator_decision_log import CoordinatorDecisionLogMixin
 from .coordinator_monthly_report import CoordinatorMonthlyReportMixin
 from .coordinator_tariff_replay import CoordinatorTariffReplayMixin
 from .forecast import ForecastResult
@@ -219,6 +221,8 @@ class E3DCMaestroCoordinator(
     CoordinatorTariffReplayMixin,
     CoordinatorMonthlyReportMixin,
     CoordinatorAuditMixin,
+    CoordinatorDecisionLogMixin,
+    CoordinatorServiceCaseMixin,
     CoordinatorSensorsMixin,
     CoordinatorDiagnosticsMixin,
     CoordinatorPvBiasMixin,
@@ -503,6 +507,8 @@ class E3DCMaestroCoordinator(
         self._init_tariff_replay(hass, entry.entry_id)
         self._init_monthly_report(hass, entry.entry_id)
         self._init_audit(hass, entry.entry_id)
+        self._init_decision_log(hass, entry.entry_id)
+        self._init_service_case()
 
 
     async def async_shutdown(self) -> None:
@@ -513,6 +519,7 @@ class E3DCMaestroCoordinator(
         # Persist stats before shutdown so a restart preserves daily counters
         await self._async_save_stats()
         await self._async_save_monthly_report()
+        await self._async_save_decision_log()
         await self._async_release_limits("Integration entladen")
 
 
@@ -867,6 +874,7 @@ class E3DCMaestroCoordinator(
             await self._async_load_tariff_replay()
             await self._async_load_monthly_report()
             await self._async_load_audit()
+            await self._async_load_decision_log()
         if not self._pv_bias_loaded:
             await self._async_load_pv_bias()
             self._pv_bias_loaded = True
@@ -1350,6 +1358,7 @@ class E3DCMaestroCoordinator(
         if decision.phase == PHASE_FEED_IN_LIMIT and previous_phase != PHASE_FEED_IN_LIMIT:
             self.stats[STAT_FEED_IN_INTERVENTIONS] += 1
 
+        await self._async_tick_decision_log(now, decision, state_data, current_price)
         await self._async_tick_monthly_report(
             now,
             decision.phase,

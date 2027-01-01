@@ -19,6 +19,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
 from .debug_download import DebugDumpView
+from .service_case_view import ServiceCaseView
 from .frontend_cache import async_asset_query
 
 _LOGGER = logging.getLogger(__name__)
@@ -78,6 +79,7 @@ async def async_setup_frontend(hass: HomeAssistant) -> None:
             ]
         )
         hass.http.register_view(DebugDumpView())
+        hass.http.register_view(ServiceCaseView())
         hass.data[_SETUP_FLAG] = True
     # Always refresh the preload URL when the file content changed. Leaving the
     # first URL in place after a HACS update kept the old strategy in the cache.

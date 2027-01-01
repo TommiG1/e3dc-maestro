@@ -74,6 +74,11 @@ export interface OptionCtx {
   onAuditAsk?: (ref: string | undefined) => void;
   onAuditApply?: (ref: string, changes: readonly import("./audit").AuditChange[]) => void;
   onAuditUndo?: (id: string) => void;
+  serviceCase?: import("./service-case").ServiceCaseState;
+  onServiceCaseChange?: (patch: Partial<import("./service-case").ServiceCaseState>) => void;
+  onServiceCaseBuild?: () => void;
+  onServiceCaseAi?: () => void;
+  onServiceCasePrint?: () => void;
   monthlyReport?: import("./monthly-report").MonthlyReportPayload;
   monthlyReportMonth?: string;
   monthlyReportBusy?: boolean;

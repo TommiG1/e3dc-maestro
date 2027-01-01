@@ -297,9 +297,11 @@ class CoordinatorMonthlyReportMixin:
     def ai_report_enabled(self) -> bool:
         return self.entry.options.get(CONF_AI_REPORT_ENABLED) is True
 
-    async def _async_ask_ai(self, instructions: str, structure: dict[str, Any]) -> Any:
+    async def _async_ask_ai(
+        self, instructions: str, structure: dict[str, Any], task_name: str = "E3DC Maestro Monatsbericht"
+    ) -> Any:
         data: dict[str, Any] = {
-            "task_name": "E3DC Maestro Monatsbericht",
+            "task_name": task_name,
             "instructions": instructions,
             "structure": structure,
         }

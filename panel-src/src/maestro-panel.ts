@@ -163,6 +163,7 @@ import {
   toolsView,
   isToolPage,
   AUDIT,
+  SERVICE_CASE,
   MONTHLY_REPORT,
   TARIFF_REPLAY,
   settingPlace,
@@ -181,6 +182,7 @@ import {
   type TariffReplayPayload,
 } from "./tariff-replay";
 import { fetchMonthlyReport, monthlyReportError, runAiReport, runMonthlyReport, type MonthlyReportPayload } from "./monthly-report";
+import { buildServiceCase, emptyServiceCase, openServiceCase, serviceCaseError, writeServiceCase, type ServiceCaseState } from "./service-case";
 import { applyAudit, auditChangeError, fetchAudit, runAudit, undoAudit, type AuditPayload } from "./audit";
 import { bodyForCompare, syncEditorFromPayload, type TariffReplayUiCtx } from "./tariff-replay-view";
 import { isPlantRoom, plantHeading, plantView } from "./plant";
@@ -384,6 +386,7 @@ class MaestroPanel extends LitElement {
   private _auditAsk?: string;
   private _auditBusy = false;
   private _auditDone?: string;
+  private _serviceCase: ServiceCaseState = emptyServiceCase();
   /** Setting to scroll to once its page is on screen. */
   private _focusSetting?: SettingPlace;
   private _monthlyReport?: MonthlyReportPayload;
@@ -1326,6 +1329,22 @@ class MaestroPanel extends LitElement {
       const code = (err as { code?: unknown } | null)?.code;
       this._auditNotice = makeI18n(hass.language).t(code === "unauthorized" ? "auditForbidden" : "auditLoadFailed");
     }
+    this.requestUpdate();
+  }
+
+  /** Run one step of the service case. Input stays as it is when a step fails. */
+  private async _runServiceCase(busy: "build" | "ai" | "print", call: (hass: Hass, state: ServiceCaseState) => Promise<Partial<ServiceCaseState>>): Promise<void> {
+    const hass = this._hass;
+    if (!hass || this._serviceCase.busy) return;
+    this._serviceCase = { ...this._serviceCase, busy, notice: undefined };
+    this.requestUpdate();
+    try {
+      const patch = await call(hass, this._serviceCase);
+      this._serviceCase = { ...this._serviceCase, ...patch };
+    } catch (err) {
+      this._serviceCase = { ...this._serviceCase, notice: serviceCaseError(err) };
+    }
+    this._serviceCase = { ...this._serviceCase, busy: undefined };
     this.requestUpdate();
   }
 
@@ -2288,6 +2307,14 @@ class MaestroPanel extends LitElement {
       },
       onSaveModul3Zones: () => void this._setOption("modul3_zones", this._modul3Zones),
       onRunSizing: () => this._press(E.btnSizing),
+      serviceCase: this._serviceCase,
+      onServiceCaseChange: (patch: Partial<ServiceCaseState>) => {
+        this._serviceCase = { ...this._serviceCase, ...patch };
+        this.requestUpdate();
+      },
+      onServiceCaseBuild: () => void this._runServiceCase("build", buildServiceCase),
+      onServiceCaseAi: () => void this._runServiceCase("ai", writeServiceCase),
+      onServiceCasePrint: () => void this._runServiceCase("print", openServiceCase),
       audit: this._audit,
       auditNotice: this._auditNotice,
       auditReserve: this._auditReserve,

@@ -27,6 +27,7 @@ import {
 import { assistSettingsSection, type AssistSettingsCtx } from "./assist-settings";
 import { tariffReplaySection, type TariffReplayUiCtx } from "./tariff-replay-view";
 import { auditSection, type AuditUiCtx } from "./audit-view";
+import { serviceCaseSection, type ServiceCaseUiCtx } from "./service-case-view";
 import { monthlyReportSection, type MonthlyReportUiCtx } from "./monthly-report-view";
 import { settingTip } from "./setting-tips";
 import { pauseStatus } from "./pause";
@@ -326,15 +327,25 @@ export const AUDIT = {
   icon: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="m8.5 11 1.5 1.5 2.5-3M8.5 16.5 10 18l2.5-3M15 11.5h1M15 17h1"/>',
 };
 
+/** Collects the readings about a problem for the installer. Lives under Tools. */
+export const SERVICE_CASE = {
+  id: "service-case",
+  title: "serviceCaseTitle" as const,
+  hint: "serviceCaseHint" as const,
+  icon: '<path d="M4 7h6l2 2h8v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M12 12v3M12 17.5v.01"/>',
+};
+
 /** Pages that sit under the Tools screen. */
 export const isToolPage = (id: string | undefined): boolean =>
-  id === SIZING.id || id === TARIFF_REPLAY.id || id === MONTHLY_REPORT.id || id === AUDIT.id;
+  id === SIZING.id || id === TARIFF_REPLAY.id || id === MONTHLY_REPORT.id || id === AUDIT.id ||
+  id === SERVICE_CASE.id;
 
 export const toolsHeading = (id: string | undefined): { title: Key; hint: Key } | undefined => {
   if (id === SIZING.id) return SIZING;
   if (id === TARIFF_REPLAY.id) return TARIFF_REPLAY;
   if (id === MONTHLY_REPORT.id) return MONTHLY_REPORT;
   if (id === AUDIT.id) return AUDIT;
+  if (id === SERVICE_CASE.id) return SERVICE_CASE;
   return undefined;
 };
 
@@ -434,6 +445,7 @@ export function matchingSettings(
     { id: TARIFF_REPLAY.id, title: TARIFF_REPLAY.title, hint: TARIFF_REPLAY.hint },
     { id: MONTHLY_REPORT.id, title: MONTHLY_REPORT.title, hint: MONTHLY_REPORT.hint },
     { id: AUDIT.id, title: AUDIT.title, hint: AUDIT.hint },
+    { id: SERVICE_CASE.id, title: SERVICE_CASE.title, hint: SERVICE_CASE.hint },
     { id: CLASSIC_DASHBOARD.id, title: CLASSIC_DASHBOARD.title, hint: CLASSIC_DASHBOARD.hint },
     { id: ENERGY_DASHBOARD.id, title: ENERGY_DASHBOARD.title, hint: ENERGY_DASHBOARD.hint },
   ];
@@ -2006,10 +2018,14 @@ export function toolsView(c: SettingsCtx): TemplateResult {
   if (c.groupId === AUDIT.id) {
     return html`<div class="settings-detail">${auditSection(c.options as AuditUiCtx)}</div>`;
   }
+  if (c.groupId === SERVICE_CASE.id) {
+    return html`<div class="settings-detail">${serviceCaseSection(c.options as ServiceCaseUiCtx)}</div>`;
+  }
   return html`<div class="settings-tiles">
     ${tile(c, MONTHLY_REPORT.id, MONTHLY_REPORT.icon, MONTHLY_REPORT.title, MONTHLY_REPORT.hint)}
     ${tile(c, AUDIT.id, AUDIT.icon, AUDIT.title, AUDIT.hint)}
     ${tile(c, SIZING.id, SIZING.icon, "setSizingTile", "setSizingTileHint")}
     ${tile(c, TARIFF_REPLAY.id, TARIFF_REPLAY.icon, TARIFF_REPLAY.title, TARIFF_REPLAY.hint)}
+    ${tile(c, SERVICE_CASE.id, SERVICE_CASE.icon, SERVICE_CASE.title, SERVICE_CASE.hint)}
   </div>`;
 }

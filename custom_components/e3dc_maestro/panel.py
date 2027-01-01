@@ -77,6 +77,9 @@ WS_AUDIT_GET = f"{DOMAIN}/audit_get"
 WS_AUDIT_RUN = f"{DOMAIN}/audit_run"
 WS_AUDIT_APPLY = f"{DOMAIN}/audit_apply"
 WS_AUDIT_UNDO = f"{DOMAIN}/audit_undo"
+WS_SERVICE_CASE_BUILD = f"{DOMAIN}/service_case_build"
+WS_SERVICE_CASE_PRINT = f"{DOMAIN}/service_case_print"
+WS_SERVICE_CASE_AI = f"{DOMAIN}/service_case_ai"
 _CSV_MAX = 20 * 1024 * 1024
 _CSV_TOTAL_MAX = 60 * 1024 * 1024
 
@@ -917,6 +920,86 @@ async def _ws_audit_undo(hass: HomeAssistant, connection: Any, msg: dict[str, An
     await _audit_change(hass, connection, msg, "async_undo_audit", msg["id_applied"])
 
 
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_SERVICE_CASE_BUILD,
+        vol.Required("case"): vol.In(["battery", "pv", "grid", "commands"]),
+        vol.Required("day"): str,
+        vol.Optional("note", default=""): str,
+        vol.Optional("lang", default="de"): str,
+    }
+)
+@websocket_api.async_response
+async def _ws_service_case_build(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
+    """Belege zu einem Problem sammeln und als Mappe zurückgeben."""
+    from .assist import loaded_coordinator
+
+    coordinator = loaded_coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "Maestro is not loaded")
+        return
+    try:
+        doc = await coordinator.async_service_case(
+            msg["case"], msg["day"], msg.get("note", ""), msg.get("lang", "de")
+        )
+    except ValueError:
+        connection.send_error(msg["id"], "invalid_format", "Invalid day")
+        return
+    connection.send_result(msg["id"], doc)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_SERVICE_CASE_PRINT,
+        vol.Required("doc"): str,
+        vol.Required("letter"): str,
+        vol.Optional("hide", default=[]): [str],
+    }
+)
+@callback
+def _ws_service_case_print(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
+    """Auswahl für die Druckseite merken. Geöffnet wird sie über einen signierten Pfad."""
+    from .assist import loaded_coordinator
+    from .service_case_view import service_case_path
+
+    coordinator = loaded_coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "Maestro is not loaded")
+        return
+    if not coordinator.service_case_select(msg["doc"], msg["letter"], msg.get("hide", [])):
+        connection.send_error(msg["id"], "expired", "Document is gone")
+        return
+    connection.send_result(msg["id"], {"path": service_case_path(msg["doc"])})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_SERVICE_CASE_AI,
+        vol.Required("doc"): str,
+        vol.Required("prompt"): str,
+    }
+)
+@websocket_api.async_response
+async def _ws_service_case_ai(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
+    """Den im Panel gezeigten Auftrag an die KI des Nutzers geben."""
+    from .assist import loaded_coordinator
+    from .coordinator_monthly_report import AiReportError
+
+    coordinator = loaded_coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "Maestro is not loaded")
+        return
+    try:
+        text = await coordinator.async_service_case_ai(msg["doc"], msg["prompt"])
+    except AiReportError as err:
+        connection.send_error(msg["id"], err.code, str(err))
+        return
+    connection.send_result(msg["id"], {"text": text})
+
+
 @websocket_api.websocket_command({vol.Required("type"): WS_NEWS_FEED})
 @websocket_api.async_response
 async def _ws_news_feed(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
@@ -1110,6 +1193,9 @@ async def async_register_panel(hass: HomeAssistant) -> None:
         websocket_api.async_register_command(hass, _ws_audit_run)
         websocket_api.async_register_command(hass, _ws_audit_apply)
         websocket_api.async_register_command(hass, _ws_audit_undo)
+        websocket_api.async_register_command(hass, _ws_service_case_build)
+        websocket_api.async_register_command(hass, _ws_service_case_print)
+        websocket_api.async_register_command(hass, _ws_service_case_ai)
         hass.data[_WS_FLAG] = True
     module_url = await async_panel_module_url(hass)
     title = effective_sidebar_title(hass)
