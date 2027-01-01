@@ -3,6 +3,7 @@ import { auditStyles } from "./audit-view";
 import { serviceCaseStyles } from "./service-case-view";
 import { donateHintStyles } from "./donate-hint";
 import { monthlyReportStyles } from "./monthly-report-view";
+import { plantSceneStyles } from "./plant-scene-styles";
 import { tariffReplayStyles } from "./tariff-replay-styles";
 
 export const styles = css`
@@ -1827,12 +1828,6 @@ export const styles = css`
     margin-bottom: 18px;
     padding: 18px 18px 16px;
   }
-  .hero-main {
-    display: grid;
-    grid-template-columns: minmax(160px, 0.7fr) 1.3fr;
-    gap: 8px;
-    align-items: center;
-  }
   .hero-mode span,
   .hero-meta span {
     display: block;
@@ -1848,26 +1843,10 @@ export const styles = css`
     letter-spacing: -1px;
     line-height: 1;
   }
-  .hero-mode[data-mode="2"] b {
-    color: var(--warn);
-  }
-  .hero-mode[data-mode="3"] b {
-    color: var(--bat);
-  }
-  .hero-mode[data-mode="4"] b {
-    color: var(--grid-in);
-  }
-  .hero-gauges {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    justify-items: center;
-  }
   .hero-meta {
     display: flex;
     flex-wrap: wrap;
     gap: 10px 22px;
-    padding-top: 12px;
-    border-top: 1px solid var(--stroke);
   }
   .hero-meta b {
     font-size: 14px;
@@ -4592,6 +4571,7 @@ export const styles = css`
   ${auditStyles}
   ${serviceCaseStyles}
   ${donateHintStyles}
+  ${plantSceneStyles}
   p.hint.warn {
     color: var(--warn, #f97316);
   }
@@ -5673,7 +5653,6 @@ export const styles = css`
     .dec-extra {
       grid-template-columns: repeat(2, 1fr);
     }
-    .hero-main,
     .wb-hero-main,
     .wb-row,
     .wb-setup {

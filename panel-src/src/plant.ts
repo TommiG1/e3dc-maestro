@@ -450,7 +450,8 @@ export function plantWallboxBody(c: PlantCtx): TemplateResult | typeof nothing {
   return html`${plant.wallboxes.length ? html`<div class="plant-packs">${plant.wallboxes.map((box) => html`<div class="wall-stack">${wallboxCard(c, box.name, box.entities)}${plantControlCard(c, box.controls)}</div>`)}</div>` : nothing}${plantControlCard(c, plant.controls?.wallbox)}`;
 }
 
-export function plantView(c: PlantCtx): TemplateResult {
+/** Rooms of the plant screen. `overview` is the picture with the key figures above the room tiles. */
+export function plantView(c: PlantCtx, overview: TemplateResult | typeof nothing = nothing): TemplateResult {
   const { t } = c.i18n;
   const any = Object.keys(plant.entities).length > 0 || plant.packs.length > 0 || plant.wallboxes.length > 0;
   if (!any) return html`<p class="empty">${t("plantEmpty")}</p>`;
@@ -642,7 +643,6 @@ export function plantView(c: PlantCtx): TemplateResult {
     </article>`;
   };
 
-  const modeState = ent(c, plant.entities.mode)?.state;
   const chips = (keys: readonly string[]) => {
     const items = flagChips.filter((item) => keys.includes(item.key));
     return items.length
@@ -660,22 +660,14 @@ export function plantView(c: PlantCtx): TemplateResult {
     identity.firmware ? { label: t("plantFirmware"), value: identity.firmware } : null,
   ].filter((row): row is { label: string; value: string } => row !== null);
   const fault = currentError(ent(c, plant.entities.errors));
-  const hero = html`<section class="card hero">
-    <div class="hero-main">
-      <div class="hero-mode" data-mode=${modeState ?? ""}>
-        <span>${t("plantMode")}</span>
-        <b>${has("mode") ? modeLabel(modeState, t) : "–"}</b>
-      </div>
-      <div class="hero-gauges">
-        ${gauge(t("plantAutarky"), has("autarky") ? metric(c, "autarky") : "–", has("autarky") ? plantValue(ent(c, plant.entities.autarky)) : undefined, "autarky")}
-        ${gauge(t("plantSelf"), has("selfConsumption") ? metric(c, "selfConsumption") : "–", has("selfConsumption") ? plantValue(ent(c, plant.entities.selfConsumption)) : undefined, "self")}
-      </div>
-    </div>
+  const device = facts.length || fault
+    ? html`<section class="card hero">
     ${facts.length
       ? html`<div class="hero-meta">${facts.map((fact) => html`<div><span>${fact.label}</span><b>${fact.value}</b></div>`)}</div>`
       : nothing}
     ${fault ? html`<p class="hero-fault" role="status">${t("plantFault")}: ${fault}</p>` : nothing}
-  </section>`;
+  </section>`
+    : nothing;
   const usable = usableEnergyKwh(plant.packs, lookup);
   const capacityRow: Row[] = [
     ...(moduleGross !== undefined
@@ -685,6 +677,13 @@ export function plantView(c: PlantCtx): TemplateResult {
         : []),
     ...(usable !== undefined ? [{ label: t("plantUsable"), value: `${c.fmt.n(usable, 1)} kWh` }] : []),
   ];
+  const stringRows: Row[] = (plant.strings ?? []).flatMap((item) => {
+    const parts = ["power", "voltage", "current"].flatMap((key) => {
+      const entity = ent(c, item.entities[key]);
+      return plantValue(entity) === undefined ? [] : [formatPlant(entity, c.fmt)];
+    });
+    return parts.length ? [{ label: t("plantString", { n: String(item.number) }), value: parts.join(" · ") }] : [];
+  });
   const derateRow: Row[] = has("deratePercent") ? [{ label: t("plantDeratePct"), value: metric(c, "deratePercent") }] : [];
   const rooms: Record<PlantRoom, { show: boolean; body: TemplateResult }> = {
     grid: {
@@ -696,8 +695,8 @@ export function plantView(c: PlantCtx): TemplateResult {
       body: html`${plant.packs.length ? html`<div class="plant-packs">${plant.packs.map((pack) => packCard(pack.name, pack.entities, pack.modules ?? []))}</div>` : nothing}${chips(["manualCharge", "emergencyPower", "emergencyReserve", "rescueBattery"])}${limitChart}${specView(["chargeMax", "dischargeMax"])}${shown(capacityRow)}`,
     },
     pv: {
-      show: pvPhases !== nothing || has("installedPeak") || has("acMax") || has("deratePower") || has("deratePercent") || has("extraProduction") || has("pvDerated"),
-      body: html`${pvPhases}${chips(["pvDerated"])}${specView(["installedPeak", "acMax", "deratePower", "extraProduction"])}${shown(derateRow)}`,
+      show: pvPhases !== nothing || has("installedPeak") || has("acMax") || has("deratePower") || has("deratePercent") || has("extraProduction") || has("pvDerated") || stringRows.length > 0,
+      body: html`${pvPhases}${shown(stringRows)}${chips(["pvDerated"])}${specView(["installedPeak", "acMax", "deratePower", "extraProduction"])}${shown(derateRow)}`,
     },
     controls: {
       show: Object.keys(plant.controls?.general ?? {}).length > 0 || has("mode") || numberRows.length > 0 || has("limitsOn") || has("weatherWait"),
@@ -708,7 +707,7 @@ export function plantView(c: PlantCtx): TemplateResult {
   if (open && rooms[open].show) return html`<div class="plant-body">${rooms[open].body}</div>`;
 
   const tiles = (Object.keys(rooms) as PlantRoom[]).filter((id) => rooms[id].show);
-  return html`${hero}
+  return html`${overview}${device}
     <div class="settings-tiles">
       ${tiles.map((id) => {
         const room = ROOM_COPY[id];

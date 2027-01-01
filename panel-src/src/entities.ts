@@ -141,10 +141,18 @@ export interface PlantIdentity {
   firmware?: string;
 }
 
+/** One MPP tracker of the inverter. */
+export interface PlantString {
+  number: number;
+  entities: Record<string, string>;
+}
+
 export interface PlantMap {
   entities: Record<string, string>;
   packs: PlantDevice[];
   wallboxes: PlantDevice[];
+  strings?: PlantString[];
+  inverterTemps?: string[];
   controls?: PlantControls;
   identity?: PlantIdentity;
 }
@@ -203,6 +211,8 @@ const plantIds = (): string[] => [
     ...values(pack.controls),
     ...(pack.modules ?? []).flatMap((mod) => values(mod.entities)),
   ]),
+  ...(plant.strings ?? []).flatMap((item) => values(item.entities)),
+  ...(plant.inverterTemps ?? []),
   ...plant.wallboxes.flatMap((box) => [...values(box.entities), ...values(box.controls)]),
 ];
 

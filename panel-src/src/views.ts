@@ -59,9 +59,10 @@ import { downloadCsv } from "./csv";
 import { setupBanner } from "./onboarding-view";
 import { xmasLights } from "./xmas";
 import type { OptionCtx } from "./options-view";
+import type { PlantSceneProps } from "./plant-scene";
+import { reserveFromStates } from "./reserve";
 import { planControls, strategyOf } from "./settings";
 import {
-  effectiveReserve,
   AUTONOMY_BAR_HOURS,
   batteryForecast,
   type ReserveSource,
@@ -95,7 +96,7 @@ const PLAN_EMPTY_KEY: Record<PlanEmptyKind, "noPlanOff" | "noPlanSlots" | "noPla
   no_plan: "noPlan",
 };
 
-export interface Ctx {
+export interface Ctx extends PlantSceneProps {
   hass: Hass;
   i18n: I18n;
   fmt: Fmt;
@@ -1382,21 +1383,7 @@ function autoSummary(c: Ctx): { text: string; tone: string } {
  * consumption-adaptive one once it has data, then the seasonal one (same order as the control).
  */
 function reserveNow(c: Ctx, fixedOn: boolean, fixed: number): { soc: number; source: ReserveSource } | undefined {
-  const stormAttrs = c.hass.states[E.stormWarning]?.attributes;
-  const stormActive = stormAttrs?.reserve_active === true;
-  const stormSocRaw = stormAttrs?.reserve_soc;
-  const stormSoc =
-    typeof stormSocRaw === "number" && Number.isFinite(stormSocRaw)
-      ? stormSocRaw
-      : undefined;
-  return effectiveReserve({
-    fixedOn,
-    fixed,
-    seasonal: num(st(c, E.seasonalReserve)),
-    adaptive: num(st(c, E.adaptiveReserve)),
-    stormActive,
-    stormSoc,
-  });
+  return reserveFromStates(c.hass.states, fixedOn, fixed);
 }
 
 const RESERVE_SOURCE_KEY = {

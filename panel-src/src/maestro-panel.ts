@@ -57,6 +57,7 @@ import {
   loadWallboxDays,
   loadPowerSeriesSum,
   loadRangeSums,
+  loadRing,
   loadSparks,
   loadTimeline,
   peekLruCache,
@@ -185,7 +186,10 @@ import { fetchMonthlyReport, monthlyReportError, runAiReport, runMonthlyReport, 
 import { buildServiceCase, emptyServiceCase, openServiceCase, prepareProbe, serviceCaseError, stepProbe, writeServiceCase, type ServiceCaseState } from "./service-case";
 import { applyAudit, auditChangeError, fetchAudit, runAudit, undoAudit, type AuditPayload } from "./audit";
 import { bodyForCompare, syncEditorFromPayload, type TariffReplayUiCtx } from "./tariff-replay-view";
-import { isPlantRoom, plantHeading, plantView } from "./plant";
+import { isPlantRoom, plantHeading } from "./plant";
+import { loadDeviceChoice, loadSceneView, saveDeviceChoice, saveSceneView, type DeviceChoice, type SceneView } from "./plant-devices";
+import type { RingHistory } from "./plant-ring";
+import { plantScreen } from "./plant-scene";
 import { openwbPrefix, vehicleEntityIds, vehicleInfo } from "./vehicle";
 import { parseWallboxStatus, surplusPoints, WALLBOX_ICON, wallboxView, type WallboxData } from "./wallbox";
 import { debugDumpFilename, downloadJson, downloadUrl, inCompanionApp } from "./csv";
@@ -266,6 +270,10 @@ class MaestroPanel extends LitElement {
   private _themePreview?: ThemeId;
   private _scrollToLadder = false;
   private _flowStyle: FlowStyleId = loadFlowStyle();
+  private _sceneView: SceneView = loadSceneView();
+  private _deviceChoice: DeviceChoice = loadDeviceChoice();
+  private _devicePickerOpen = false;
+  private _ringHistory?: RingHistory;
   private _batteryStyle: BatteryStyleId = loadBatteryStyle();
   private _bannerHidden = loadBannerHidden();
   private _alertDismissed: Set<AlertKey> = loadDismissed();
@@ -1117,6 +1125,9 @@ class MaestroPanel extends LitElement {
           days,
         };
       });
+    }
+    if (this._screen === "plant" && !this._plantGroup && this._sceneView === "ring") {
+      await run("plant-ring", async () => void (this._ringHistory = await loadRing(hass)));
     }
     await this._loadPhaseHistory();
   }
@@ -2580,6 +2591,25 @@ class MaestroPanel extends LitElement {
         this.requestUpdate();
       },
       onOpenRoom: (id: string) => this._openPlantRoom(id),
+      sceneView: this._sceneView,
+      onSceneView: (view: SceneView) => {
+        this._sceneView = view;
+        saveSceneView(view);
+        this.requestUpdate();
+        void this._ensureHistory();
+      },
+      deviceChoice: this._deviceChoice,
+      onDeviceChoice: (choice: DeviceChoice) => {
+        this._deviceChoice = choice;
+        saveDeviceChoice(choice);
+        this.requestUpdate();
+      },
+      devicePickerOpen: this._devicePickerOpen,
+      onDevicePicker: (open: boolean) => {
+        this._devicePickerOpen = open;
+        this.requestUpdate();
+      },
+      ringHistory: this._ringHistory,
       onOpenClassic: () => this._openClassic(),
       classic: this._classic,
       energy: this._energy,
@@ -2706,7 +2736,7 @@ class MaestroPanel extends LitElement {
     this._syncPauseClock(pauseEnd);
     const pauseText = pauseStatus(t, hass.states[E.ctrlActive]);
     const phase = hass.states[E.phase]?.state;
-    const view = { live: liveView, forecast: forecastView, plan: planView, decision: decisionView, wallbox: wallboxView, plant: plantView, tools: toolsView, settings: settingsView }[current.id](ctx);
+    const view = { live: liveView, forecast: forecastView, plan: planView, decision: decisionView, wallbox: wallboxView, plant: plantScreen, tools: toolsView, settings: settingsView }[current.id](ctx);
     const xmas = current.id === "live" && !area && ctx.xmasSeason && ctx.xmasOn;
 
     const navButton = (s: (typeof SCREENS)[number]) => html`<button

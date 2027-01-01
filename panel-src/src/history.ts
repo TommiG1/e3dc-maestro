@@ -1,4 +1,5 @@
 import { E, type Hass } from "./entities";
+import type { RingHistory } from "./plant-ring";
 import {
   bucket,
   buildTimeline,
@@ -491,6 +492,12 @@ export async function loadPowerSeriesMany(hass: Hass, entityIds: string[]): Prom
   const raw = await fetchRaw(hass, ids, Date.now() - DAY_MS, HISTORY_QUERY);
   for (const id of ids) out[id] = watts(hass, id, raw[id]);
   return out;
+}
+
+/** PV, SoC and grid of the last 24 h for the day ring (W / %, grid import negative). */
+export async function loadRing(hass: Hass): Promise<RingHistory> {
+  const got = await loadPowerSeriesMany(hass, [E.pv, E.soc, E.grid]);
+  return { pv: got[E.pv] ?? [], soc: got[E.soc] ?? [], grid: got[E.grid] ?? [] };
 }
 
 /** Sum of several power entities (e.g. multiple Fremd-WR), 5-minute means in watts. */

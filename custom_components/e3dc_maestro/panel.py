@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
@@ -236,7 +237,19 @@ _PLANT_KEYS: dict[str, str] = {
     "extraProduction": "additional-production",
     "extraConsumption": "additional-consumption",
     "errors": "system-saved-errors",
+    "gridVoltL1": "grid-voltage-l1",
+    "gridVoltL2": "grid-voltage-l2",
+    "gridVoltL3": "grid-voltage-l3",
+    "emergencyStatus": "emergency-power-status",
 }
+# One set per MPP tracker. The number is only in the unique_id ("…_pvi-string-2-power").
+_STRING_KEYS: dict[str, str] = {
+    "power": "pvi-string-power",
+    "voltage": "pvi-string-voltage",
+    "current": "pvi-string-current",
+}
+_STRING_UNIQUE_ID = re.compile(r"pvi-string-(\d+)-")
+_INVERTER_TEMP_KEY = "pvi-temperature"
 _PACK_KEYS: dict[str, str] = {
     "soh": "battery-pack-state-of-health",
     "cycles": "battery-pack-charge-cycles",
@@ -246,6 +259,8 @@ _PACK_KEYS: dict[str, str] = {
     "usableCapacity": "battery-pack-usable-capacity",
     "tempMax": "battery-pack-max-dcb-cell-temperature",
     "tempMin": "battery-pack-min-dcb-cell-temperature",
+    "cellVoltMin": "bat-min-cell-voltage",
+    "cellVoltMax": "bat-max-cell-voltage",
 }
 _WALLBOX_KEYS: dict[str, str] = {
     "plug": "wallbox-plug",
@@ -316,6 +331,8 @@ def empty_plant() -> dict[str, Any]:
         "entities": {},
         "packs": [],
         "wallboxes": [],
+        "strings": [],
+        "inverterTemps": [],
         "controls": {"general": {}, "wallbox": {}},
         "identity": {},
     }
@@ -393,6 +410,9 @@ def plant_from_entries(
     wallbox_controls: dict[str, dict[str, Any]] = {}
     general: dict[str, Any] = {}
     wallbox_system: dict[str, Any] = {}
+    string_of = {translation: key for key, translation in _STRING_KEYS.items()}
+    strings: dict[tuple[str, int], dict[str, str]] = {}
+    inverter_temps: list[str] = []
     for ent in reg_entries:
         if getattr(ent, "disabled_by", None) is not None:
             continue
@@ -411,6 +431,13 @@ def plant_from_entries(
             wallbox_system[key] = _prefer_farm_then(
                 wallbox_system.get(key), ent, farm_ids, _prefer_writable
             )
+        if translation in string_of:
+            match = _STRING_UNIQUE_ID.search(str(getattr(ent, "unique_id", None) or ""))
+            if match:
+                slot = strings.setdefault((device_id, int(match.group(1))), {})
+                slot[string_of[translation]] = ent.entity_id
+        elif translation == _INVERTER_TEMP_KEY:
+            inverter_temps.append(ent.entity_id)
         if translation in pack_of:
             slot = packs.setdefault(device_id, {})
             key = pack_of[translation]
@@ -488,6 +515,8 @@ def plant_from_entries(
         "entities": {key: ent.entity_id for key, ent in scalars.items()},
         "packs": pack_rows,
         "wallboxes": box_rows,
+        "strings": [{"number": number, "entities": fields} for (_device, number), fields in sorted(strings.items())],
+        "inverterTemps": sorted(inverter_temps),
         "controls": {"general": _writable_ids(general), "wallbox": _writable_ids(wallbox_system)},
         "identity": identity,
     }

@@ -208,7 +208,7 @@ def test_panel_entities_without_loaded_entry():
         "disabled": [],
         "settings": {},
         "settings_disabled": [],
-        "plant": {"entities": {}, "packs": [], "wallboxes": [], "controls": {"general": {}, "wallbox": {}}, "identity": {}},
+        "plant": {"entities": {}, "packs": [], "wallboxes": [], "strings": [], "inverterTemps": [], "controls": {"general": {}, "wallbox": {}}, "identity": {}},
     }
 
 
@@ -619,3 +619,36 @@ async def test_asset_query_reads_file_through_executor(tmp_path):
     assert len(jobs) == 1
     assert query.startswith(f"v={VERSION}-")
     assert len(query.rsplit("-", 1)[1]) == 12
+
+
+def test_plant_from_entries_groups_strings_by_tracker_number():
+    def ent(key, entity_id, unique_id, disabled_by=None):
+        return SimpleNamespace(
+            translation_key=key,
+            entity_id=entity_id,
+            unique_id=unique_id,
+            domain="sensor",
+            device_id="sys",
+            disabled_by=disabled_by,
+        )
+
+    result = panel.plant_from_entries(
+        [
+            ent("pvi-string-power", "sensor.s2_power", "P10-1_pvi-string-2-power"),
+            ent("pvi-string-power", "sensor.s1_power", "P10-1_pvi-string-1-power"),
+            ent("pvi-string-voltage", "sensor.s1_voltage", "P10-1_pvi-string-1-voltage"),
+            ent("pvi-string-current", "sensor.s1_current", "P10-1_pvi-string-1-current", "user"),
+            ent("pvi-string-power", "sensor.renamed", "without-number"),
+            ent("pvi-temperature", "sensor.t2", "P10-1_pvi-temperature-2"),
+            ent("pvi-temperature", "sensor.t1", "P10-1_pvi-temperature-1"),
+            ent("bat-min-cell-voltage", "sensor.cell_min", "P10-1_min-cell-voltage"),
+        ],
+        {},
+    )
+    assert result["strings"] == [
+        {"number": 1, "entities": {"power": "sensor.s1_power", "voltage": "sensor.s1_voltage"}},
+        {"number": 2, "entities": {"power": "sensor.s2_power"}},
+    ]
+    assert result["inverterTemps"] == ["sensor.t1", "sensor.t2"]
+    assert "cellVoltMin" not in result["entities"]
+    assert result["packs"][0]["entities"]["cellVoltMin"] == "sensor.cell_min"

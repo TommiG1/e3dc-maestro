@@ -16,6 +16,8 @@ einen eigenen Versionsabschnitt verschieben.
 - **Lademodus in der Hero-Karte.** Die Knöpfe steuern das Gerät, das gerade regelt: Maestro, die openWB oder den Sonnenmodus der E3DC-Wallbox.
 - **Dein Auto im Wallbox-Tab.** Ein animiertes Fahrzeug zeigt Akkustand, Stecker und Ladung. Sechs Fahrzeugtypen stehen zur Wahl, vom Kompaktwagen bis zum Sportwagen. Die Punkte im Ladekabel haben die Farbe der Stromquelle. Bei einer openWB kommen Name, Akkustand und Ladeziel automatisch, Reichweite, Akkugröße und bis zu vier weitere Fahrzeugwerte wählst du in den Einstellungen.
 - **Ladevorgang, Stromherkunft und Wallbox-Modus.** Der Wallbox-Tab zeigt, wie viel seit dem Anstecken geladen wurde und wie viel davon aus Sonne, Akku und Netz kam, live und für den ganzen Ladevorgang. Dazu kommt der Modus, der an der Wallbox eingestellt ist. Das funktioniert mit openWB und E3DC-Wallbox gleich und ändert nichts an der Regelung.
+- **Anlage als Bild.** Der Tab Anlage zeigt oben PV, Speicher, Haus und Netz rund um dein Gerät, mit laufenden Energieflüssen, Akkustand, Notstromreserve und Tageswerten. Du kannst zwischen Anlagenbild, Röntgenblick und Tagesring wechseln. Der Röntgenblick zeigt Messwerte an Wechselrichter und Batterie, zum Beispiel PV-Strings, Abregelung, Temperaturen und Zellspreizung. Der Tagesring zeigt den heutigen Tag aus Verlauf und Prognose.
+- **Passende Zeichnung zu deinem Gerät.** Zur Wahl stehen S10 E, S10 E Pro, S10 Compact, S10 X, S20 X und One. Maestro erkennt das Modell, wenn das Gerät es meldet, sonst wählst du es selbst.
 
 ---
 
