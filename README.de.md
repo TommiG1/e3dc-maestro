@@ -48,6 +48,9 @@
 | **48h-Prognose** | Vorausschauendes Laden und SoC-Trajektorie |
 | **Preisplan & Tarife** | Dynamische Tarife, Zeitfenster, Netzladung — nachvollziehbar |
 | **Modul 3 (§14a, DE)** | NT/ST/HT aus dem Netzbetreiber-Preisblatt, nur in den gültigen Quartalen, auf Wunsch mit eigenen Zeiten und Preisen pro Quartal, mit Uhrzeit in Viertelstunden. Geladen wird über die Strategie „Zeitfenster“ oder prognosebasiert über den Preisplan, der bei festem Tarif mit Festpreis plus Netzentgelt rechnet |
+| **Monatsbericht** | Am Ersten jedes Monats: Kosten, Energie, Autarkie und Auffälligkeiten, verglichen mit Vormonat und Vorjahr |
+| **KI-Bericht** | Auf Wunsch schreibt deine eigene KI aus dem Monatsbericht eine Analyse mit konkreten Schritten. Ab Werk aus. [So richtest du die KI ein](https://github.com/TommiG1/e3dc-maestro/blob/main/docs/release-notes/v0.8.0-beta.10.md#ki-bericht) |
+| **Audit** | Prüft deine Einstellungen in 65 Punkten und rechnet mit deinen Messwerten aus, was eine Änderung gebracht hätte. Bessere Werte kannst du nach einer Bestätigung direkt übernehmen. Läuft ohne KI |
 | **Entscheidung erklären** | Warum gerade diese Phase aktiv ist |
 | **Schnellsteuerung** | Reserve, Pause, Overrides direkt im Panel, dazu ein Schnee-Schalter, der die PV-Prognose auf 0 setzt und bei Sonne von selbst ausgeht |
 | **PV-Prognose-Korrektur** | Lernt Ist gegen Soll je UTC-Stunde, Diagnose-Sensor mit Trefferquoten, optionaler Schalter (aus) zum Anwenden auf Rest- und Tagesprognose |
@@ -91,7 +94,7 @@ Integration hinzufügen → **Maestro** in der Seitenleiste. Onboarding inklusiv
 
 ## Voraussetzungen
 
-Home Assistant ≥ 2024.1 · E3DC RSCP aktiv · getestet u. a. mit S10E / S10E Pro · PV-Prognose optional.
+Home Assistant ≥ 2024.1 · E3DC RSCP aktiv · getestet u. a. mit S10E / S10E Pro · PV-Prognose optional · KI-Bericht optional, ab Home Assistant 2025.7 mit eingerichteter KI-Aufgabe.
 
 **Experimentell:** Die Wärmepumpen-Regelung ist neu und noch wenig auf echten Anlagen erprobt. Starte mit dem **Schattenmodus**: Maestro berechnet und erklärt dann die Entscheidungen, schaltet aber nichts.
 

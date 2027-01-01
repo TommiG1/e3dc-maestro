@@ -24,6 +24,9 @@ einen eigenen Versionsabschnitt verschieben.
 ### Geändert
 - **Neue Reihenfolge in der Navigation.** Anlage und Wallbox stehen jetzt direkt unter Live, danach folgen Prognose, Preisplan, Entscheidung, Tools und Einstellungen. Das gilt auch für die Leiste auf dem Handy.
 
+### Geändert
+- **Hilfe zu den Berichten ergänzt.** Unter „Fragen und Antworten“ steht jetzt Schritt für Schritt, wie du eine KI für den KI-Bericht einrichtest und was hilft, wenn er nicht geschrieben wird.
+
 ---
 
 ## [0.8.0-beta.10] – Monatsbericht, KI-Bericht und Audit (2026-12-31)

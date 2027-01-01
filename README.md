@@ -48,6 +48,9 @@
 | **48 h forecast** | Forward-looking charging and SoC trajectory |
 | **Price plan & tariffs** | Dynamic tariffs, windows, grid charging — traceable |
 | **Module 3 (§14a, DE)** | NT/ST/HT from the grid operator price sheet, only in the valid quarters, optionally with own times and prices per quarter, times in quarter hours. Charging via the “Time window” strategy or forecast-based via the price plan, which uses fixed price plus grid fee on a fixed tariff |
+| **Monthly report** | On the first of each month: cost, energy, self-sufficiency and anything unusual, compared with the previous month and last year |
+| **AI report** | If you like, your own AI turns the monthly report into an analysis with concrete steps. Off by default. [How to set up the AI (German)](https://github.com/TommiG1/e3dc-maestro/blob/main/docs/release-notes/v0.8.0-beta.10.md#ki-bericht) |
+| **Audit** | Checks your settings in 65 points and uses your readings to work out what a change would have saved. You can apply better values directly after confirming them. Works without AI |
 | **Decision explained** | Why this rule phase is active |
 | **Quick controls** | Reserve, pause, overrides in the panel |
 | **Local** | Prioritised phases, curtailment guard, wallbox & heat-pump logic |
@@ -89,7 +92,7 @@ Add the integration → **Maestro** in the sidebar. Onboarding included.
 
 ## Requirements
 
-Home Assistant ≥ 2024.1 · E3DC RSCP running · tested with S10E / S10E Pro among others · PV forecast optional.
+Home Assistant ≥ 2024.1 · E3DC RSCP running · tested with S10E / S10E Pro among others · PV forecast optional · AI report optional, needs Home Assistant 2025.7 with an AI task.
 
 **Experimental:** Heat pump control is new and not yet widely tested on real systems. Start with **shadow mode**: Maestro then calculates and explains its decisions but switches nothing.
 
