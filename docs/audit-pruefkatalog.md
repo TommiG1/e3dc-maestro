@@ -93,7 +93,7 @@ Eine Prüfung läuft nur, wenn Funktion, Gerät und Daten vorhanden sind. Fehlt 
 | 7.3 | Woher kommt der Autostrom: Sonne, Akku oder Netz? Was brächte Verschieben? | M, R | `wallbox_mode` `wallbox_max_price` `wallbox_mode_reset` |
 | 7.4 | Speist der Hausakku das Auto? Verlust und Verschleiß | R, M | `wallbox_battery_to_car` `wallbox_discharge_guard_enabled` `wallbox_discharge_guard_threshold_w` |
 | 7.5 | Auto oder Hausakku zuerst | R, W | `wallbox_priority_enabled` `wallbox_priority_min_soc` |
-| 7.6 | evcc oder openWB: Modus erkannt, Entladegrenze wirksam, keine Doppelsteuerung | P, M | `evcc_enabled` `evcc_charging_entity` `evcc_mode_entity` `evcc_now_value` `evcc_discharge_limit_w` `evcc_grid_charge_enabled` |
+| 7.6 | evcc oder openWB: Modus erkannt, Entladegrenze wirksam, keine Doppelsteuerung | P, M | `evcc_enabled` `evcc_charging_entity` `evcc_mode_entity` `evcc_now_value` `evcc_discharge_limit_w` `evcc_house_limit_enabled` `evcc_grid_charge_enabled` |
 
 ## 8. Wärmepumpe
 

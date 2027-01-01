@@ -2284,6 +2284,424 @@ export const styles = css`
   .mix i.sun {
     background: var(--pv);
   }
+  .mix i.bat,
+  .wb-source .phase-legend i.bat {
+    background: var(--bat);
+  }
+  .car-card {
+    --glow: var(--muted);
+    position: relative;
+    overflow: hidden;
+  }
+  .car-card[data-scene="charging"] {
+    --glow: var(--wb);
+  }
+  .car-card[data-scene="plugged"] {
+    --glow: var(--accent);
+  }
+  .car-card[data-scene="full"] {
+    --glow: var(--ok);
+  }
+  .car-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(60% 75% at 60% 72%, color-mix(in srgb, var(--glow) 13%, transparent), transparent 72%);
+    pointer-events: none;
+  }
+  .car-card > * {
+    position: relative;
+  }
+  .car-head-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .car-head-row h3 {
+    margin: 0;
+    color: var(--text);
+    font-size: 20px;
+    font-weight: 750;
+    letter-spacing: -0.3px;
+    text-transform: none;
+  }
+  .car-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .car-status i {
+    width: 8px;
+    height: 8px;
+    border-radius: 99px;
+    background: var(--glow);
+    box-shadow: 0 0 10px var(--glow);
+  }
+  .car-soc {
+    text-align: right;
+  }
+  .car-soc b {
+    display: block;
+    font-size: 46px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -2px;
+  }
+  .car-soc small {
+    margin-left: 4px;
+    color: var(--muted);
+    font-size: 20px;
+    letter-spacing: 0;
+  }
+  .car-soc span {
+    display: block;
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 650;
+  }
+  .car-svg {
+    display: block;
+    width: 100%;
+    max-width: 820px;
+    margin: 4px auto 0;
+  }
+  .car-svg .paint-hi {
+    stop-color: color-mix(in srgb, color-mix(in srgb, var(--text) 82%, var(--accent)) 66%, var(--bg));
+  }
+  .car-svg .paint-mid {
+    stop-color: color-mix(in srgb, color-mix(in srgb, var(--text) 82%, var(--accent)) 30%, var(--bg));
+  }
+  .car-svg .paint-lo {
+    stop-color: color-mix(in srgb, color-mix(in srgb, var(--text) 82%, var(--accent)) 11%, var(--bg));
+  }
+  .car-svg .glass-hi {
+    stop-color: #33415c;
+  }
+  .car-svg .glass-lo {
+    stop-color: #0b1220;
+  }
+  .car-svg .glow-in {
+    stop-color: var(--glow);
+    stop-opacity: 0.5;
+  }
+  .car-svg .glow-out {
+    stop-color: var(--glow);
+    stop-opacity: 0;
+  }
+  .car-shadow {
+    fill: #000;
+    opacity: 0.35;
+  }
+  .car-ground {
+    stroke: var(--stroke-strong);
+    fill: none;
+  }
+  .car-vehicle {
+    transition: opacity 0.6s ease;
+  }
+  .car-card[data-scene="parked"] .car-vehicle {
+    opacity: 0.72;
+  }
+  .car-body {
+    fill: url(#car-body);
+    stroke: color-mix(in srgb, var(--text) 45%, transparent);
+    stroke-width: 1.2;
+  }
+  .car-glass {
+    fill: url(#car-glass);
+  }
+  .car-pillar {
+    stroke: color-mix(in srgb, var(--text) 30%, var(--bg));
+    stroke-width: 6;
+    fill: none;
+  }
+  .car-reflex {
+    stroke: #fff;
+    stroke-width: 2;
+    stroke-linecap: round;
+    opacity: 0.22;
+    fill: none;
+  }
+  .car-line {
+    stroke: color-mix(in srgb, var(--text) 55%, transparent);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    fill: none;
+  }
+  .car-line.soft {
+    opacity: 0.45;
+  }
+  .car-spoiler {
+    fill: #0b1220;
+  }
+  .car-trim {
+    fill: none;
+    stroke: color-mix(in srgb, var(--text) 75%, var(--bg));
+    stroke-width: 2.5;
+    stroke-linecap: round;
+  }
+  .car-styles {
+    margin-top: 14px;
+    border-top: 1px solid var(--stroke);
+    padding-top: 12px;
+  }
+  .car-styles summary {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .car-styles summary b {
+    margin-left: 8px;
+    color: var(--text);
+  }
+  .car-style-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .car-style-grid button {
+    padding: 10px 10px 12px;
+    border: 1px solid var(--stroke);
+    border-radius: var(--radius-sm);
+    background: var(--glass);
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background 0.2s ease;
+  }
+  .car-style-grid button:hover,
+  .car-style-grid button:focus-visible {
+    border-color: var(--stroke-strong);
+    background: var(--glass-strong);
+  }
+  .car-style-grid button[aria-checked="true"] {
+    border-color: var(--accent-line);
+    background: var(--accent-wash);
+    color: var(--text);
+  }
+  .car-style-grid span {
+    display: block;
+    margin-top: 6px;
+  }
+  .car-skirt {
+    stroke: var(--glow);
+    stroke-width: 2;
+    stroke-linecap: round;
+    opacity: 0.7;
+    filter: drop-shadow(0 3px 5px var(--glow));
+  }
+  .car-head.drl {
+    stroke: #f4faff;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+  }
+  .car-head {
+    fill: #f4faff;
+    filter: drop-shadow(0 0 5px color-mix(in srgb, #dff1ff 80%, transparent));
+  }
+  .car-tail {
+    fill: #ff4d5e;
+    filter: drop-shadow(0 0 4px rgba(255, 77, 94, 0.7));
+  }
+  .car-card[data-scene="parked"] .car-head,
+  .car-card[data-scene="parked"] .car-tail {
+    opacity: 0.45;
+    filter: none;
+  }
+  .car-wheel .tyre {
+    fill: #0a0d14;
+  }
+  .car-wheel .rim {
+    fill: #1b2333;
+    stroke: #7c8aa5;
+    stroke-width: 2;
+  }
+  .car-wheel .spoke {
+    fill: #9aa7bf;
+  }
+  .car-wheel .hub {
+    fill: #dfe6f3;
+  }
+  .pack {
+    fill: #080d18;
+    stroke: color-mix(in srgb, var(--glow) 70%, transparent);
+    stroke-width: 1.5;
+  }
+  .pack-fill {
+    fill: color-mix(in srgb, var(--glow) 85%, #fff);
+  }
+  .car-card[data-scene="parked"] .pack-fill {
+    fill: var(--bat);
+  }
+  .pack-sheen {
+    opacity: 0;
+  }
+  .pack-cell {
+    stroke: #080d18;
+    stroke-width: 2;
+    opacity: 0.55;
+  }
+  .pack-target {
+    stroke: var(--pv);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+  }
+  .post-body {
+    fill: color-mix(in srgb, var(--text) 10%, var(--bg));
+    stroke: var(--stroke-strong);
+  }
+  .post-light,
+  .post-bolt {
+    fill: var(--glow);
+  }
+  .post-socket {
+    fill: #0a0d14;
+    stroke: var(--glow);
+    stroke-width: 2;
+  }
+  .cable {
+    fill: none;
+    stroke: color-mix(in srgb, var(--text) 32%, var(--bg));
+    stroke-width: 7;
+    stroke-linecap: round;
+  }
+  .cable.idle {
+    opacity: 0.7;
+  }
+  .port {
+    fill: var(--glow);
+  }
+  .port-ring {
+    fill: none;
+    stroke: var(--glow);
+    stroke-width: 2;
+    opacity: 0.45;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .spark {
+    --tone: var(--wb);
+    fill: none;
+    stroke: var(--tone);
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-dasharray: 5 95;
+    filter: drop-shadow(0 0 5px var(--tone));
+    animation: car-flow var(--flow) linear infinite;
+  }
+  .spark.sun {
+    --tone: var(--pv);
+  }
+  .spark.bat {
+    --tone: var(--bat);
+  }
+  .spark.net {
+    --tone: var(--grid-in);
+  }
+  .car-card[data-scene="charging"] .pack-sheen {
+    opacity: 1;
+    animation: car-sheen 2.4s ease-in-out infinite;
+  }
+  .car-card[data-scene="charging"] .port-ring {
+    animation: car-port 1.8s ease-out infinite;
+  }
+  .car-card[data-scene="charging"] .car-aura {
+    animation: car-breathe 3.6s ease-in-out infinite;
+  }
+  .car-card[data-scene="plugged"] .port,
+  .car-card[data-scene="plugged"] .post-light {
+    animation: car-breathe 3.6s ease-in-out infinite;
+  }
+  @keyframes car-flow {
+    from {
+      stroke-dashoffset: 100;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes car-sheen {
+    to {
+      transform: translateX(270px);
+    }
+  }
+  @keyframes car-port {
+    from {
+      transform: scale(0.6);
+      opacity: 0.9;
+    }
+    to {
+      transform: scale(1.7);
+      opacity: 0;
+    }
+  }
+  @keyframes car-breathe {
+    50% {
+      opacity: 0.45;
+    }
+  }
+  .car-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .car-tiles > div {
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--stroke);
+    border-radius: var(--radius-sm);
+    background: var(--glass);
+  }
+  .car-tiles span {
+    display: block;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .car-tiles b {
+    display: block;
+    margin-top: 4px;
+    font-size: 18px;
+    font-weight: 750;
+    overflow-wrap: anywhere;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .car-card * {
+      animation: none !important;
+    }
+  }
+  .wb-session {
+    display: grid;
+    gap: 14px;
+  }
+  .wb-session .v {
+    font-size: 26px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .wb-session .v small {
+    margin-left: 4px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .wb-source .phase-legend {
+    flex-wrap: wrap;
+    margin: 8px 0 0;
+  }
   .mix i.net {
     background: var(--grid-in);
   }
@@ -2501,11 +2919,6 @@ export const styles = css`
     font-weight: 800;
     letter-spacing: -0.6px;
   }
-  .wb-car {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-  }
   .wb-scale-wrap .phase-legend {
     margin-top: 10px;
   }
@@ -2565,6 +2978,16 @@ export const styles = css`
     font-weight: 650;
     color: var(--muted);
   }
+  .wb-mode-row {
+    display: grid;
+    gap: 8px;
+    margin-top: 18px;
+  }
+  .wb-mode-row > div:first-child {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+  }
   .wb-amps {
     display: flex;
     flex-wrap: wrap;
@@ -2608,8 +3031,14 @@ export const styles = css`
     flex: none;
     width: auto;
   }
+  .wb-mode-row .seg.wb-modes,
   .wb-switches .seg.wb-modes {
     grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  }
+  @media (max-width: 560px) {
+    .wb-mode-row .seg.wb-modes {
+      grid-template-columns: 1fr 1fr;
+    }
   }
   .wb-switches .ctrl .txt span:not(.name) {
     display: block;

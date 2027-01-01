@@ -198,6 +198,7 @@
           "evcc_charging_entity": "Charging active (optional, boolean/binary_sensor)",
           "evcc_mode_entity": "Charge mode (sensor/select with instant-charging value)",
           "evcc_now_value": "Value for instant charging (EVCC: \"now\", openWB: \"Instant Charging\")",
+          "evcc_house_limit_enabled": "Battery supplies only the house during instant charging",
           "evcc_grid_charge_enabled": "Charge battery from the grid during instant charging"
         }
       },
@@ -568,10 +569,12 @@
           "evcc_mode_entity": "Charge mode (sensor/select with instant-charging value)",
           "evcc_now_value": "Value for instant charging (EVCC: \"now\", openWB: \"Instant Charging\")",
           "evcc_discharge_limit_w": "Discharge limit during instant charging (W)",
+          "evcc_house_limit_enabled": "Battery supplies only the house during instant charging",
           "evcc_grid_charge_enabled": "Charge battery from the grid during instant charging"
         },
         "data_description": {
-          "evcc_discharge_limit_w": "Maximum battery discharge power during instant charging. 0 = discharging completely blocked.",
+          "evcc_discharge_limit_w": "Maximum battery discharge power during instant charging. 0 = discharging completely blocked. If the battery supplies only the house, this value is the fallback when the wallbox reports no power.",
+          "evcc_house_limit_enabled": "During instant charging the discharge limit follows house consumption and replaces the fixed limit. Needs a wallbox power sensor. Without a reading the fixed limit applies as a fallback, so keep a sensible value there (0 blocks discharging). If charging the battery from the grid is on with a dynamic tariff, discharging stays limited as before.",
           "evcc_grid_charge_enabled": "For charging someone else pays for (e.g. your employer): during instant charging Maestro charges the home battery from the grid at full power up to the charge end target, then keeps discharging blocked. Dynamic tariff only. The battery charge goes through your house meter."
         }
       },
@@ -869,6 +872,9 @@
       },
       "evcc_enabled": {
         "name": "Instant charge: battery guard"
+      },
+      "evcc_house_limit_enabled": {
+        "name": "Instant charge: battery supplies only the house"
       },
       "evcc_grid_charge_enabled": {
         "name": "Instant charge: charge battery from grid"

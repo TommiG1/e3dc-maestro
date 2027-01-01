@@ -175,7 +175,7 @@ PHASE_WINNING_GATES = {
         "4.reserve.storm_charge",
         "4.reserve.protection",
     },
-    "evcc_pause": {"5.evcc_pause.lock", "5.evcc_pause.limit"},
+    "evcc_pause": {"5.evcc_pause.lock", "5.evcc_pause.limit", "5.evcc_pause.house_limit"},
     "grid_charge": {"5.5.price_plan_charge", "6.97.grid_charge"},
     "grid_hold": {"5.5.price_plan_hold", "6.4.low_slot_hold"},
     "ht_protection": {"6.ht_protection"},

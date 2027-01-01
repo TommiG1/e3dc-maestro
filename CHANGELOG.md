@@ -9,6 +9,14 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
+### Neu
+- **Sofortladen: Akku versorgt nur das Haus.** Lädt eine openWB, evcc oder andere Wallbox sofort, kann die Entladung jetzt laufend dem Hausverbrauch folgen. Der Akku deckt das Haus, das Auto lädt aus PV und Netz. Bisher gab es nur die Sperre oder einen festen Wert. Der neue Schalter ist ab Werk aus und braucht den Leistungssensor der Wallbox.
+- **Wallbox-Tab zeigt ein- oder dreiphasiges Laden.** Meldet ein Sensor die Phasenzahl, steht beim Laden farbig „Lädt 1-phasig“ oder „Lädt 3-phasig“. Bisher blieb der Hinweis immer grau.
+- **Ladestrom auch bei selbst regelnder Wallbox.** Steuert zum Beispiel die openWB, zeigt der Strombalken im Wallbox-Tab jetzt den gemessenen Ladestrom. Dafür braucht Maestro einen Sensor für die Phasenzahl. Bisher blieb der Balken leer.
+- **Lademodus in der Hero-Karte.** Die Knöpfe steuern das Gerät, das gerade regelt: Maestro, die openWB oder den Sonnenmodus der E3DC-Wallbox.
+- **Dein Auto im Wallbox-Tab.** Ein animiertes Fahrzeug zeigt Akkustand, Stecker und Ladung. Sechs Fahrzeugtypen stehen zur Wahl, vom Kompaktwagen bis zum Sportwagen. Die Punkte im Ladekabel haben die Farbe der Stromquelle. Bei einer openWB kommen Name, Akkustand und Ladeziel automatisch, Reichweite, Akkugröße und bis zu vier weitere Fahrzeugwerte wählst du in den Einstellungen.
+- **Ladevorgang, Stromherkunft und Wallbox-Modus.** Der Wallbox-Tab zeigt, wie viel seit dem Anstecken geladen wurde und wie viel davon aus Sonne, Akku und Netz kam, live und für den ganzen Ladevorgang. Dazu kommt der Modus, der an der Wallbox eingestellt ist. Das funktioniert mit openWB und E3DC-Wallbox gleich und ändert nichts an der Regelung.
+
 ---
 
 ## [0.8.0-beta.10] – Monatsbericht, KI-Bericht und Audit (2026-12-31)

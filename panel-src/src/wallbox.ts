@@ -1,7 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";
 import "./maestro-chart";
-import { batteryGlyph } from "./battery-glyph";
 import { wallboxDayOptions, wallboxDaysOptions } from "./charts";
 import { E, isOn, num, plant, S } from "./entities";
 import type { Fmt } from "./format";
@@ -11,6 +10,8 @@ import { memo } from "./memo";
 import { plantWallboxBody } from "./plant";
 import type { Point } from "./transform";
 import type { Ctx } from "./views";
+import { modeSwitch, type ModeSwitch } from "./wallbox-mode";
+import { vehicleCard, type VehicleInfo } from "./vehicle";
 
 export const WALLBOX_ICON =
   '<rect x="3" y="3" width="11" height="18" rx="2"/><path d="M9.5 7 7 11.5h3.5L8 16"/><path d="M14 9h2a2 2 0 0 1 2 2v5.5a1.5 1.5 0 0 0 3 0V8l-2-2"/>';
@@ -29,7 +30,31 @@ export interface WallboxEvent {
 
 export type WallboxChargeMode = "solar" | "solar_grid" | "now" | "off";
 
+export interface SourceSplit {
+  sun: number;
+  battery: number;
+  grid: number;
+}
+
+/** Ladevorgang vom Anstecken bis zum Abstecken, für openWB und E3DC gleich berechnet. */
+export interface WallboxSession {
+  start: number;
+  startKnown: boolean;
+  end?: number;
+  kwh: number;
+  chargingMin: number;
+  /** kWh je Quelle; fehlt, solange noch nichts geladen wurde. */
+  sources?: SourceSplit;
+}
+
+export const EXTERNAL_MODES = ["solar", "solar_grid", "now", "eco", "target", "time", "standby", "off", "mixed"] as const;
+export type ExternalModeId = (typeof EXTERNAL_MODES)[number];
+
 export interface WallboxStatus {
+  session?: WallboxSession;
+  /** Ladeleistung je Quelle in W, nur beim Laden. */
+  sources?: SourceSplit;
+  externalMode?: { id?: ExternalModeId; raw: string };
   mode: WallboxMode;
   chargeMode: WallboxChargeMode;
   controlEnabled: boolean;
@@ -59,6 +84,9 @@ export interface WallboxData {
   days?: EnergyDay[];
   soc?: number;
   plugged?: boolean;
+  vehicle?: VehicleInfo;
+  /** Entity-Präfix der openWB, wenn sie die Ladeleistung liefert. */
+  openwb?: string;
 }
 
 const fin = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
@@ -106,8 +134,50 @@ export function parseWallboxStatus(attrs: Record<string, unknown> | undefined): 
     priorityActive: attrs.priority_active === true,
     guardActive: attrs.guard_active === true,
     controller: typeof attrs.controller === "string" ? attrs.controller : "e3dc",
+    session: parseSession(attrs.session),
+    sources: parseSplit(record(attrs.sources)),
+    externalMode: parseExternalMode(attrs.external_mode),
     history,
   };
+}
+
+const record = (v: unknown): Record<string, unknown> | undefined =>
+  typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined;
+
+function parseSplit(raw: Record<string, unknown> | undefined, suffix = ""): SourceSplit | undefined {
+  const [sun, battery, grid] = ["sun", "battery", "grid"].map((key) => fin(raw?.[key + suffix]));
+  return sun === undefined || battery === undefined || grid === undefined ? undefined : { sun, battery, grid };
+}
+
+export function parseSession(value: unknown): WallboxSession | undefined {
+  const raw = record(value);
+  const start = Date.parse(String(raw?.start));
+  const kwh = fin(raw?.kwh);
+  if (!raw || Number.isNaN(start) || kwh === undefined) return undefined;
+  const end = typeof raw.end === "string" ? Date.parse(raw.end) : Number.NaN;
+  return {
+    start,
+    startKnown: raw.start_known === true,
+    end: Number.isNaN(end) ? undefined : end,
+    kwh,
+    chargingMin: fin(raw.charging_min) ?? 0,
+    sources: parseSplit(raw, "_kwh"),
+  };
+}
+
+function parseExternalMode(value: unknown): WallboxStatus["externalMode"] {
+  const raw = record(value);
+  if (!raw || typeof raw.raw !== "string") return undefined;
+  return { id: EXTERNAL_MODES.find((id) => id === raw.id), raw: raw.raw };
+}
+
+/** Anteile in ganzen Prozent, die zusammen immer 100 ergeben. */
+export function sourceShares(s: SourceSplit): SourceSplit | undefined {
+  const total = s.sun + s.battery + s.grid;
+  if (total <= 0) return undefined;
+  const battery = Math.round((s.battery / total) * 100);
+  const grid = Math.round((s.grid / total) * 100);
+  return { sun: Math.max(0, 100 - battery - grid), battery, grid };
 }
 
 /** Wallbox surplus like the control loop: PV − house − battery charge (W, never negative), holding each series' last value between samples. */
@@ -319,7 +389,16 @@ export function wallboxView(c: Ctx): TemplateResult {
         <button type="button" class="btn primary" @click=${() => c.onOpenGroup("loads")}>${t("wbSetupBtn")}</button>
       </section>`;
 
-  const hero = status ? heroCard(c, status, power, data) : nothing;
+  const mode = status
+    ? modeSwitch(c.hass, {
+        controlEnabled: status.controlEnabled,
+        controller: status.controller,
+        maestroModeId: S.wallbox_mode,
+        openwb: data.openwb,
+        sunModeIds: plant.wallboxes.map((box) => box.controls?.sunMode),
+      })
+    : undefined;
+  const hero = status ? heroCard(c, status, power, data, mode) : nothing;
 
   const chargeMode = c.hass.states[S.wallbox_mode ?? ""]?.state;
   const conflicts = e3dcConflicts(e3dcSwitches(c), {
@@ -348,7 +427,7 @@ export function wallboxView(c: Ctx): TemplateResult {
       <div><h3>${t("wbSwitches")}</h3><div class="sub">${t("wbSwitchesSub")}</div></div>
       <button type="button" class="btn ghost" @click=${() => c.onOpenGroup("loads")}>${t("wbAllSettings")}</button>
     </div>
-    ${modeId && modeEntity
+    ${!mode && modeId && modeEntity
       ? html`<div class="ctrl setting-row stack">
           <div class="txt"><span class="name"><b>${t("wbSwChargeMode")}</b></span><span>${t("wbSwChargeModeHint")}</span></div>
           <div class="seg wb-modes" role="group" aria-label=${t("wbSwChargeMode")}>
@@ -431,7 +510,19 @@ export function wallboxView(c: Ctx): TemplateResult {
 
   const devices = plantWallboxBody(c);
   const rec = data.configured ? recommendations(c, recommendedCase(status?.controlEnabled ?? false, status?.controller ?? "e3dc")) : nothing;
-  return html`${setup}${hero}${conflict}
+  return html`${setup}${hero}${conflict}${status
+    ? vehicleCard({
+        t,
+        fmt,
+        info: data.vehicle ?? { extras: [] },
+        mode: status.mode,
+        plugged: data.plugged,
+        soc: data.soc,
+        powerW: power,
+        shares: status.sources ? sourceShares(status.sources) : undefined,
+        onStyle: c.isAdmin ? c.onCarStyle : undefined,
+      })
+    : nothing}${status ? sessionCard(c, status) : nothing}
     <div class="grid wb-row">${dayChart}${switches}</div>
     ${rec}
     ${energy}
@@ -440,22 +531,112 @@ export function wallboxView(c: Ctx): TemplateResult {
       : html`<div class="wb-devices"><h3 class="wb-devices-title">${t("wbDevices")}</h3><div class="plant-body">${devices}</div></div>`}</div>`;
 }
 
-function heroCard(c: Ctx, s: WallboxStatus, power: number, data: WallboxData): TemplateResult {
+export function externalModeText(mode: NonNullable<WallboxStatus["externalMode"]>, t: Translate): string {
+  return t("wbExtMode", { mode: mode.id ? t(`wbExt_${mode.id}`) : mode.raw });
+}
+
+const SOURCES = [
+  { key: "sun", cls: "pvi", bar: "sun", label: "wbSrcSun" },
+  { key: "battery", cls: "bat", bar: "bat", label: "wbSrcBattery" },
+  { key: "grid", cls: "grid", bar: "net", label: "wbSrcGrid" },
+] as const;
+
+function sourceBar(title: string, split: SourceSplit, value: (v: number) => string, t: Translate): TemplateResult | typeof nothing {
+  const shares = sourceShares(split);
+  if (!shares) return nothing;
+  const text = SOURCES.map(({ key, label }) => `${t(label)} ${value(split[key])} (${shares[key]} %)`);
+  return html`<div class="wb-source">
+    <span class="wb-amps-label">${title}</span>
+    <div class="mix" role="img" aria-label=${`${title}: ${text.join(", ")}`}>
+      ${SOURCES.map(({ key, bar }) => html`<i class=${bar} style="width:${shares[key]}%"></i>`)}
+    </div>
+    <div class="phase-legend">${SOURCES.map(({ cls }, i) => html`<span><i class=${cls}></i>${text[i]}</span>`)}</div>
+  </div>`;
+}
+
+function sessionCard(c: Ctx, s: WallboxStatus): TemplateResult | typeof nothing {
+  const { t } = c.i18n;
+  const { fmt } = c;
+  const { session, sources } = s;
+  if (!session && !sources) return nothing;
+  const stamp = (ts: number) => (calendarDay(new Date(ts)) === calendarDay() ? fmt.time(ts) : fmt.dayTime(ts));
+  const when = !session
+    ? ""
+    : session.end !== undefined
+      ? t("wbSessionRange", { from: stamp(session.start), to: stamp(session.end) })
+      : t(session.startKnown ? "wbSessionSince" : "wbSessionTracked", { from: stamp(session.start) });
+  const min = Math.round(session?.chargingMin ?? 0);
+  const duration = min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`;
+  return html`<section class="card wb-session">
+    <div class="card-head">
+      <div>
+        <h3>${session ? t(session.end !== undefined ? "wbSessionLast" : "wbSessionTitle") : t("wbSourceTitle")}</h3>
+        ${session ? html`<div class="sub">${when} · ${t("wbSessionCharging", { d: duration })}</div>` : nothing}
+      </div>
+      ${session ? html`<div class="v">${fmt.n(session.kwh)}<small>kWh</small></div>` : nothing}
+    </div>
+    ${sources ? sourceBar(t("wbSourceNow"), sources, (v) => fmt.w(v), t) : nothing}
+    ${session?.sources ? sourceBar(t("wbSourceSession"), session.sources, (v) => `${fmt.n(v)} kWh`, t) : nothing}
+    <p class="sub">${t("wbSourceHint")}</p>
+  </section>`;
+}
+
+/**
+ * Ladestrom für den Balken. Gibt Maestro keinen vor (z. B. weil die openWB regelt),
+ * ergibt er sich aus Leistung und Phasenzahl. Nur mit Phasensensor: Mit der festen
+ * Einstellung läge der Wert bei einphasigem Laden um den Faktor 3 daneben.
+ */
+export function chargeCurrent(s: WallboxStatus, powerW: number): { amps: number; measured: boolean } | undefined {
+  if (s.mode !== "charging") return undefined;
+  if (s.setCurrent !== undefined) return { amps: s.setCurrent, measured: false };
+  if (s.phasesSource !== "sensor" || s.phases < 1 || powerW <= 0) return undefined;
+  return { amps: Math.round(powerW / (230 * s.phases)), measured: true };
+}
+
+/** Phasen-Chip: nur ein Sensorwert beim Laden ist gemessen und damit farbig. */
+export function phaseChip(s: WallboxStatus, t: Translate): { label: string; live: boolean } {
+  const n = s.phases;
+  if (s.phasesSource === "sensor" && s.mode === "charging") return { label: t("wbPhasesCharging", { n }), live: true };
+  if (s.phasesSource === "sensor") return { label: n === 1 ? t("wbPhaseOneSensor") : t("wbPhasesSensor", { n }), live: false };
+  if (s.phasesSource === "config") return { label: n === 1 ? t("wbPhaseOneFixed") : t("wbPhasesFixed", { n }), live: false };
+  return { label: t("wbPhases", { n }), live: false };
+}
+
+function modeRow(c: Ctx, m: ModeSwitch): TemplateResult {
+  const { t } = c.i18n;
+  const locked = !m.available || c.pending.has(m.entityId);
+  const label = ({ value, mode }: ModeSwitch["options"][number]) =>
+    m.owner === "maestro" ? c.i18n.option(value) : mode === "mixed" ? t("wbModeMixed") : mode ? t(`wbExt_${mode}`) : value;
+  const choose = (value: string) => (m.owner === "e3dc" ? c.onToggle(m.entityId) : c.onSelect(m.entityId, value));
+  return html`<div class="wb-mode-row">
+    <div><span class="wb-amps-label">${t("wbSwChargeMode")}</span><span class="sub">${t(`wbModeOwner_${m.owner}`)}</span></div>
+    <div class="seg wb-modes" role="group" aria-label=${t("wbSwChargeMode")}>
+      ${m.options.map((option) => {
+        const active = option.value === m.active;
+        return html`<button
+          type="button"
+          class=${active ? "on" : ""}
+          aria-pressed=${active ? "true" : "false"}
+          ?disabled=${locked}
+          @click=${() => active || choose(option.value)}
+        >${label(option)}</button>`;
+      })}
+    </div>
+  </div>`;
+}
+
+function heroCard(c: Ctx, s: WallboxStatus, power: number, data: WallboxData, mode: ModeSwitch | undefined): TemplateResult {
   const { t } = c.i18n;
   const { fmt } = c;
   const plugged = data.plugged;
   const scaleMax = Math.max(s.maxW, s.startW, s.surplusW, power, 1000) * 1.1;
   const amps = Array.from({ length: Math.max(0, Math.round(s.maxCurrent - s.minCurrent) + 1) }, (_, i) => s.minCurrent + i);
-  const active = s.mode === "charging" && s.setCurrent !== undefined;
-  const phaseChip =
-    s.phasesSource === "sensor"
-      ? t("wbPhasesSensor", { n: s.phases })
-      : s.phasesSource === "config"
-        ? t("wbPhasesFixed", { n: s.phases })
-        : t("wbPhases", { n: s.phases });
+  const current = chargeCurrent(s, power);
+  const currentText = !current ? t("wbCurrentOff") : current.measured ? t("wbCurrentApprox", { a: current.amps }) : `${current.amps} A`;
+  const phases = phaseChip(s, t);
   const chips: [string, boolean, "on" | "warn" | ""][] = [
     [plugged === undefined ? t("wbPlugUnknown") : plugged ? t("wbPlugged") : t("wbUnplugged"), plugged === true, plugged ? "on" : ""],
-    [phaseChip, false, ""],
+    [phases.label, phases.live, "on"],
     [s.controller === "generic" ? t("wbCtrlGeneric") : t("wbCtrlE3dc"), false, ""],
     [t("wbChipFromGrid"), s.fromGrid, "warn"],
     [t("wbChipPriority"), s.priorityActive, "on"],
@@ -473,11 +654,9 @@ function heroCard(c: Ctx, s: WallboxStatus, power: number, data: WallboxData): T
       </div>
       <div class="wb-power">
         <div><span>${t("wbPower")}</span><b>${fmt.w(power)}</b></div>
-        ${data.soc !== undefined
-          ? html`<div class="wb-car">${batteryGlyph(t("plantCarSoc"), data.soc, s.mode === "charging" ? "charge" : "idle", { mini: true })}<div><span>${t("plantCarSoc")}</span><b>${fmt.n(data.soc, 0)} %</b></div></div>`
-          : nothing}
       </div>
     </div>
+    ${mode ? modeRow(c, mode) : nothing}
     <div class="wb-scale-wrap">
       <div class="wb-scale" role="img" aria-label=${`${t("wbSurplus")} ${fmt.w(s.surplusW)}, ${t("wbStartLine")} ${fmt.w(s.startW)}`}>
         <i class="band" style="left:${pct(s.minW, scaleMax)}%;width:${pct(s.maxW - s.minW, scaleMax)}%"></i>
@@ -493,16 +672,17 @@ function heroCard(c: Ctx, s: WallboxStatus, power: number, data: WallboxData): T
     </div>
     <div class="wb-amps">
       <span class="wb-amps-label">${t("wbCurrent")}</span>
-      <div class="wb-amp-row" role="img" aria-label=${active ? `${s.setCurrent} A` : t("wbCurrentOff")}>
-        ${amps.map((a) => html`<i class=${active && a <= (s.setCurrent ?? 0) ? "on" : ""}></i>`)}
+      <div class="wb-amp-row" role="img" aria-label=${currentText}>
+        ${amps.map((a) => html`<i class=${current && a <= current.amps ? "on" : ""}></i>`)}
       </div>
-      <b>${active ? `${s.setCurrent} A` : t("wbCurrentOff")}</b>
-      <span class="sub">${t("wbCurrentRange", { min: s.minCurrent, max: s.maxCurrent })}</span>
+      <b>${currentText}</b>
+      <span class="sub">${current?.measured ? t("wbCurrentMeasured") : t("wbCurrentRange", { min: s.minCurrent, max: s.maxCurrent })}</span>
     </div>
     <div class="plant-flags">
       ${chips
         .filter(([, on, tone], i) => i < 3 || (on && tone))
         .map(([label, on, tone]) => html`<span class="chip ${on ? tone : ""}"><i></i>${label}</span>`)}
+      ${s.externalMode && (!mode || mode.owner === "maestro") ? html`<span class="chip"><i></i>${externalModeText(s.externalMode, t)}</span>` : nothing}
     </div>
   </section>`;
 }

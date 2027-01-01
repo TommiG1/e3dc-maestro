@@ -80,6 +80,7 @@ def _wallbox_attrs(coord: E3DCMaestroCoordinator) -> dict[str, Any] | None:
     attrs["phases_source"] = coord._wallbox_phases_source
     attrs["phases_entity"] = coord._wallbox_phases_entity_effective
     attrs["history"] = list(coord._wallbox_history)
+    attrs.update(coord.wallbox_info_attrs())
     return attrs
 
 
@@ -990,6 +991,8 @@ class MaestroSensor(CoordinatorEntity[E3DCMaestroCoordinator], SensorEntity):
     # Large forecast curves are only needed live (dashboard cards); keep them out
     # of the recorder database so no user-side recorder exclusion is required.
     _unrecorded_attributes = frozenset({
+        "session",
+        "sources",
         "trajectory_points",
         "pv_points",
         "house_points",

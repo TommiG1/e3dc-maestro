@@ -489,6 +489,8 @@ def _evcc(c: _Ctx) -> dict[str, Any]:
         return _check("7.6", CHANGE, "links_dead", tuple(missing), names_list=missing)
     if p.wallbox_enabled and c.inp.options.get("wallbox_type") == "generic":
         return _check("7.6", CHANGE, "evcc_double", ("wallbox_enabled", "evcc_enabled"))
+    if p.evcc_house_limit_enabled and not (p.evcc_grid_charge_enabled and p.tariff_mode == "dynamic"):
+        return _check("7.6", OK, "evcc_house", (*keys, "evcc_house_limit_enabled"))
     return _check("7.6", OK, "evcc_ok", keys, limit_w=float(p.evcc_discharge_limit_w))
 
 

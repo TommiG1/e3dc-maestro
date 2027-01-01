@@ -99,6 +99,20 @@ def test_wallbox_soc_and_plug_are_display_only():
     assert entry.options[CONF_WALLBOX_PLUG_ENTITY] == "binary_sensor.ladekabel"
 
 
+def test_vehicle_values_are_display_only():
+    hass, entry, written, _reloaded = _hass({}, {"sensor.range", "sensor.cap", "sensor.km"}, SimpleNamespace())
+    values = {
+        "wallbox_range_sensor": "sensor.range",
+        "wallbox_car_capacity_sensor": "sensor.cap",
+        "wallbox_car_extra_sensors": ["sensor.km"],
+        "wallbox_car_style": "suv",
+    }
+    result = apply_panel_options(hass, values)
+    assert result["reloaded"] is False
+    assert written == []
+    assert {k: entry.options[k] for k in values} == values
+
+
 def test_modul3_enabled_persists_without_reload():
     """Modul 3 is not on MaestroParams; a reload would drop the cockpit WS."""
     params = SimpleNamespace(tariff_schedule=None)

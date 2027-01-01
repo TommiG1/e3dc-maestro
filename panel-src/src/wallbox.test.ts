@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { makeFmt } from "./format";
 import { energyPeriodSums } from "./history";
 import { makeI18n, type Key } from "./i18n";
-import { e3dcConflicts, parseWallboxStatus, recommendedCase, surplusPoints, wallboxEventText, wallboxSentence } from "./wallbox";
+import { chargeCurrent, e3dcConflicts, parseWallboxStatus, externalModeText, parseSession, phaseChip, recommendedCase, sourceShares, surplusPoints, wallboxEventText, wallboxSentence } from "./wallbox";
 
 const { t } = makeI18n("de");
 const fmt = makeFmt("de");
@@ -64,6 +64,68 @@ describe("parseWallboxStatus", () => {
     expect(s.phasesEntity).toBe("sensor.wallbox_phases");
     expect(s.history).toHaveLength(2);
     expect(s.history[1]).toMatchObject({ kind: "start", reason: "Sofort", fromGrid: true });
+  });
+});
+
+describe("Ladevorgang und Herkunft", () => {
+  const session = { start: "2026-11-15T11:40:00+01:00", start_known: true, end: null, kwh: 14.2, charging_min: 95, sun_kwh: 10, battery_kwh: 3, grid_kwh: 1.2 };
+
+  it("reads the session and its sources", () => {
+    const s = parseWallboxStatus(attrs({ session, sources: { sun: 6000, battery: 1500, grid: 0 } }))!;
+    expect(s.session).toMatchObject({ startKnown: true, end: undefined, kwh: 14.2, chargingMin: 95, sources: { sun: 10, battery: 3, grid: 1.2 } });
+    expect(s.sources).toEqual({ sun: 6000, battery: 1500, grid: 0 });
+  });
+
+  it("ignores missing or broken data from older backends", () => {
+    const s = parseWallboxStatus(attrs({ session: null, sources: null, external_mode: null }))!;
+    expect([s.session, s.sources, s.externalMode]).toEqual([undefined, undefined, undefined]);
+    expect(parseSession({ start: "kaputt", kwh: 1 })).toBeUndefined();
+    expect(parseSession({ ...session, sun_kwh: undefined })!.sources).toBeUndefined();
+  });
+
+  it("gives whole percentages that add up to 100", () => {
+    expect(sourceShares({ sun: 1, battery: 1, grid: 1 })).toEqual({ sun: 34, battery: 33, grid: 33 });
+    expect(sourceShares({ sun: 0, battery: 0, grid: 0 })).toBeUndefined();
+  });
+
+  it("names the wallbox mode and falls back to the raw text", () => {
+    const mode = (external_mode: unknown) => externalModeText(parseWallboxStatus(attrs({ external_mode }))!.externalMode!, t);
+    expect(mode({ id: "solar", raw: "PV Charging" })).toBe("Wallbox-Modus: Solar");
+    expect(mode({ id: "other", raw: "Turbo" })).toBe("Wallbox-Modus: Turbo");
+  });
+});
+
+describe("chargeCurrent", () => {
+  const amps = (over: Record<string, unknown>, power: number) => chargeCurrent(parseWallboxStatus(attrs(over))!, power);
+  const own = { mode: "charging", control_enabled: false, set_current: null, phases_source: "sensor" };
+
+  it("derives the current from power when the wallbox controls itself", () => {
+    expect(amps({ ...own, phases: 3 }, 10616)).toEqual({ amps: 15, measured: true });
+    expect(amps({ ...own, phases: 1 }, 1400)).toEqual({ amps: 6, measured: true });
+  });
+
+  it("keeps the current Maestro set", () => {
+    expect(amps({ mode: "charging", set_current: 10, phases_source: "sensor" }, 10616)).toEqual({ amps: 10, measured: false });
+  });
+
+  it("stays empty when idle or without a phase sensor", () => {
+    expect(amps({ ...own, mode: "waiting" }, 0)).toBeUndefined();
+    expect(amps({ ...own, phases_source: "config" }, 3500)).toBeUndefined();
+  });
+});
+
+describe("phaseChip", () => {
+  const chip = (over: Record<string, unknown>) => phaseChip(parseWallboxStatus(attrs(over))!, t);
+
+  it("lights up with the measured phase count while charging", () => {
+    expect(chip({ mode: "charging", phases: 1, phases_source: "sensor" })).toEqual({ label: "Lädt 1-phasig", live: true });
+    expect(chip({ mode: "charging", phases: 3, phases_source: "sensor" })).toEqual({ label: "Lädt 3-phasig", live: true });
+  });
+
+  it("stays grey when idle or when the count is only a setting", () => {
+    expect(chip({ phases: 1, phases_source: "sensor" })).toEqual({ label: "1 Phase (Sensor)", live: false });
+    expect(chip({ phases: 3, phases_source: "sensor" })).toEqual({ label: "3 Phasen (Sensor)", live: false });
+    expect(chip({ mode: "charging", phases: 3, phases_source: "config" })).toEqual({ label: "3 Phasen (fest)", live: false });
   });
 });
 

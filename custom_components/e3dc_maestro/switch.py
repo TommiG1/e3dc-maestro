@@ -16,6 +16,7 @@ from .const import (
     CONF_CURTAILMENT_GUARD_ENABLED,
     CONF_EVCC_ENABLED,
     CONF_EVCC_GRID_CHARGE_ENABLED,
+    CONF_EVCC_HOUSE_LIMIT_ENABLED,
     CONF_CHARGE_RAMP_DISABLED,
     CONF_FAST_CHARGE_FLOOR_ENABLED,
     CONF_HP_ENABLED,
@@ -274,6 +275,14 @@ SWITCH_DESCRIPTIONS: tuple[MaestroSwitchDescription, ...] = (
         on_fn=lambda coord: coord.update_param(CONF_EVCC_ENABLED, True),
         off_fn=lambda coord: coord.update_param(CONF_EVCC_ENABLED, False),
         stable_object_id="e3dc_maestro_evcc_integration",
+    ),
+    MaestroSwitchDescription(
+        key=CONF_EVCC_HOUSE_LIMIT_ENABLED,
+        name="Sofortladen: Akku versorgt nur das Haus",
+        icon="mdi:home-battery",
+        param_key=CONF_EVCC_HOUSE_LIMIT_ENABLED,
+        on_fn=lambda coord: coord.update_param(CONF_EVCC_HOUSE_LIMIT_ENABLED, True),
+        off_fn=lambda coord: coord.update_param(CONF_EVCC_HOUSE_LIMIT_ENABLED, False),
     ),
     MaestroSwitchDescription(
         key=CONF_EVCC_GRID_CHARGE_ENABLED,

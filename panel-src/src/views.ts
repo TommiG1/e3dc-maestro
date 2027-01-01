@@ -151,6 +151,7 @@ export interface Ctx {
   /** Seasonal / adaptive reserve switches (entry options, not entities). */
   reserveOptions: { seasonal: boolean; adaptive: boolean; gridCharge: boolean; ready: boolean };
   onReserveOption: (key: "seasonal_reserve_enabled" | "adaptive_reserve_enabled" | "seasonal_grid_charge_enabled", on: boolean) => void;
+  onCarStyle: (style: string) => void;
   batteryCtrlOpen: boolean;
   onOpenBatteryCtrl: () => void;
   onCloseBatteryCtrl: () => void;

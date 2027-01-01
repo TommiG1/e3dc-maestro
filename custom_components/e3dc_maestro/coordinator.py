@@ -145,6 +145,7 @@ from .coordinator_audit import CoordinatorAuditMixin
 from .coordinator_decision_log import CoordinatorDecisionLogMixin
 from .coordinator_monthly_report import CoordinatorMonthlyReportMixin
 from .coordinator_tariff_replay import CoordinatorTariffReplayMixin
+from .coordinator_wallbox_info import CoordinatorWallboxInfoMixin
 from .forecast import ForecastResult
 from .grid_charge_need import horizon_price_fn as _horizon_price_fn
 from .grid_charge_strategy import strategy_updates
@@ -226,6 +227,7 @@ class E3DCMaestroCoordinator(
     CoordinatorSensorsMixin,
     CoordinatorDiagnosticsMixin,
     CoordinatorPvBiasMixin,
+    CoordinatorWallboxInfoMixin,
     DataUpdateCoordinator[dict[str, Any]],
 ):
     """Central coordinator: poll → decide → act."""
@@ -508,6 +510,7 @@ class E3DCMaestroCoordinator(
         self._init_monthly_report(hass, entry.entry_id)
         self._init_audit(hass, entry.entry_id)
         self._init_decision_log(hass, entry.entry_id)
+        self._init_wallbox_info(hass, entry.entry_id)
         self._init_service_case()
 
 
@@ -520,6 +523,7 @@ class E3DCMaestroCoordinator(
         await self._async_save_stats()
         await self._async_save_monthly_report()
         await self._async_save_decision_log()
+        await self._async_save_wallbox_session()
         await self._async_release_limits("Integration entladen")
 
 
@@ -875,6 +879,7 @@ class E3DCMaestroCoordinator(
             await self._async_load_monthly_report()
             await self._async_load_audit()
             await self._async_load_decision_log()
+            await self._async_load_wallbox_session()
         if not self._pv_bias_loaded:
             await self._async_load_pv_bias()
             self._pv_bias_loaded = True
@@ -1268,10 +1273,17 @@ class E3DCMaestroCoordinator(
         _feed_in_price = getattr(self._params, "feed_in_price", 0.08)
 
         # Wallbox today: prefer energy meter (openWB / E3DC energy-all), else Riemann.
+        _wallbox_kwh_before = float(self.stats.get(STAT_WALLBOX_ENERGY_TODAY, 0.0) or 0.0)
         await self._async_update_wallbox_energy_today(
             opts,
             interval_h,
             getattr(self, "_wallbox_power_instant", state_data.wallbox_power or 0.0),
+        )
+        self._tick_wallbox_info(
+            opts,
+            state_data,
+            self._wallbox_power_instant,
+            self.stats[STAT_WALLBOX_ENERGY_TODAY] - _wallbox_kwh_before,
         )
 
         if interval_h is not None:

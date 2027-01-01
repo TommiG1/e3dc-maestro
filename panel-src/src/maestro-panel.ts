@@ -186,7 +186,8 @@ import { buildServiceCase, emptyServiceCase, openServiceCase, prepareProbe, serv
 import { applyAudit, auditChangeError, fetchAudit, runAudit, undoAudit, type AuditPayload } from "./audit";
 import { bodyForCompare, syncEditorFromPayload, type TariffReplayUiCtx } from "./tariff-replay-view";
 import { isPlantRoom, plantHeading, plantView } from "./plant";
-import { surplusPoints, WALLBOX_ICON, wallboxView, type WallboxData } from "./wallbox";
+import { openwbPrefix, vehicleEntityIds, vehicleInfo } from "./vehicle";
+import { parseWallboxStatus, surplusPoints, WALLBOX_ICON, wallboxView, type WallboxData } from "./wallbox";
 import { debugDumpFilename, downloadJson, downloadUrl, inCompanionApp } from "./csv";
 import { batteryControlOverlay, decisionView, forecastView, liveView, planView, type Ctx } from "./views";
 import { loadXmasOff, saveXmasOff, xmasSeason, xmasSnow } from "./xmas";
@@ -437,7 +438,7 @@ class MaestroPanel extends LitElement {
 
   private _watchSignature(hass: Hass): string {
     let sig = "";
-    for (const id of watched()) {
+    for (const id of [...watched(), ...vehicleEntityIds(this._storedOptions)]) {
       const entity = hass.states[id];
       const stamp = entity ? ((entity as { last_updated?: string }).last_updated ?? entity.last_changed) : "";
       sig += `${id}:${entity?.state ?? ""}:${stamp};`;
@@ -1558,16 +1559,21 @@ class MaestroPanel extends LitElement {
   private _wallboxData(hass: Hass): WallboxData {
     const o = this._storedOptions;
     const configured = o.wallbox_enabled === true || typeof o.wallbox_power_sensor === "string" || plant.wallboxes.length > 0 || isOn(hass.states[S.wallbox_enabled]);
-    return { ...this._wallboxHist, configured, soc: this._wallboxSoc(hass), plugged: this._wallboxPlugged(hass) };
+    const mode = parseWallboxStatus(hass.states[E.wallboxPower]?.attributes)?.externalMode?.id;
+    const loc = hass.language.startsWith("de") ? "de-DE" : "en-US";
+    const vehicle = vehicleInfo(hass, o, mode, (v) => v.toLocaleString(loc, { maximumFractionDigits: 1 }));
+    return { ...this._wallboxHist, configured, soc: this._wallboxSoc(hass), plugged: this._wallboxPlugged(hass), vehicle, openwb: openwbPrefix(o) };
   }
 
-  /** Configured vehicle SoC, else first RSCP wallbox-soc from the plant map. */
+  /** Configured vehicle SoC, else openWB, else first RSCP wallbox-soc from the plant map. */
   private _wallboxSoc(hass: Hass): number | undefined {
     const configured =
       typeof this._storedOptions.wallbox_soc_sensor === "string"
         ? this._storedOptions.wallbox_soc_sensor
         : undefined;
     if (configured) return socOf(hass.states[configured]);
+    const prefix = openwbPrefix(this._storedOptions);
+    if (prefix) return socOf(hass.states[`sensor.${prefix}_ladung`]);
     for (const box of plant.wallboxes) {
       const id = box.entities.soc;
       if (typeof id !== "string") continue;
@@ -2503,6 +2509,7 @@ class MaestroPanel extends LitElement {
         ready: this._optionsReady,
       },
       onReserveOption: (key, on) => void this._setOption(key, on, true),
+      onCarStyle: (style) => void this._setOption("wallbox_car_style", style, true),
       batteryCtrlOpen: this._batteryCtrlOpen,
       onOpenBatteryCtrl: () => {
         this._batteryCtrlOpen = true;

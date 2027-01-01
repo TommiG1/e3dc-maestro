@@ -200,6 +200,7 @@
           "evcc_charging_entity": "Laden aktiv (optional, boolean/binary_sensor)",
           "evcc_mode_entity": "Lade-Modus (Sensor/Select mit Sofortlade-Wert)",
           "evcc_now_value": "Wert für Sofortladen (EVCC: \"now\", openWB: \"Instant Charging\")",
+          "evcc_house_limit_enabled": "Akku versorgt bei Sofortladen nur das Haus",
           "evcc_grid_charge_enabled": "Akku bei Sofortladen aus dem Netz laden"
         }
       },
@@ -572,10 +573,12 @@
           "evcc_mode_entity": "Lade-Modus (Sensor/Select mit Sofortlade-Wert)",
           "evcc_now_value": "Wert für Sofortladen (EVCC: \"now\", openWB: \"Instant Charging\")",
           "evcc_discharge_limit_w": "Entlade-Limit bei Sofortladen (W)",
+          "evcc_house_limit_enabled": "Akku versorgt bei Sofortladen nur das Haus",
           "evcc_grid_charge_enabled": "Akku bei Sofortladen aus dem Netz laden"
         },
         "data_description": {
-          "evcc_discharge_limit_w": "Maximale Entladeleistung des Akkus während Sofortladen. 0 = Entladen komplett gesperrt.",
+          "evcc_discharge_limit_w": "Maximale Entladeleistung des Akkus während Sofortladen. 0 = Entladen komplett gesperrt. Versorgt der Akku nur das Haus, dient der Wert als Rückfall, wenn die Wallbox keine Leistung meldet.",
+          "evcc_house_limit_enabled": "Die Entladung folgt während Sofortladen laufend dem Hausverbrauch und ersetzt das feste Entlade-Limit. Braucht einen Leistungssensor der Wallbox. Ohne Messwert gilt das feste Limit als Rückfall, lass dort also einen sinnvollen Wert stehen (0 sperrt die Entladung). Ist „Akku aus dem Netz laden“ bei dynamischem Tarif an, bleibt die Entladung wie bisher begrenzt.",
           "evcc_grid_charge_enabled": "Für Laden, das jemand anders bezahlt (z. B. der Arbeitgeber): Während Sofortladen lädt Maestro den Hausakku mit voller Leistung aus dem Netz bis zum Ladeende-Ziel, danach bleibt die Entladung gesperrt. Nur bei dynamischem Tarif. Die Akkuladung läuft über deinen Hauszähler."
         }
       },
@@ -879,6 +882,9 @@
       },
       "evcc_enabled": {
         "name": "Sofortladen: Akku-Schutz"
+      },
+      "evcc_house_limit_enabled": {
+        "name": "Sofortladen: Akku versorgt nur das Haus"
       },
       "evcc_grid_charge_enabled": {
         "name": "Sofortladen: Akku aus dem Netz laden"

@@ -248,6 +248,9 @@ class MaestroParams:
     evcc_enabled: bool = False
     evcc_now_value: str = "now"  # State-Wert der den 'Sofortladen'-Modus signalisiert
     evcc_discharge_limit_w: float = 0  # max Entladeleistung bei EVCC Now-Modus (W, 0 = vollständig sperren)
+    # Entladung bei Sofortladen laufend auf den Hausverbrauch begrenzen statt auf
+    # den festen Wert. Braucht eine eigene Wallbox-Messung, sonst gilt der feste Wert.
+    evcc_house_limit_enabled: bool = False
     # Sofortladen lädt den Akku zusätzlich aus dem Netz bis charge_target
     # (z. B. Arbeitgeber zahlt die Wallbox). Nur bei tariff_mode "dynamic".
     evcc_grid_charge_enabled: bool = False
@@ -2412,6 +2415,43 @@ def _decide_core(
                 target_charge_power=params.max_charge_power,
                 trace=trace,
             )
+        if params.evcc_house_limit_enabled:
+            # Ohne Wallbox-Messwert steckt das Auto womöglich im Hausverbrauch,
+            # dann gilt der feste Wert. Mit Netzladung bleibt der Akku nach dem
+            # Ziel gesperrt, sonst würde er ständig entladen und nachgeladen.
+            gate = eval_gate(
+                "5.evcc_pause.house_limit",
+                term(
+                    "evcc_house_limit_enabled", params.evcc_house_limit_enabled,
+                    op=is_true, setting_key="evcc_house_limit_enabled",
+                ),
+                term("wallbox_power", state.wallbox_power, op=gt, expected=WALLBOX_CHARGING_W),
+                term(
+                    "evcc_grid_charge",
+                    params.evcc_grid_charge_enabled and params.tariff_mode == "dynamic",
+                    op=is_false,
+                ),
+            )
+            trace.record(gate)
+            if gate.result:
+                max_w = (
+                    params.max_discharge_power
+                    if params.max_discharge_power is not None
+                    else params.max_charge_power
+                )
+                return MaestroDecision(
+                    phase=PHASE_EVCC_PAUSE,
+                    # Ohne Wattzahl: sonst entsteht bei jeder Laständerung ein Protokolleintrag.
+                    reason=(
+                        f"Sofortladen ({params.evcc_now_value!r}) – Akku versorgt nur das Haus, "
+                        "Entladung folgt dem Hausverbrauch"
+                    ),
+                    power_mode=POWER_MODE_NORMAL,
+                    charge_power_limit=None,
+                    discharge_power_limit=min(max(0.0, float(state.house_power)), float(max_w)),
+                    target_soc=target,
+                    trace=trace,
+                )
         limit_w = params.evcc_discharge_limit_w
         if limit_w <= 0:
             # Entladung vollständig sperren

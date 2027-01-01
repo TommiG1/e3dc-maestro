@@ -357,8 +357,12 @@ export const SETTING_TIPS: Record<string, { de: string; en: string }> = {
     en: "Limits discharge while the wallbox reports instant charging (EVCC, openWB, go-e, …).",
   },
   evcc_discharge_limit_w: {
-    de: "Höchste Entladung in Watt während Sofortladen.",
-    en: "Highest discharge in watts during instant charging.",
+    de: "Höchste Entladung in Watt während Sofortladen, 0 sperrt sie ganz. Ist „Akku versorgt nur das Haus“ an, gilt dieser Wert nur als Rückfall, wenn die Wallbox keine Leistung meldet. Lass dann einen sinnvollen Wert stehen, etwa deinen üblichen Hausverbrauch.",
+    en: "Highest discharge in watts during instant charging, 0 blocks it completely. With “Battery supplies only the house” on, this value is only the fallback when the wallbox reports no power. Keep a sensible value here, such as your usual house consumption.",
+  },
+  evcc_house_limit_enabled: {
+    de: "Der Akku deckt während Sofortladen nur den Hausverbrauch, das Auto lädt aus PV und Netz. Braucht den Leistungssensor der Wallbox. Meldet er keine Leistung, gilt das feste Entlade-Limit als Rückfall. Lass dort deshalb einen sinnvollen Wert stehen, 0 sperrt die Entladung.",
+    en: "During instant charging the battery only covers house consumption, the car charges from PV and grid. Needs the wallbox power sensor. If it reports no power, the fixed discharge limit applies as a fallback. So keep a sensible value there, 0 blocks discharging.",
   },
   evcc_grid_charge_enabled: {
     de: "Lädt den Akku während Sofortladen aus dem Netz bis zum Ladeende-Ziel, etwa wenn der Arbeitgeber das Auto bezahlt. Nur bei dynamischem Tarif.",

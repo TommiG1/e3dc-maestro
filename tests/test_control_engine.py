@@ -5037,3 +5037,54 @@ class TestPricePlanActive:
             price_plan=PricePlanAction(charge_now=True, target_soc=70.0),
         )
         assert d.phase == PHASE_GRID_CHARGE
+
+
+class TestEvccHouseLimit:
+    """Sofortladen + 'Akku versorgt nur das Haus': Entladung folgt dem Hausverbrauch."""
+
+    def _decide(self, state=None, **params):
+        p = MaestroParams(**{
+            **DEFAULT_PARAMS.__dict__,
+            "evcc_enabled": True, "evcc_house_limit_enabled": True,
+            "evcc_discharge_limit_w": 300, "ht_enabled": False,
+            "max_charge_power": 6000, "wallbox_discharge_guard_enabled": True,
+            **params,
+        })
+        s = MaestroState(**{
+            "soc": 50, "pv_power": 0, "house_power": 850, "grid_power": -11000,
+            "battery_power": 0, "wallbox_power": 11000,
+            "evcc_charging": True, "evcc_mode": "now", **(state or {}),
+        })
+        return decide(s, p, _now(11, 15, 20))
+
+    def test_follows_house_and_keeps_pv_charging_open(self):
+        d = self._decide()
+        assert d.phase == PHASE_EVCC_PAUSE
+        assert d.power_mode == POWER_MODE_NORMAL
+        assert d.discharge_power_limit == 850
+        assert d.charge_power_limit is None
+        assert d.trace.winning_gate == "5.evcc_pause.house_limit"
+
+    def test_reason_is_stable_when_load_changes(self):
+        d = self._decide({"house_power": 2400})
+        assert d.discharge_power_limit == 2400
+        assert d.reason == self._decide().reason
+
+    def test_capped_at_battery_power(self):
+        assert self._decide({"house_power": 9000}, max_discharge_power=4500).discharge_power_limit == 4500
+
+    def test_without_wallbox_reading_uses_fixed_limit(self):
+        assert self._decide({"wallbox_power": 0, "house_power": 11850}).discharge_power_limit == 300
+
+    def test_option_off_uses_fixed_limit(self):
+        assert self._decide(evcc_house_limit_enabled=False).discharge_power_limit == 300
+
+    def test_grid_charge_does_not_cycle_at_target(self):
+        d = self._decide(
+            {"soc": 85}, evcc_grid_charge_enabled=True, tariff_mode="dynamic",
+            charge_target=85, evcc_discharge_limit_w=0,
+        )
+        assert d.discharge_power_limit == 0
+
+    def test_only_in_instant_mode(self):
+        assert self._decide({"evcc_mode": "pv"}).phase != PHASE_EVCC_PAUSE
