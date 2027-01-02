@@ -13,6 +13,9 @@ einen eigenen Versionsabschnitt verschieben.
 - **Saisonale Reserve gibt die Entladung um Mitternacht nicht mehr zu früh frei (Issue #76).** Die saisonale Notstromreserve sinkt im ersten Halbjahr jeden Tag ein kleines Stück. War die Entladung nach dem Nachladen der Reserve gesperrt, hob schon diese winzige Änderung die Sperre auf. Der Akku entlud sich bis zur Reserve und lud danach wieder aus dem Netz. Die Sperre bleibt jetzt bestehen, bis der eingestellte Abstand für die Entladefreigabe erreicht ist. Das gilt auch für die verbrauchsabhängige Reserve.
 - **Entladesperre über der Notstromreserve übersteht einen Neustart.** Nach dem Nachladen der Reserve bleibt die Entladung gesperrt, bis der Akku ein Stück darüber liegt. Startete Home Assistant in dieser Zeit neu oder lud Maestro nach geänderten Einstellungen neu, fiel die Sperre weg. Der Akku entlud sich bis zur Reserve und lud danach wieder aus dem Netz. Maestro merkt sich den Stand jetzt dauerhaft.
 
+### Geändert
+- **Schnelllade-Boden zeigt nachts, dass er auf PV wartet (Issue #76).** Bisher stand auch ohne Sonne in der Erklärung, der Akku werde mit vollem PV-Überschuss geladen. Das klang nach einer Ladung aus dem Netz. An der Regelung ändert sich nichts.
+
 ---
 
 ## [0.8.0-beta.12] – Preis-Sensor in Cent (2027-01-01)
