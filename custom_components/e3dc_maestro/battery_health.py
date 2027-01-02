@@ -22,8 +22,8 @@ FULL_START_SOC = 98.0
 MIN_DEPTH_PCT = 60.0
 EMPTY_SOC = 0.5
 # Zwischenladung, bis zu der eine Messung gilt.
-FULL_CHARGE_KWH = 0.05
-PARTIAL_CHARGE_SHARE = 0.01
+MIN_CHARGE_KWH = 0.05
+CHARGE_SHARE = 0.01
 # Entladeende: 0 % und so lange kaum noch Leistung.
 IDLE_W = 50.0
 IDLE_TIME = timedelta(minutes=10)
@@ -41,7 +41,7 @@ _HOUR = timedelta(hours=1)
 
 
 def charge_allowance(discharged_kwh: float) -> float:
-    return max(FULL_CHARGE_KWH, PARTIAL_CHARGE_SHARE * discharged_kwh)
+    return max(MIN_CHARGE_KWH, CHARGE_SHARE * discharged_kwh)
 
 
 def _measurement(
@@ -106,7 +106,7 @@ class DischargeDetector:
 
     def update(
         self, now: datetime, soc: float | None, battery_w: float | None,
-        *, max_gap: timedelta, counter_kwh: float | None = None,
+        *, max_gap: timedelta, capacity_kwh: float = 0.0, counter_kwh: float | None = None,
     ) -> dict[str, Any] | None:
         """Einen Takt einrechnen (``battery_w`` positiv = Laden). Gibt eine fertige Messung zurück."""
         last, self._last = self._last, now
@@ -136,7 +136,8 @@ class DischargeDetector:
         if soc > self._start_soc or (soc == self._start_soc and net <= 0):
             self._reset(now, soc)
             return None
-        if self._charged > charge_allowance(self._discharged):
+        # Eine frühe Zwischenladung am ganzen Akku messen, entladen ist da noch wenig.
+        if self._charged > charge_allowance(max(self._discharged, capacity_kwh)):
             done = self._finish(ended=False)
             self._reset(now, soc)
             return done
@@ -171,7 +172,8 @@ class DischargeDetector:
         }
         at_end = last[0] <= EMPTY_SOC
         end = self._best_at if at_end and self._best_at is not None else last[2]
-        if ended and self._start_soc >= FULL_START_SOC and self._charged <= FULL_CHARGE_KWH:
+        small_charge = self._charged <= charge_allowance(self._discharged)
+        if ended and small_charge and self._start_soc >= FULL_START_SOC:
             return _measurement(
                 start=self._start, end=end, start_soc=self._start_soc, end_soc=0.0,
                 energy=self._best_net, kind=FULL, **common,
@@ -225,7 +227,7 @@ def measurements_from_hours(rows: Sequence[HourRow], capacity_kwh: float) -> lis
             for r in run
         ):
             return
-        full = empty and run[0].soc_max >= FULL_START_SOC and charged <= FULL_CHARGE_KWH
+        full = empty and run[0].soc_max >= FULL_START_SOC
         item = _measurement(
             start=run[0].start, end=run[-1].start + _HOUR, start_soc=run[0].soc_max,
             end_soc=0.0 if empty else low, energy=energy, charged=charged,
@@ -246,7 +248,7 @@ def measurements_from_hours(rows: Sequence[HourRow], capacity_kwh: float) -> lis
                 row.start - prev.start != _HOUR
                 or row.soc_max > prev.soc_min + 1.0
                 # Erhaltungsladung zu Beginn erst am Ende gegen die ganze Entladung halten.
-                or charged > max(charge_allowance(discharged), PARTIAL_CHARGE_SHARE * capacity_kwh)
+                or charged > max(charge_allowance(discharged), CHARGE_SHARE * capacity_kwh)
                 or (was_empty and not closing_hour)
             ):
                 close(row)

@@ -26,7 +26,8 @@ class Plant:
             self.energy = min(self.capacity, max(0.0, self.energy + kwh))
             self.counter += max(0.0, -kwh) * self.factor
             shown = round(self.energy / self.capacity * 100) if soc is None else soc
-            done = self.det.update(self.now, shown, watts, max_gap=GAP, counter_kwh=self.counter)
+            done = self.det.update(self.now, shown, watts, max_gap=GAP,
+                                   capacity_kwh=self.capacity, counter_kwh=self.counter)
             if done:
                 self.found.append(done)
         return self
@@ -59,6 +60,19 @@ def test_interim_charge_ends_the_run():
     plant = Plant().run(-2000, 120).run(3000, 5).run(-2000, 367.5).run(0, 15)
     assert [m["kind"] for m in plant.found] == [bh.PARTIAL]
     assert all(m["capacity_kwh"] == pytest.approx(16.0, rel=0.02) for m in plant.found)
+
+
+def test_small_interim_charge_keeps_a_full_measurement():
+    # 100 Wh bei 16 kWh: unter 1 %, und die Zwischenladung wird abgezogen.
+    (m,) = Plant().run(-2000, 420).run(2000, 3).run(-2000, 63).run(0, 15).found
+    assert (m["kind"], m["charged_kwh"]) == (bh.FULL, 0.1)
+    assert m["capacity_kwh"] == pytest.approx(16.0, rel=0.005)
+    # Auch früh in der Entladung, wenn erst 2 kWh entnommen sind.
+    (m,) = Plant().run(-2000, 60).run(2000, 3).run(-2000, 423).run(0, 15).found
+    assert m["kind"] == bh.FULL
+    # 200 Wh sind mehr als 1 %.
+    found = Plant().run(-2000, 420).run(2000, 6).run(-2000, 66).run(0, 15).found
+    assert [m["kind"] for m in found] == [bh.PARTIAL]
 
 
 def test_gap_dropout_and_missing_values_invalidate():
@@ -233,6 +247,7 @@ def _coordinator(store):
 
     class Coordinator(cbh.CoordinatorBatteryHealthMixin):
         update_interval = STEP
+        _params = SimpleNamespace(battery_capacity_kwh=16.0)
         tasks: list = []
         states = {"sensor.t_min": "14.2", "sensor.t_max": "19.8", "sensor.cycles": "948", "sensor.soh": "86.9"}
 

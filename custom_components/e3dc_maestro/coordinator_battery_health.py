@@ -96,7 +96,8 @@ class CoordinatorBatteryHealthMixin:
             return
         try:
             done = self._health_detector.update(
-                now, soc, battery_w, max_gap=self.update_interval * 3, counter_kwh=counter_kwh
+                now, soc, battery_w, max_gap=self.update_interval * 3,
+                capacity_kwh=float(self._params.battery_capacity_kwh), counter_kwh=counter_kwh,
             )
             if done is not None:
                 done |= self._health_probe(now)
