@@ -32,6 +32,7 @@ import {
 } from "./plant-devices";
 import { ringPaths, ringPoint, ringSegment, ringSlots, RING, slotOf, type RingHistory } from "./plant-ring";
 import { reserveFromStates } from "./reserve";
+import type { HealthUi } from "./battery-health";
 import { parseTrajectory } from "./transform";
 
 /** Browser-local choices of the plant overview and the data of the day ring. */
@@ -43,6 +44,8 @@ export interface PlantSceneProps {
   devicePickerOpen: boolean;
   onDevicePicker: (open: boolean) => void;
   ringHistory?: RingHistory;
+  /** Battery measurements of the battery room. */
+  health?: HealthUi;
 }
 
 export interface PlantSceneCtx extends PlantCtx, PlantSceneProps {

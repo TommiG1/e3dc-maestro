@@ -3,6 +3,7 @@ import { ref } from "lit/directives/ref.js";
 import { batteryFlowFromAmps, batteryGlyph } from "./battery-glyph";
 import "./maestro-chart";
 import { phaseHistoryOptions } from "./charts";
+import { healthCard, type DeviceSoh, type HealthUi } from "./battery-health";
 import { E, isOn, num, plant, type HassEntity } from "./entities";
 import type { Fmt } from "./format";
 import type { I18n, Key } from "./i18n";
@@ -302,6 +303,7 @@ export interface PlantCtx {
   phasePoints?: Readonly<Record<string, Point[]>>;
   phaseHistory?: "idle" | "loading" | "ready" | "error";
   theme?: string;
+  health?: HealthUi;
 }
 
 const ent = (c: PlantCtx, id: string | undefined): HassEntity | undefined => (id ? c.hass.states[id] : undefined);
@@ -448,6 +450,15 @@ export const plantControlCard = (c: PlantCtx, ids: Record<string, string> | unde
 export function plantWallboxBody(c: PlantCtx): TemplateResult | typeof nothing {
   if (!plant.wallboxes.length && !Object.keys(plant.controls?.wallbox ?? {}).length) return nothing;
   return html`${plant.wallboxes.length ? html`<div class="plant-packs">${plant.wallboxes.map((box) => html`<div class="wall-stack">${wallboxCard(c, box.name, box.entities)}${plantControlCard(c, box.controls)}</div>`)}</div>` : nothing}${plantControlCard(c, plant.controls?.wallbox)}`;
+}
+
+/** Weakest module as the device reports it. Without a reported value, the one hacs-e3dc calculates. */
+export function deviceSoh(packs: typeof plant.packs, lookup: (id: string) => HassEntity | undefined): DeviceSoh | undefined {
+  const values = (key: string) =>
+    packs.flatMap((pack) => (pack.modules ?? []).flatMap((mod) => plantValue(mod.entities[key] ? lookup(mod.entities[key]) : undefined) ?? []));
+  const reported = values("sohReported");
+  const all = reported.length ? reported : values("sohCalc");
+  return all.length ? { pct: Math.min(...all), reported: reported.length > 0 } : undefined;
 }
 
 /** Rooms of the plant screen. `overview` is the picture with the key figures above the room tiles. */
@@ -692,7 +703,7 @@ export function plantView(c: PlantCtx, overview: TemplateResult | typeof nothing
     },
     battery: {
       show: plant.packs.length > 0 || limitChart !== nothing || has("chargeMax") || has("dischargeMax") || has("batteryCapacity"),
-      body: html`${plant.packs.length ? html`<div class="plant-packs">${plant.packs.map((pack) => packCard(pack.name, pack.entities, pack.modules ?? []))}</div>` : nothing}${chips(["manualCharge", "emergencyPower", "emergencyReserve", "rescueBattery"])}${limitChart}${specView(["chargeMax", "dischargeMax"])}${shown(capacityRow)}`,
+      body: html`${plant.packs.length ? html`<div class="plant-packs">${plant.packs.map((pack) => packCard(pack.name, pack.entities, pack.modules ?? []))}</div>` : nothing}${c.health ? healthCard(c.health, c.i18n, c.fmt, deviceSoh(plant.packs, lookup)) : nothing}${chips(["manualCharge", "emergencyPower", "emergencyReserve", "rescueBattery"])}${limitChart}${specView(["chargeMax", "dischargeMax"])}${shown(capacityRow)}`,
     },
     pv: {
       show: pvPhases !== nothing || has("installedPeak") || has("acMax") || has("deratePower") || has("deratePercent") || has("extraProduction") || has("pvDerated") || stringRows.length > 0,
