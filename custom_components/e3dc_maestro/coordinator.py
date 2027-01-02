@@ -143,6 +143,7 @@ from .coordinator_pv_bias import CoordinatorPvBiasMixin
 from .coordinator_service_case import CoordinatorServiceCaseMixin
 from .coordinator_sizing import CoordinatorSizingMixin
 from .coordinator_audit import CoordinatorAuditMixin
+from .coordinator_battery_health import CoordinatorBatteryHealthMixin
 from .coordinator_decision_log import CoordinatorDecisionLogMixin
 from .coordinator_monthly_report import CoordinatorMonthlyReportMixin
 from .coordinator_tariff_replay import CoordinatorTariffReplayMixin
@@ -224,6 +225,7 @@ class E3DCMaestroCoordinator(
     CoordinatorMonthlyReportMixin,
     CoordinatorAuditMixin,
     CoordinatorDecisionLogMixin,
+    CoordinatorBatteryHealthMixin,
     CoordinatorServiceCaseMixin,
     CoordinatorSensorsMixin,
     CoordinatorDiagnosticsMixin,
@@ -513,6 +515,7 @@ class E3DCMaestroCoordinator(
         self._init_audit(hass, entry.entry_id)
         self._init_decision_log(hass, entry.entry_id)
         self._init_wallbox_info(hass, entry.entry_id)
+        self._init_battery_health(hass, entry.entry_id)
         self._init_service_case()
 
 
@@ -525,6 +528,7 @@ class E3DCMaestroCoordinator(
         await self._async_save_stats()
         await self._async_save_monthly_report()
         await self._async_save_decision_log()
+        await self._async_save_battery_health()
         await self._async_save_wallbox_session()
         await self._async_release_limits("Integration entladen")
 
@@ -882,6 +886,7 @@ class E3DCMaestroCoordinator(
             await self._async_load_audit()
             await self._async_load_decision_log()
             await self._async_load_wallbox_session()
+            await self._async_load_battery_health()
         if not self._pv_bias_loaded:
             await self._async_load_pv_bias()
             self._pv_bias_loaded = True
@@ -1203,6 +1208,7 @@ class E3DCMaestroCoordinator(
             self._log(f"Akkukapazität aus SoC-Hub gemessen: {capacity_sample:.1f} kWh")
             self._stats_dirty = True
         self._sync_capacity_repair()
+        self._tick_battery_health(now_utc, _capacity_soc, state_data.battery_power, discharged_native)
 
         if charged_native is not None:
             self.stats[STAT_CHARGED_TODAY] = charged_native

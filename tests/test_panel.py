@@ -558,6 +558,10 @@ async def test_websocket_command_registered_once(ha_frontend, monkeypatch):
         panel._ws_service_case_ai,
         panel._ws_service_case_probe,
         panel._ws_service_case_probe_step,
+        panel._ws_battery_health_get,
+        panel._ws_battery_health_set,
+        panel._ws_battery_health_exclude,
+        panel._ws_battery_health_scan,
     ]
 
 

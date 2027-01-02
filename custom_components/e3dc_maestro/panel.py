@@ -73,6 +73,10 @@ WS_TARIFF_REPLAY_GET = f"{DOMAIN}/tariff_replay_get"
 WS_TARIFF_REPLAY_RUN = f"{DOMAIN}/tariff_replay_run"
 WS_MONTHLY_REPORT_GET = f"{DOMAIN}/monthly_report_get"
 WS_MONTHLY_REPORT_RUN = f"{DOMAIN}/monthly_report_run"
+WS_BATTERY_HEALTH_GET = f"{DOMAIN}/battery_health_get"
+WS_BATTERY_HEALTH_SET = f"{DOMAIN}/battery_health_set"
+WS_BATTERY_HEALTH_EXCLUDE = f"{DOMAIN}/battery_health_exclude"
+WS_BATTERY_HEALTH_SCAN = f"{DOMAIN}/battery_health_scan"
 WS_MONTHLY_REPORT_AI = f"{DOMAIN}/monthly_report_ai"
 WS_AUDIT_GET = f"{DOMAIN}/audit_get"
 WS_AUDIT_RUN = f"{DOMAIN}/audit_run"
@@ -1078,6 +1082,69 @@ async def _send_probe(hass: HomeAssistant, connection: Any, msg: dict[str, Any],
     connection.send_result(msg["id"], view)
 
 
+def _health_coordinator(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> Any:
+    """Koordinator mit geladenen Messungen, sonst eine Fehlerantwort und ``None``."""
+    from .assist import loaded_coordinator
+
+    coordinator = loaded_coordinator(hass)
+    if coordinator is None or not coordinator.battery_health_payload()["loaded"]:
+        connection.send_error(msg["id"], "not_loaded", "Maestro is not loaded")
+        return None
+    return coordinator
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_BATTERY_HEALTH_GET})
+@callback
+def _ws_battery_health_get(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
+    if (coordinator := _health_coordinator(hass, connection, msg)) is not None:
+        connection.send_result(msg["id"], coordinator.battery_health_payload())
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_BATTERY_HEALTH_SET,
+        vol.Required("rated_kwh"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=1, max=500))),
+        vol.Required("warranty_pct"): vol.All(vol.Coerce(float), vol.Range(min=1, max=100)),
+        vol.Required("warranty_until"): vol.Any(None, str),
+    }
+)
+@callback
+def _ws_battery_health_set(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
+    """Angaben zur Garantie speichern. Die Regelung liest sie nicht."""
+    if (coordinator := _health_coordinator(hass, connection, msg)) is not None:
+        coordinator.set_battery_health_settings(msg)
+        connection.send_result(msg["id"], coordinator.battery_health_payload())
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_BATTERY_HEALTH_EXCLUDE,
+        vol.Required("measurement"): str,
+        vol.Required("excluded"): bool,
+    }
+)
+@callback
+def _ws_battery_health_exclude(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
+    if (coordinator := _health_coordinator(hass, connection, msg)) is None:
+        return
+    if not coordinator.set_battery_health_excluded(msg["measurement"], msg["excluded"]):
+        connection.send_error(msg["id"], "not_found", "Unknown measurement")
+        return
+    connection.send_result(msg["id"], coordinator.battery_health_payload())
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): WS_BATTERY_HEALTH_SCAN})
+@callback
+def _ws_battery_health_scan(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
+    """Langzeitstatistik nach früheren Entladungen durchsuchen."""
+    if (coordinator := _health_coordinator(hass, connection, msg)) is not None:
+        coordinator.start_battery_health_scan()
+        connection.send_result(msg["id"], coordinator.battery_health_payload())
+
+
 @websocket_api.websocket_command({vol.Required("type"): WS_NEWS_FEED})
 @websocket_api.async_response
 async def _ws_news_feed(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
@@ -1276,6 +1343,10 @@ async def async_register_panel(hass: HomeAssistant) -> None:
         websocket_api.async_register_command(hass, _ws_service_case_ai)
         websocket_api.async_register_command(hass, _ws_service_case_probe)
         websocket_api.async_register_command(hass, _ws_service_case_probe_step)
+        websocket_api.async_register_command(hass, _ws_battery_health_get)
+        websocket_api.async_register_command(hass, _ws_battery_health_set)
+        websocket_api.async_register_command(hass, _ws_battery_health_exclude)
+        websocket_api.async_register_command(hass, _ws_battery_health_scan)
         hass.data[_WS_FLAG] = True
     module_url = await async_panel_module_url(hass)
     title = effective_sidebar_title(hass)

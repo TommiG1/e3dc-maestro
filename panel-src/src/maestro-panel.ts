@@ -186,6 +186,7 @@ import { fetchMonthlyReport, monthlyReportError, runAiReport, runMonthlyReport, 
 import { buildServiceCase, emptyServiceCase, openServiceCase, prepareProbe, serviceCaseError, stepProbe, writeServiceCase, type ServiceCaseState } from "./service-case";
 import { applyAudit, auditChangeError, fetchAudit, runAudit, undoAudit, type AuditPayload } from "./audit";
 import { bodyForCompare, syncEditorFromPayload, type TariffReplayUiCtx } from "./tariff-replay-view";
+import { excludeHealth, fetchHealth, fetchSohMonths, saveHealth, scanHealth, type HealthPayload, type SohMonth } from "./battery-health";
 import { isPlantRoom, plantHeading } from "./plant";
 import { loadDeviceChoice, loadSceneView, saveDeviceChoice, saveSceneView, type DeviceChoice, type SceneView } from "./plant-devices";
 import type { RingHistory } from "./plant-ring";
@@ -388,6 +389,14 @@ class MaestroPanel extends LitElement {
   private _modul3Zones: Modul3Zones = modul3ZonesFrom(undefined);
   private _modul3Dirty = false;
   private _modul3Quarter = 0;
+  private _health?: HealthPayload;
+  private _healthNotice?: string;
+  private _healthSaved = false;
+  private _healthBusy = false;
+  private _healthAt = 0;
+  private _healthPoll?: number;
+  private _healthSoh?: SohMonth[];
+  private _healthSohAt = 0;
   private _audit?: AuditPayload;
   private _auditNotice?: string;
   private _auditReserve?: [number, number];
@@ -507,6 +516,8 @@ class MaestroPanel extends LitElement {
     this._optionsRetry = undefined;
     window.clearInterval(this._tariffReplayPoll);
     this._tariffReplayPoll = undefined;
+    window.clearTimeout(this._healthPoll);
+    this._healthPoll = undefined;
     window.clearTimeout(this._auditPoll);
     this._auditPoll = undefined;
     cancelAnimationFrame(this._flowRaf);
@@ -1316,6 +1327,47 @@ class MaestroPanel extends LitElement {
     } finally {
       this._monthlyReportBusy = false;
       this._aiReportBusy = false;
+      this.requestUpdate();
+    }
+  }
+
+  /** Monthly history of the reported state of health. Without it the chart only shows the measurements. */
+  private async _loadHealthSoh(): Promise<void> {
+    const hass = this._hass;
+    const ids = plant.packs.flatMap((pack) => (pack.modules ?? []).flatMap((mod) => mod.entities.sohReported ?? []));
+    if (!hass || !ids.length) return;
+    this._healthSohAt = Date.now();
+    try {
+      this._healthSoh = await fetchSohMonths(hass, ids);
+      this.requestUpdate();
+    } catch (err) {
+      console.warn("Maestro: SOH history not available", err);
+    }
+  }
+
+  /** Load the battery measurements, or change something first. While a scan runs, ask again. */
+  private async _loadHealth(call: (hass: Hass) => Promise<HealthPayload> = fetchHealth, saved = false): Promise<void> {
+    const hass = this._hass;
+    if (!hass || this._healthBusy) return;
+    window.clearTimeout(this._healthPoll);
+    this._healthPoll = undefined;
+    this._healthBusy = true;
+    this._healthAt = Date.now();
+    this.requestUpdate();
+    try {
+      this._health = await call(hass);
+      this._healthNotice = undefined;
+      if (call !== fetchHealth) this._healthSaved = saved;
+      if (this._health.scanning && this.isConnected) {
+        this._healthPoll = window.setTimeout(() => void this._loadHealth(), 2000);
+      }
+    } catch (err) {
+      const code = (err as { code?: unknown } | null)?.code;
+      const key = code === "unauthorized" ? "healthForbidden" : call === fetchHealth ? "healthLoadFailed" : "healthSaveFailed";
+      this._healthNotice = makeI18n(hass.language).t(key);
+      if (call !== fetchHealth) this._healthSaved = false;
+    } finally {
+      this._healthBusy = false;
       this.requestUpdate();
     }
   }
@@ -2591,6 +2643,17 @@ class MaestroPanel extends LitElement {
         this.requestUpdate();
       },
       onOpenRoom: (id: string) => this._openPlantRoom(id),
+      health: {
+        payload: this._health,
+        soh: this._healthSoh,
+        notice: this._healthNotice,
+        saved: this._healthSaved,
+        busy: this._healthBusy,
+        isAdmin: hass.user?.is_admin === true,
+        onSave: (settings) => void this._loadHealth((h) => saveHealth(h, settings), true),
+        onExclude: (id, excluded) => void this._loadHealth((h) => excludeHealth(h, id, excluded)),
+        onScan: () => void this._loadHealth(scanHealth),
+      },
       sceneView: this._sceneView,
       onSceneView: (view: SceneView) => {
         this._sceneView = view;
@@ -2987,6 +3050,10 @@ class MaestroPanel extends LitElement {
     }
     if (this._hass && this._screen === "tools" && this._toolsGroup === AUDIT.id && !this._audit && !this._auditNotice) {
       void this._loadAudit();
+    }
+    if (this._hass && this._screen === "plant" && this._plantGroup === "battery") {
+      if (Date.now() - this._healthAt > 60_000) void this._loadHealth();
+      if (Date.now() - this._healthSohAt > 3_600_000) void this._loadHealthSoh();
     }
     if (this._hass && !this._newsFetchedAt) void this._loadNews(false);
     if (this._screen === "settings" && this._settingsGroup === CLASSIC_DASHBOARD.id && !this._classic) {
