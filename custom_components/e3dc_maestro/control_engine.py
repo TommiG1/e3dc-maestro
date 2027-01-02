@@ -2809,6 +2809,11 @@ def _decide_core(
     # Tagesrampe aus wirkt wie ein Boden auf Ladeende-Ziel: voller Überschuss bis dahin.
     _ramp_off = params.charge_ramp_disabled
     _floor_on, _floor_soc = _fast_floor(params)
+    _pv_now = (
+        state.pv_power_instant
+        if state.pv_power_instant is not None
+        else state.pv_power
+    ) or 0.0
     gate = eval_gate(
         "6.95.fast_floor",
         term("fast_charge_floor_enabled", _floor_on, op=is_true),
@@ -2819,6 +2824,7 @@ def _decide_core(
             expected=_floor_soc,
             setting_key="charge_target" if _ramp_off else "fast_charge_floor_soc",
         ),
+        term("pv_now_w", _pv_now, op=gt, expected=0),
         term("curtailment_guard_active", curtailment_guard_active, op=is_false),
         term("grid_charge_pending", _grid_charge_pending, op=is_false),
     )

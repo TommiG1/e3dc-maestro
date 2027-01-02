@@ -5184,3 +5184,22 @@ def test_reserve_grid_charge_stops_at_hold_and_releases_after_margin():
     assert seen_soc == 35.0
     assert dec.phase == PHASE_IDLE
     assert dec.discharge_power_limit is None
+
+def test_fast_charge_floor_inactive_without_pv_at_midnight():
+    """Schnelllade-Boden greift nachts ohne PV nicht (verhindert Netzladung)."""
+    cfg = MaestroParams(
+        fast_charge_floor_enabled=True,
+        fast_charge_floor_soc=40.0,
+        max_charge_power=5000.0,
+    )
+    night = datetime(2027, 1, 2, 0, 0)
+    night_state = MaestroState(soc=31.0, pv_power=0.0, house_power=400.0, grid_power=-400.0, battery_power=0.0)
+    res_night = decide(night_state, cfg, night)
+    assert res_night.phase == PHASE_IDLE
+    assert res_night.charge_power_limit == 1
+
+    day = datetime(2027, 1, 2, 10, 0)
+    day_state = MaestroState(soc=31.0, pv_power=1200.0, house_power=400.0, grid_power=0.0, battery_power=800.0)
+    res_day = decide(day_state, cfg, day)
+    assert res_day.phase == PHASE_FAST_FLOOR
+    assert res_day.charge_power_limit == 5000.0
