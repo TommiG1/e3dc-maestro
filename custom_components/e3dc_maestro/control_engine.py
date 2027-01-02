@@ -1661,6 +1661,7 @@ def dampened_soc(
     hold: float | None,
     charge_target: float,
     margin: float = RESERVE_RELEASE_MARGIN,
+    previous_hold: float | None = None,
 ) -> float:
     """SoC the rule engine sees: ``stable`` until the change is significant.
 
@@ -1668,16 +1669,21 @@ def dampened_soc(
     None = no such reserve. Up to ``hold`` the raw SoC counts so grid charging
     stops cleanly at ``hold``; between ``hold`` and ``release`` the SoC stays
     clamped at ``hold`` to prevent discharge oscillation after E3DC SoC drift.
+
+    ``previous_hold`` is the level ``stable`` was computed with. A seasonal or
+    adaptive reserve moves over time; a slightly lower ``hold`` must not end the
+    lock before ``release`` (Issue #76).
     """
     if stable is None:
         return soc
     if hold is not None:
         if soc <= hold:
             return soc
-        if stable <= hold:
+        locked_up_to = hold if previous_hold is None else max(hold, previous_hold)
+        if stable <= locked_up_to:
             release = held_reserve_release_soc(hold, hysteresis, charge_target, margin)
             # Keep reported SoC pinned at hold until release is reached
-            return soc if soc >= release else max(stable, hold)
+            return soc if soc >= release else hold
     return soc if abs(soc - stable) >= hysteresis else stable
 
 

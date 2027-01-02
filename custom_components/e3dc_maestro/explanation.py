@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Any
 
+_NO_PV_W = 50.0  # sensors may report a few watts at night
+
 
 def _f(value: Any, fmt: str = "{:.0f}", fallback: str = "—") -> str:
     """Format a possibly-None value with a fallback string."""
@@ -26,6 +28,14 @@ def _one_limit(label: str, value: float | None) -> str:
     if value <= 1:
         return f"{label} auf {value:.0f} W gesperrt"
     return f"{label} max. {value:.0f} W"
+
+
+def _no_pv(state) -> bool:
+    """True when PV is known to deliver nothing worth mentioning (night, snow)."""
+    pv = getattr(state, "pv_power_instant", None)
+    if pv is None:
+        pv = getattr(state, "pv_power", None)
+    return pv is not None and pv < _NO_PV_W
 
 
 def limit_summary(dec) -> str:
@@ -207,6 +217,11 @@ def decision_explanation(coord) -> str:
             text = (
                 f"Tagesrampe aus: Maestro bremst die Akkuladung nicht. Bis {_f(dec.target_soc)}% SoC "
                 "nimmt der Akku den vollen PV-Überschuss auf."
+            )
+        elif _no_pv(state):
+            text = (
+                f"Schnelllade-Boden wartet auf PV: Unter {floor}% SoC nimmt der Akku den "
+                "vollen PV-Überschuss auf, sobald die Sonne scheint. Aus dem Netz lädt er dafür nicht."
             )
         else:
             text = (

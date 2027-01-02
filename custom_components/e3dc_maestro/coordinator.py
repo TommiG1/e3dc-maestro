@@ -99,6 +99,7 @@ from .soh_forecast import SohForecastResult, SohForecastService
 from .control_engine import (
     MaestroDecision,
     MaestroParams,
+    MaestroState,
     active_tariff_slot as _active_tariff_slot,
     dampened_soc,
     decide,
@@ -395,6 +396,7 @@ class E3DCMaestroCoordinator(
 
         # A1: SoC hysteresis – dampened SoC for rule engine
         self._stable_soc: float | None = None
+        self._stable_soc_hold: float | None = None  # reserve level it was computed with
         self._last_raw_soc: float | None = None
 
         # A2: Charge-power ramp – last ramped target (internal, not RSCP)
@@ -925,24 +927,7 @@ class E3DCMaestroCoordinator(
         _capacity_soc = state_data.soc
 
         # A1: SoC hysteresis – only update _stable_soc when change exceeds dead-band
-        hysteresis = self._params.soc_hysteresis_percent
-        held_reserves = [manual_reserve_soc(self._params)]
-        if self._params.seasonal_grid_charge_enabled:
-            s_res, _ = seasonal_effective_reserve_soc(state_data, self._params, now)
-            held_reserves.append(s_res)
-        if self._params.storm_grid_charge_enabled:
-            held_reserves.append(storm_reserve_soc(state_data, self._params))
-        self._stable_soc = dampened_soc(
-            state_data.soc,
-            self._stable_soc,
-            hysteresis,
-            hold=max(
-                (reserve_band(r, hysteresis)[1] for r in held_reserves if r is not None),
-                default=None,
-            ),
-            charge_target=self._params.charge_target,
-            margin=self._params.reserve_release_margin,
-        )
+        self._update_stable_soc(state_data, now)
 
         # Feed dampened SoC to rule engine
         state_data = dataclasses.replace(state_data, soc=self._stable_soc)
@@ -1584,6 +1569,30 @@ class E3DCMaestroCoordinator(
         self.stats[STAT_PV_ADDITIONAL_TODAY] = add_today
         return add_today
 
+    def _update_stable_soc(self, state_data: MaestroState, now: datetime) -> None:
+        """Advance the dampened SoC and remember the reserve level it belongs to."""
+        hysteresis = self._params.soc_hysteresis_percent
+        held_reserves = [manual_reserve_soc(self._params)]
+        if self._params.seasonal_grid_charge_enabled:
+            s_res, _ = seasonal_effective_reserve_soc(state_data, self._params, now)
+            held_reserves.append(s_res)
+        if self._params.storm_grid_charge_enabled:
+            held_reserves.append(storm_reserve_soc(state_data, self._params))
+        hold = max(
+            (reserve_band(r, hysteresis)[1] for r in held_reserves if r is not None),
+            default=None,
+        )
+        self._stable_soc = dampened_soc(
+            state_data.soc,
+            self._stable_soc,
+            hysteresis,
+            hold=hold,
+            charge_target=self._params.charge_target,
+            margin=self._params.reserve_release_margin,
+            previous_hold=self._stable_soc_hold,
+        )
+        self._stable_soc_hold = hold
+
     async def _async_load_stats(self) -> None:
         """Load persisted stats from disk (called once during first refresh)."""
         try:
@@ -1599,10 +1608,13 @@ class E3DCMaestroCoordinator(
                 [float(s) for s in samples if isinstance(s, (int, float))]
             )
         # Dampened SoC is not a day counter: restore it before the date check, or a
-        # restart would free the discharge just above a held reserve (Issue #76).
+        # restart would free the discharge just above a held reserve.
         stable_soc = _optional_float(data.get("stable_soc"))
         if stable_soc is not None and 0.0 <= stable_soc <= 100.0:
             self._stable_soc = stable_soc
+            hold = _optional_float(data.get("stable_soc_hold"))
+            if hold is not None and 0.0 <= hold <= 100.0:
+                self._stable_soc_hold = hold
         stored_date = data.get("date")
         today_str = dt_util.now().strftime("%Y-%m-%d")
         main_last = _optional_float(data.get("pv_main_last_kwh"))
@@ -1706,6 +1718,7 @@ class E3DCMaestroCoordinator(
                     "additional_bases": dict(self._additional_bases),
                     "capacity_samples": list(self._capacity.samples),
                     "stable_soc": self._stable_soc,
+                    "stable_soc_hold": self._stable_soc_hold,
                     "pv_main_last_kwh": self._pv_main_last_kwh,
                     "pv_main_end_kwh": self._pv_main_end_kwh,
                     "pv_hold_deadline": (

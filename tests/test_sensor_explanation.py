@@ -143,3 +143,30 @@ def test_limit_summary_free_vs_blocked():
     blocked = MaestroDecision(phase="idle", reason="x", charge_power_limit=0.0)
     s = limit_summary(blocked)
     assert "Laden auf 0 W gesperrt" in s and "Entladen frei" in s
+
+
+@pytest.mark.parametrize(
+    ("pv_power", "pv_power_instant", "waits"),
+    [
+        (0.0, None, True),
+        (8.0, 8.0, True),  # sensor noise at night
+        (400.0, 0.0, True),  # the smoothed value still lags behind after sunset
+        (0.0, 1200.0, False),
+        (1200.0, None, False),
+        (None, None, False),  # unknown PV: no claim about the sun
+    ],
+)
+def test_fast_floor_does_not_claim_pv_charging_without_pv(pv_power, pv_power_instant, waits):
+    """Issue #76: "wird mit vollem PV-Überschuss geladen" at midnight was misleading."""
+    decision = MaestroDecision(
+        phase="fast_floor", reason="x", charge_power_limit=5000.0, target_soc=40.0
+    )
+    coord = _make_coord(
+        decision, soc=31.0, pv_power=pv_power, pv_power_instant=pv_power_instant
+    )
+    coord._params = MaestroParams(fast_charge_floor_enabled=True, fast_charge_floor_soc=40.0)
+    text = _decision_explanation(coord)
+    assert ("wartet auf PV" in text) is waits
+    assert ("PV-Überschuss geladen" in text) is not waits
+    assert text.endswith("Laden max. 5000 W, Entladen frei.")
+    assert len(text) <= 255
