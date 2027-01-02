@@ -1,4 +1,4 @@
-"""The reserve discharge lock must survive a restart or reload (Issue #76)."""
+"""The reserve discharge lock must survive a restart or reload."""
 from __future__ import annotations
 
 import asyncio
@@ -33,6 +33,7 @@ def _coord(store: _Store, *, stable_soc=None, date=None) -> E3DCMaestroCoordinat
     c = object.__new__(E3DCMaestroCoordinator)
     c._stats_store = store
     c._stable_soc = stable_soc
+    c._stable_soc_hold = None
     c._last_stats_date = date
     c.stats = {}
     c._additional_bases = {}
