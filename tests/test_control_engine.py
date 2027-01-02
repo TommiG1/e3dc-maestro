@@ -2530,7 +2530,9 @@ class TestLowSlotGridCharge:
         """Budget leer: keine Netzladung, der Boden lädt weiter vollen PV-Überschuss."""
         p = self._params(fast_charge_floor_enabled=True, fast_charge_floor_soc=50.0)
         d = decide(
-            self._state(soc=30), p, _now(1, 15, 2),
+            MaestroState(soc=30, pv_power=2000, house_power=1000, grid_power=0, battery_power=0),
+            p,
+            _now(1, 15, 2),
             grid_charged_today_kwh=3.0,
         )
         assert d.phase == PHASE_FAST_FLOOR
@@ -2542,7 +2544,11 @@ class TestLowSlotGridCharge:
             fast_charge_floor_soc=70.0,
             low_slot_hold_discharge=False,
         )
-        d = decide(self._state(soc=60), p, _now(1, 15, 2))
+        d = decide(
+            MaestroState(soc=60, pv_power=2000, house_power=1000, grid_power=0, battery_power=0),
+            p,
+            _now(1, 15, 2),
+        )
         assert d.phase == PHASE_FAST_FLOOR
 
     def test_ramp_off_charges_full_surplus_above_ramp(self):
@@ -2552,7 +2558,11 @@ class TestLowSlotGridCharge:
             charge_ramp_disabled=True,
             charge_target=100.0,
         )
-        d = decide(self._state(soc=88), p, _now(1, 10, 0))
+        d = decide(
+            MaestroState(soc=88, pv_power=2000, house_power=1000, grid_power=0, battery_power=0),
+            p,
+            _now(1, 10, 0),
+        )
         assert d.phase == PHASE_FAST_FLOOR
         assert d.charge_power_limit == p.max_charge_power
         assert d.target_soc == 100.0
@@ -2619,7 +2629,11 @@ class TestLowSlotGridCharge:
             fast_charge_floor_enabled=True,
             fast_charge_floor_soc=50.0,
         )
-        d = decide(self._state(soc=30), p, _now(1, 15, 2))
+        d = decide(
+            MaestroState(soc=30, pv_power=2000, house_power=1000, grid_power=0, battery_power=0),
+            p,
+            _now(1, 15, 2),
+        )
         assert d.phase == PHASE_FAST_FLOOR
 
     def test_jit_waits_at_start_of_long_window(self):

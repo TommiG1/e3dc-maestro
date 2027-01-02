@@ -331,7 +331,7 @@ def _build_golden_cases() -> list[DecideGoldenCase]:
     )
     add(
         "fast_floor_budget_exhausted",
-        MaestroState(soc=30, pv_power=0, house_power=1000, grid_power=0, battery_power=0),
+        MaestroState(soc=30, pv_power=2000, house_power=1000, grid_power=0, battery_power=0),
         lsg,
         _now(1, 15, 2),
         grid_charged_today_kwh=3.0,
