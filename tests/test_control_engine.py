@@ -5196,7 +5196,7 @@ def test_fast_charge_floor_inactive_without_pv_at_midnight():
     night_state = MaestroState(soc=31.0, pv_power=0.0, house_power=400.0, grid_power=-400.0, battery_power=0.0)
     res_night = decide(night_state, cfg, night)
     assert res_night.phase == PHASE_IDLE
-    assert res_night.charge_power_limit == 1
+    assert res_night.charge_power_limit == 0
 
     day = datetime(2027, 1, 2, 10, 0)
     day_state = MaestroState(soc=31.0, pv_power=1200.0, house_power=400.0, grid_power=0.0, battery_power=800.0)
