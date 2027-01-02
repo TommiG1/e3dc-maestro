@@ -9,6 +9,9 @@ einen eigenen Versionsabschnitt verschieben.
 
 ## [Unreleased]
 
+### Behoben
+- **Entladesperre über der Notstromreserve übersteht einen Neustart (Issue #76).** Nach dem Nachladen der Reserve bleibt die Entladung gesperrt, bis der Akku ein Stück darüber liegt. Startete Home Assistant in dieser Zeit neu oder lud Maestro nach geänderten Einstellungen neu, fiel die Sperre weg. Der Akku entlud sich bis zur Reserve und lud danach wieder aus dem Netz. Maestro merkt sich den Stand jetzt dauerhaft.
+
 ---
 
 ## [0.8.0-beta.12] – Preis-Sensor in Cent (2027-01-01)

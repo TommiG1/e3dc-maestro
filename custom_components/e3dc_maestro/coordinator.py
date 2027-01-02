@@ -1592,6 +1592,11 @@ class E3DCMaestroCoordinator(
             self._capacity = CapacityEstimator(
                 [float(s) for s in samples if isinstance(s, (int, float))]
             )
+        # Dampened SoC is not a day counter: restore it before the date check, or a
+        # restart would free the discharge just above a held reserve (Issue #76).
+        stable_soc = _optional_float(data.get("stable_soc"))
+        if stable_soc is not None and 0.0 <= stable_soc <= 100.0:
+            self._stable_soc = stable_soc
         stored_date = data.get("date")
         today_str = dt_util.now().strftime("%Y-%m-%d")
         main_last = _optional_float(data.get("pv_main_last_kwh"))
@@ -1694,6 +1699,7 @@ class E3DCMaestroCoordinator(
                     "stats": dict(self.stats),
                     "additional_bases": dict(self._additional_bases),
                     "capacity_samples": list(self._capacity.samples),
+                    "stable_soc": self._stable_soc,
                     "pv_main_last_kwh": self._pv_main_last_kwh,
                     "pv_main_end_kwh": self._pv_main_end_kwh,
                     "pv_hold_deadline": (

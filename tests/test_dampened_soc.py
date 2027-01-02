@@ -48,7 +48,7 @@ def test_release_level_stays_reachable(reserve, hysteresis, charge_target, relea
                 charge_target=charge_target)[-1] == release
 
 
-def test_first_value_after_restart_is_taken_as_is():
+def test_first_value_without_stored_soc_is_taken_as_is():
     assert _run([34]) == [34]
 
 
